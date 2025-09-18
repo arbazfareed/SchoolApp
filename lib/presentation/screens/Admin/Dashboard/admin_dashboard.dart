@@ -104,7 +104,7 @@ class AdminDashboard extends StatelessWidget {
               icon: Icons.person,
               bgColor: Colors.green[400]!,
               theme: theme,
-              onTap: () => Navigator.pushNamed(context, AppRoutes.manageTeachers),
+              onTap: () => Navigator.pushNamed(context, AppRoutes.assignTeacher),
             ),
             _manageCard(
               title: 'Classes',
