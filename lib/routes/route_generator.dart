@@ -27,6 +27,11 @@ import 'package:school_system/presentation/screens/Admin/Class_Management/classe
 // Admin: Reports
 import 'package:school_system/presentation/screens/Admin/Reports/reports_screen.dart';
 
+// Student Screens
+import 'package:school_system/presentation/screens/Student/Marks/student_marks_screen.dart';
+import 'package:school_system/presentation/screens/Student/Attendance/student_attendance_screen.dart';
+import 'package:school_system/presentation/screens/Student/Profile/student_profile_screen.dart';
+
 import 'app_routes.dart';
 
 class RouteGenerator {
@@ -57,6 +62,16 @@ class RouteGenerator {
       case AppRoutes.teacherDashboard:
         return MaterialPageRoute(builder: (_) => const TeacherDashboard());
 
+    // Student Routes
+      case AppRoutes.studentMarks:
+        return MaterialPageRoute(builder: (_) => const StudentMarksScreen());
+      case AppRoutes.studentAttendance:
+        return MaterialPageRoute(builder: (_) => const StudentAttendanceScreen());
+      case AppRoutes.studentProfile:
+        return MaterialPageRoute(
+          builder: (_) => StudentProfileScreen(onThemeChanged: onThemeChanged),
+        );
+
     // Admin: Student Management
       case AppRoutes.manageStudents:
         return MaterialPageRoute(
@@ -83,7 +98,9 @@ class RouteGenerator {
       case AppRoutes.studentReport:
         return MaterialPageRoute(builder: (_) => const StudentReportScreen());
       case AppRoutes.settings:
-        return MaterialPageRoute(builder: (_) => const SettingsScreen());
+        return MaterialPageRoute(
+          builder: (_) => SettingsScreen(onThemeChanged: onThemeChanged),
+        );
 
     // Unknown Route
       default:

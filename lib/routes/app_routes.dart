@@ -11,6 +11,11 @@ class AppRoutes {
   static const String teacherDashboard = '/teacher-dashboard';
   static const String adminDashboard = '/admin-dashboard';
 
+  // Student-specific routes
+  static const String studentMarks = '/student-marks';
+  static const String studentAttendance = '/student-attendance';
+  static const String studentProfile = '/student-profile';
+
   // Admin management screens
   static const String manageStudents = '/manage-students';
   static const String manageTeachers = '/manage-teachers';
