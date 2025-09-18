@@ -1,9 +1,40 @@
+import 'dart:async';
 import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
+import '../../../routes/app_routes.dart';
+import '../../viewmodels/auth_viewmodel.dart';
 
-class SplashScreen extends StatelessWidget {
+class SplashScreen extends StatefulWidget {
   final Function(ThemeMode) onThemeChanged;
 
   const SplashScreen({super.key, required this.onThemeChanged});
+
+  @override
+  State<SplashScreen> createState() => _SplashScreenState();
+}
+
+class _SplashScreenState extends State<SplashScreen> {
+  @override
+  void initState() {
+    super.initState();
+    _initializeApp();
+  }
+
+  Future<void> _initializeApp() async {
+    // Wait for auth state to be determined
+    await Future.delayed(const Duration(seconds: 2));
+
+    if (!mounted) return;
+
+    // Check authentication status
+    final authVM = context.read<AuthViewModel>();
+
+    if (authVM.isAuthenticated) {
+      Navigator.pushReplacementNamed(context, AppRoutes.dashboard);
+    } else {
+      Navigator.pushReplacementNamed(context, AppRoutes.login);
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -13,7 +44,7 @@ class SplashScreen extends StatelessWidget {
       body: SafeArea(
         child: Stack(
           children: [
-            // Center logo & title
+            // Center logo
             Center(
               child: Column(
                 mainAxisAlignment: MainAxisAlignment.center,
@@ -22,16 +53,10 @@ class SplashScreen extends StatelessWidget {
                     height: 96,
                     width: 96,
                     decoration: BoxDecoration(
-                      color: isDark
-                          ? Colors.grey[800]
-                          : const Color(0xFFE2E8F0), // slate-200
+                      color: isDark ? Colors.grey[800] : const Color(0xFFE2E8F0),
                       shape: BoxShape.circle,
                     ),
-                    child: const Icon(
-                      Icons.school,
-                      size: 48,
-                      color: Color(0xFF1173d4),
-                    ),
+                    child: const Icon(Icons.school, size: 48, color: Color(0xFF1173d4)),
                   ),
                   const SizedBox(height: 24),
                   Text(
@@ -39,16 +64,14 @@ class SplashScreen extends StatelessWidget {
                     style: TextStyle(
                       fontSize: 28,
                       fontWeight: FontWeight.bold,
-                      color: isDark
-                          ? Colors.white
-                          : const Color(0xFF1E293B), // slate-800
+                      color: isDark ? Colors.white : const Color(0xFF1E293B),
                     ),
                   ),
                 ],
               ),
             ),
 
-            // Bottom loading bar
+            // Loading
             Positioned(
               bottom: 100,
               left: 32,
@@ -59,9 +82,7 @@ class SplashScreen extends StatelessWidget {
                     borderRadius: BorderRadius.circular(8),
                     child: LinearProgressIndicator(
                       minHeight: 8,
-                      backgroundColor: isDark
-                          ? Colors.grey[700]
-                          : const Color(0xFFE2E8F0),
+                      backgroundColor: isDark ? Colors.grey[700] : const Color(0xFFE2E8F0),
                       valueColor: const AlwaysStoppedAnimation(Color(0xFF1173d4)),
                     ),
                   ),
@@ -70,35 +91,24 @@ class SplashScreen extends StatelessWidget {
                     "Loading...",
                     style: TextStyle(
                       fontSize: 14,
-                      color: isDark
-                          ? Colors.grey[400]
-                          : const Color(0xFF64748B), // slate-500
+                      color: isDark ? Colors.grey[400] : const Color(0xFF64748B),
                     ),
                   ),
                 ],
               ),
             ),
 
-            // Theme toggle buttons
+            // Theme toggle
             Positioned(
               top: 16,
               right: 16,
               child: PopupMenuButton<ThemeMode>(
                 icon: const Icon(Icons.more_vert),
-                onSelected: onThemeChanged,
+                onSelected: widget.onThemeChanged,
                 itemBuilder: (context) => [
-                  const PopupMenuItem(
-                    value: ThemeMode.light,
-                    child: Text("Light Mode"),
-                  ),
-                  const PopupMenuItem(
-                    value: ThemeMode.dark,
-                    child: Text("Dark Mode"),
-                  ),
-                  const PopupMenuItem(
-                    value: ThemeMode.system,
-                    child: Text("System Default"),
-                  ),
+                  const PopupMenuItem(value: ThemeMode.light, child: Text("Light Mode")),
+                  const PopupMenuItem(value: ThemeMode.dark, child: Text("Dark Mode")),
+                  const PopupMenuItem(value: ThemeMode.system, child: Text("System Default")),
                 ],
               ),
             ),

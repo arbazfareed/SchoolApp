@@ -1,0 +1,29 @@
+class AppRoutes {
+  // Core routes
+  static const String splash = '/';
+  static const String login = '/login';
+  static const String signup = '/signup';
+  static const String dashboard = '/dashboard';
+  static const String authWrapper = '/auth-wrapper';
+
+  // Role-based dashboards
+  static const String studentDashboard = '/student-dashboard';
+  static const String teacherDashboard = '/teacher-dashboard';
+  static const String adminDashboard = '/admin-dashboard';
+
+  // Admin management screens
+  static const String manageStudents = '/manage-students';
+  static const String manageTeachers = '/manage-teachers';
+  static const String manageClasses = '/manage-classes';
+  static const String manageSections = '/manage-sections';
+  static const String classSchedule = '/class-schedule';
+
+  // Reports & Settings
+  static const String reports = '/reports';
+  static const String attendanceReport = '/attendance-report';
+  static const String studentReport = '/student-report';
+  static const String settings = '/settings';
+
+  // Teacher Assignment
+  static const String assignTeacher = '/assign-teacher';
+}

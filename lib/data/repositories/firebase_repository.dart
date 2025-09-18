@@ -1,0 +1,199 @@
+// lib/data/repositories/firebase_repository.dart
+import 'package:firebase_auth/firebase_auth.dart';
+import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:school_system/data/models/user_data_model.dart';
+
+/// Firebase repository with singleton pattern
+/// Separates data fetching from data display for better performance
+class FirebaseRepository {
+  static final FirebaseRepository _instance = FirebaseRepository._internal();
+  factory FirebaseRepository() => _instance;
+  FirebaseRepository._internal();
+
+  final FirebaseAuth _auth = FirebaseAuth.instance;
+  final FirebaseFirestore _firestore = FirebaseFirestore.instance;
+
+  // Cached data for better performance
+  UserDataModel? _cachedUserData;
+  String? _cachedUserRole;
+  DateTime? _lastCacheUpdate;
+
+  // Cache duration (5 minutes)
+  static const Duration _cacheExpiration = Duration(minutes: 5);
+
+  /// Get current user stream
+  Stream<User?> get authStateChanges => _auth.authStateChanges();
+
+  /// Get current user
+  User? get currentUser => _auth.currentUser;
+
+  /// Create user account
+  Future<AuthResult> createUser({
+    required String email,
+    required String password,
+    required String fullName,
+    required String role,
+  }) async {
+    try {
+      final userCredential = await _auth.createUserWithEmailAndPassword(
+        email: email,
+        password: password,
+      );
+
+      final user = userCredential.user;
+      if (user != null) {
+        await user.updateDisplayName(fullName);
+
+        // Save user data
+        final userData = UserDataModel(
+          uid: user.uid,
+          fullName: fullName,
+          email: email,
+          role: role,
+          createdAt: DateTime.now(),
+        );
+
+        await _saveUserData(userData);
+        _cacheUserData(userData);
+
+        return AuthResult.success(user);
+      }
+
+      return AuthResult.error('User creation failed');
+    } on FirebaseAuthException catch (e) {
+      return AuthResult.error(_getAuthErrorMessage(e.code));
+    } catch (e) {
+      return AuthResult.error('An unexpected error occurred');
+    }
+  }
+
+  /// Sign in user
+  Future<AuthResult> signInUser({
+    required String email,
+    required String password,
+  }) async {
+    try {
+      final userCredential = await _auth.signInWithEmailAndPassword(
+        email: email,
+        password: password,
+      );
+
+      // Preload user data for better performance
+      await _loadAndCacheUserData();
+
+      return AuthResult.success(userCredential.user);
+    } on FirebaseAuthException catch (e) {
+      return AuthResult.error(_getAuthErrorMessage(e.code));
+    } catch (e) {
+      return AuthResult.error('An unexpected error occurred');
+    }
+  }
+
+  /// Sign out user
+  Future<void> signOutUser() async {
+    _clearCache();
+    await _auth.signOut();
+  }
+
+  /// Get user data (with caching for performance)
+  Future<UserDataModel?> getUserData() async {
+    final user = currentUser;
+    if (user == null) return null;
+
+    // Return cached data if still valid
+    if (_isCacheValid() && _cachedUserData != null) {
+      return _cachedUserData;
+    }
+
+    return await _loadAndCacheUserData();
+  }
+
+  /// Get user role (with caching)
+  Future<String?> getUserRole() async {
+    // Return cached role if still valid
+    if (_isCacheValid() && _cachedUserRole != null) {
+      return _cachedUserRole;
+    }
+
+    final userData = await getUserData();
+    return userData?.role;
+  }
+
+  /// Load and cache user data
+  Future<UserDataModel?> _loadAndCacheUserData() async {
+    final user = currentUser;
+    if (user == null) return null;
+
+    try {
+      final doc = await _firestore.collection('users').doc(user.uid).get();
+
+      if (doc.exists) {
+        final userData = UserDataModel.fromFirestore(doc);
+        _cacheUserData(userData);
+        return userData;
+      }
+    } catch (e) {
+      // Log error but don't throw
+      print('Error loading user data: $e');
+    }
+
+    return null;
+  }
+
+  /// Save user data to Firestore
+  Future<void> _saveUserData(UserDataModel userData) async {
+    await _firestore.collection('users').doc(userData.uid).set(userData.toFirestore());
+  }
+
+  /// Cache user data
+  void _cacheUserData(UserDataModel userData) {
+    _cachedUserData = userData;
+    _cachedUserRole = userData.role;
+    _lastCacheUpdate = DateTime.now();
+  }
+
+  /// Check if cache is still valid
+  bool _isCacheValid() {
+    return _lastCacheUpdate != null &&
+        DateTime.now().difference(_lastCacheUpdate!) < _cacheExpiration;
+  }
+
+  /// Clear all cached data
+  void _clearCache() {
+    _cachedUserData = null;
+    _cachedUserRole = null;
+    _lastCacheUpdate = null;
+  }
+
+  /// Convert Firebase error codes to user-friendly messages
+  String _getAuthErrorMessage(String code) {
+    switch (code) {
+      case 'weak-password':
+        return 'Password is too weak';
+      case 'email-already-in-use':
+        return 'Email is already registered';
+      case 'invalid-email':
+        return 'Invalid email address';
+      case 'user-not-found':
+        return 'No user found with this email';
+      case 'wrong-password':
+        return 'Incorrect password';
+      case 'too-many-requests':
+        return 'Too many attempts. Please try again later';
+      default:
+        return 'Authentication failed';
+    }
+  }
+}
+
+/// Result wrapper for auth operations
+class AuthResult {
+  final bool isSuccess;
+  final User? user;
+  final String? error;
+
+  AuthResult._(this.isSuccess, this.user, this.error);
+
+  factory AuthResult.success(User? user) => AuthResult._(true, user, null);
+  factory AuthResult.error(String error) => AuthResult._(false, null, error);
+}

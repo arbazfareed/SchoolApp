@@ -9,8 +9,26 @@ environment:
 dependencies:
   flutter:
     sdk: flutter
+
   cupertino_icons: ^1.0.8
-  shared_preferences: ^2.2.0
+
+  # State management
+  flutter_bloc: ^8.1.2
+  bloc: ^8.1.2
+
+  # Shared preferences
+  shared_preferences: ^2.3.2
+  shared_preferences_web: ^2.0.0
+
+  # Firebase (latest stable, compatible with Flutter 3.32.8 / Dart 3.8.1)
+  firebase_core: ^3.6.0
+  firebase_auth: ^5.4.0
+  cloud_firestore: ^5.4.0
+  firebase_storage: ^12.3.0
+  dropdown_search: ^6.0.1
+
+  # ✅ Shimmer effect (downgraded to compatible version)
+  shimmer: ^3.0.0
 
 dev_dependencies:
   flutter_test:
