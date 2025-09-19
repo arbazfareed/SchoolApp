@@ -1,14 +1,16 @@
 // lib/routes/route_generator.dart
 import 'package:flutter/material.dart';
+import 'package:school_system/presentation/screens/Admin/Announcements/announcements_management_screen.dart';
 import 'package:school_system/presentation/screens/Admin/Reports/AttandanceReport/attendance_report.dart';
 import 'package:school_system/presentation/screens/Admin/Reports/StudentsReport/Student_Reports.dart';
-import 'package:school_system/presentation/screens/Admin/student_management/Student_List/student_list_screen.dart';
+import 'package:school_system/presentation/screens/Admin/student_management/Student_List/student_list_screen.dart' hide StudentListScreen;
 
 // Auth & Core
 import 'package:school_system/presentation/screens/Splash/splash_screen.dart';
 import 'package:school_system/presentation/screens/Auth/login_screen.dart';
 import 'package:school_system/presentation/screens/Auth/signup_screen.dart';
 import 'package:school_system/presentation/screens/Dashboard/dashboard_screen.dart';
+import 'package:school_system/presentation/screens/Teacher/Announcements/teacher_announcements_screen.dart';
 import 'package:school_system/presentation/widgets/common/Setting/settings_screen.dart';
 import 'package:school_system/presentation/widgets/common/auth_wrapper.dart';
 
@@ -16,6 +18,15 @@ import 'package:school_system/presentation/widgets/common/auth_wrapper.dart';
 import 'package:school_system/presentation/screens/Admin/Dashboard/admin_dashboard.dart';
 import 'package:school_system/presentation/screens/Student/Dashboard/student_dashboard_loading.dart';
 import 'package:school_system/presentation/screens/Teacher/Dashboard/teacher_dashboard_loading.dart';
+
+// Teacher Classes - NEW IMPORTS
+import 'package:school_system/presentation/screens/Teacher/Classes/teacher_classes_screen.dart';
+import 'package:school_system/presentation/screens/Teacher/Classes/class_detail_screen.dart';
+import 'package:school_system/presentation/screens/Teacher/Classes/student_list_screen.dart';
+import 'package:school_system/presentation/screens/Teacher/Classes/student_detail_screen.dart';
+
+// ✅ Teacher Assignments - NEW
+import 'package:school_system/presentation/screens/Teacher/Assignments/teacher_assignments_screen.dart';
 
 // Admin: Student & Teacher - Updated with Firebase Integration
 import 'package:school_system/presentation/screens/Admin/student_management/admin_student_record_screen.dart';
@@ -41,7 +52,6 @@ class RouteGenerator {
       RouteSettings settings,
       Function(ThemeMode) onThemeChanged,
       ) {
-
     print("🧭 RouteGenerator: Navigating to ${settings.name}");
 
     switch (settings.name) {
@@ -67,6 +77,48 @@ class RouteGenerator {
       case AppRoutes.teacherDashboard:
         return MaterialPageRoute(builder: (_) => const TeacherDashboard());
 
+    // Teacher Classes Routes - NEW
+      case AppRoutes.teacherClasses:
+        return MaterialPageRoute(builder: (_) => const TeacherClassesScreen());
+
+      case AppRoutes.teacherClassDetail:
+        final classData = settings.arguments as Map<String, dynamic>?;
+        if (classData == null) {
+          return _errorRoute('Class data is required');
+        }
+        return MaterialPageRoute(
+          builder: (_) => ClassDetailScreen(classData: classData),
+        );
+
+      case AppRoutes.teacherStudentList:
+        final args = settings.arguments as Map<String, dynamic>?;
+        if (args == null || args['classData'] == null) {
+          return _errorRoute('Class data is required');
+        }
+        return MaterialPageRoute(
+          builder: (_) => StudentListScreen(classData: args['classData']),
+        );
+
+      case AppRoutes.teacherStudentDetail:
+        final args = settings.arguments as Map<String, dynamic>?;
+        if (args == null ||
+            args['studentData'] == null ||
+            args['classData'] == null) {
+          return _errorRoute('Student and class data are required');
+        }
+        return MaterialPageRoute(
+          builder: (_) => StudentDetailScreen(
+            studentData: args['studentData'],
+            classData: args['classData'],
+          ),
+        );
+
+    // ✅ Teacher Assignments
+      case AppRoutes.teacherAssignments:
+        return MaterialPageRoute(
+          builder: (_) => const TeacherAssignmentsScreen(),
+        );
+
     // Student Routes
       case AppRoutes.studentMarks:
         return MaterialPageRoute(builder: (_) => const StudentMarksScreen());
@@ -77,24 +129,21 @@ class RouteGenerator {
           builder: (_) => StudentProfileScreen(onThemeChanged: onThemeChanged),
         );
 
-    // Admin: Student Management - Updated with Firebase Integration
+      case AppRoutes.teacherAnnouncements:
+        return MaterialPageRoute(
+          builder: (_) => const  AddAnnouncementScreen(),
+        );
+
+    // Admin: Student Management
       case AppRoutes.manageStudents:
         return MaterialPageRoute(
-          builder: (_) => const StudentListScreen(), // Changed to list view
-        );
-
-    // New route for student record form
+            builder: (_) => const StudentListScreen(classData: {}));
       case AppRoutes.addStudent:
-        return MaterialPageRoute(
-          builder: (_) => const AdminStudentRecordScreen(),
-        );
-
-    // New route for editing student
+        return MaterialPageRoute(builder: (_) => const AdminStudentRecordScreen());
       case AppRoutes.editStudent:
         final studentId = settings.arguments as String?;
         return MaterialPageRoute(
-          builder: (_) => AdminStudentRecordScreen(studentId: studentId),
-        );
+            builder: (_) => AdminStudentRecordScreen(studentId: studentId));
 
     // Admin: Teacher Assignment
       case AppRoutes.assignTeacher:
@@ -102,12 +151,16 @@ class RouteGenerator {
 
     // Admin: Class Management
       case AppRoutes.manageClasses:
-        return MaterialPageRoute(
-            builder: (_) => const AdminManageClassesScreen());
+        return MaterialPageRoute(builder: (_) => const AdminManageClassesScreen());
       case AppRoutes.manageSections:
         return MaterialPageRoute(builder: (_) => const ManageSectionsScreen());
       case AppRoutes.classSchedule:
         return MaterialPageRoute(builder: (_) => const ClassScheduleScreen());
+
+    // Admin: Announcements
+      case AppRoutes.manageAnnouncements:
+        return MaterialPageRoute(
+            builder: (_) => const AnnouncementsManagementScreen());
 
     // Reports & Settings
       case AppRoutes.reports:
@@ -121,42 +174,44 @@ class RouteGenerator {
           builder: (_) => SettingsScreen(onThemeChanged: onThemeChanged),
         );
 
+
     // Unknown Route
       default:
-        print("❌ RouteGenerator: Unknown route: ${settings.name}");
-        return MaterialPageRoute(
-          builder: (context) => Scaffold(
-            body: Center(
-              child: Column(
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: [
-                  const Icon(Icons.error_outline,
-                      size: 64, color: Colors.red),
-                  const SizedBox(height: 16),
-                  const Text(
-                    "Route not found",
-                    style:
-                    TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
-                  ),
-                  const SizedBox(height: 8),
-                  Text(
-                    "The page '${settings.name}' does not exist.",
-                    style: TextStyle(color: Colors.grey[600]),
-                  ),
-                  const SizedBox(height: 24),
-                  ElevatedButton(
-                    onPressed: () => Navigator.pushNamedAndRemoveUntil(
-                      context,
-                      AppRoutes.authWrapper,
-                          (route) => false,
-                    ),
-                    child: const Text("Go to Home"),
-                  ),
-                ],
-              ),
-            ),
-          ),
-        );
+        return _errorRoute("Unknown route: ${settings.name}");
     }
+  }
+
+  static MaterialPageRoute _errorRoute(String message) {
+    return MaterialPageRoute(
+      builder: (context) => Scaffold(
+        body: Center(
+          child: Column(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              const Icon(Icons.error_outline, size: 64, color: Colors.red),
+              const SizedBox(height: 16),
+              const Text(
+                "Route Error",
+                style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
+              ),
+              const SizedBox(height: 8),
+              Text(
+                message,
+                style: TextStyle(color: Colors.grey[600]),
+              ),
+              const SizedBox(height: 24),
+              ElevatedButton(
+                onPressed: () => Navigator.pushNamedAndRemoveUntil(
+                  context,
+                  AppRoutes.authWrapper,
+                      (route) => false,
+                ),
+                child: const Text("Go to Home"),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
   }
 }

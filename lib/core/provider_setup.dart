@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:school_system/presentation/viewmodels/auth_viewmodel.dart';
 import 'package:school_system/presentation/viewmodels/student_viewmodel.dart';
+import 'package:school_system/presentation/viewmodels/announcement_viewmodel.dart';
 
 /// Provider setup for dependency injection
 /// Centralizes all ViewModels for better organization and performance
@@ -28,6 +29,14 @@ class ProviderSetup {
           return StudentViewModel();
         },
       ),
+
+      // Announcement ViewModel
+      ChangeNotifierProvider<AnnouncementViewModel>(
+        create: (context) {
+          print("📢 ProviderSetup: Creating AnnouncementViewModel");
+          return AnnouncementViewModel();
+        },
+      ),
     ];
   }
 
@@ -51,6 +60,15 @@ class ProviderSetup {
         create: (context) {
           print("👥 ProviderSetup: Lazy creating StudentViewModel");
           return StudentViewModel();
+        },
+      ),
+
+      // Announcement ViewModel (lazy loading)
+      ChangeNotifierProvider<AnnouncementViewModel>(
+        lazy: true,
+        create: (context) {
+          print("📢 ProviderSetup: Lazy creating AnnouncementViewModel");
+          return AnnouncementViewModel();
         },
       ),
     ];

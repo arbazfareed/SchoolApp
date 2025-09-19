@@ -1,4 +1,4 @@
-// lib/presentation/widgets/Admin/Dashboard/admin_quick_actions.dart
+// lib/presentation/screens/Admin/Dashboard/Widget/admin_quick_actions.dart
 import 'package:flutter/material.dart';
 import 'package:school_system/presentation/widgets/common/shimmer_loader.dart';
 import 'package:school_system/routes/app_routes.dart';
@@ -92,11 +92,11 @@ class AdminQuickActions extends StatelessWidget {
         ),
         _quickAction(
           context,
-          title: 'Create Announcement',
+          title: 'Manage Announcements',
           icon: Icons.campaign,
           bgColor: Colors.orange[400]!,
           iconColor: Colors.white,
-          routeName: '/create-announcement', // New route
+          routeName: AppRoutes.manageAnnouncements, // Updated to use the new route
           theme: theme,
         ),
         _quickAction(
@@ -125,11 +125,7 @@ class AdminQuickActions extends StatelessWidget {
 
     return InkWell(
       onTap: () {
-        if (routeName == '/create-announcement') {
-          _showCreateAnnouncementDialog(context);
-        } else {
-          Navigator.pushNamed(context, routeName);
-        }
+        Navigator.pushNamed(context, routeName);
       },
       borderRadius: BorderRadius.circular(16),
       child: Container(
@@ -166,134 +162,6 @@ class AdminQuickActions extends StatelessWidget {
             ),
           ],
         ),
-      ),
-    );
-  }
-
-  void _showCreateAnnouncementDialog(BuildContext context) {
-    final titleController = TextEditingController();
-    final messageController = TextEditingController();
-    String selectedAudience = 'All';
-
-    showDialog(
-      context: context,
-      builder: (BuildContext dialogContext) {
-        return StatefulBuilder(
-          builder: (context, setState) {
-            final theme = Theme.of(context);
-
-            return AlertDialog(
-              shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(16),
-              ),
-              title: Row(
-                children: [
-                  Icon(
-                    Icons.campaign,
-                    color: theme.primaryColor,
-                  ),
-                  const SizedBox(width: 8),
-                  const Text('Create Announcement'),
-                ],
-              ),
-              content: SizedBox(
-                width: MediaQuery.of(context).size.width * 0.8,
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    // Audience Selection
-                    DropdownButtonFormField<String>(
-                      value: selectedAudience,
-                      decoration: const InputDecoration(
-                        labelText: 'Audience',
-                        border: OutlineInputBorder(),
-                      ),
-                      items: ['All', 'Students', 'Teachers', 'Parents'].map((String value) {
-                        return DropdownMenuItem<String>(
-                          value: value,
-                          child: Text(value),
-                        );
-                      }).toList(),
-                      onChanged: (String? newValue) {
-                        setState(() {
-                          selectedAudience = newValue!;
-                        });
-                      },
-                    ),
-                    const SizedBox(height: 16),
-
-                    // Title Field
-                    TextField(
-                      controller: titleController,
-                      decoration: const InputDecoration(
-                        labelText: 'Announcement Title',
-                        border: OutlineInputBorder(),
-                      ),
-                    ),
-                    const SizedBox(height: 16),
-
-                    // Message Field
-                    TextField(
-                      controller: messageController,
-                      maxLines: 4,
-                      decoration: const InputDecoration(
-                        labelText: 'Message',
-                        border: OutlineInputBorder(),
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-              actions: [
-                TextButton(
-                  onPressed: () => Navigator.of(dialogContext).pop(),
-                  child: const Text('Cancel'),
-                ),
-                ElevatedButton(
-                  onPressed: () {
-                    // Handle announcement creation
-                    _createAnnouncement(
-                      context: context,
-                      title: titleController.text,
-                      message: messageController.text,
-                      audience: selectedAudience,
-                    );
-                    Navigator.of(dialogContext).pop();
-                  },
-                  child: const Text('Create'),
-                ),
-              ],
-            );
-          },
-        );
-      },
-    );
-  }
-
-  void _createAnnouncement({
-    required BuildContext context,
-    required String title,
-    required String message,
-    required String audience,
-  }) {
-    if (title.trim().isEmpty || message.trim().isEmpty) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('Please fill in all fields'),
-          backgroundColor: Colors.red,
-        ),
-      );
-      return;
-    }
-
-    // TODO: Implement actual announcement creation logic
-    // This would typically involve saving to Firebase/database
-
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-        content: Text('Announcement "$title" created for $audience'),
-        backgroundColor: Colors.green,
-        duration: const Duration(seconds: 3),
       ),
     );
   }

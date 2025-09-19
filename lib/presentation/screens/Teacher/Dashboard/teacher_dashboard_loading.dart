@@ -1,4 +1,6 @@
-// lib/presentation/screens/Teacher/Dashboard/teacher_dashboard_enhanced.dart
+// lib/presentation/screens/Teacher/Dashboard/teacher_dashboard_loading.dart
+// (Replace the existing _onBottomNavTap method with this updated version)
+
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:school_system/presentation/screens/Teacher/Dashboard/Widget/announcements_section.dart';
@@ -8,7 +10,7 @@ import 'package:school_system/presentation/screens/Teacher/Dashboard/Widget/teac
 import 'package:school_system/presentation/screens/Teacher/Dashboard/Widget/upcoming_classes_section.dart';
 import 'package:school_system/presentation/viewmodels/auth_viewmodel.dart';
 import 'package:school_system/presentation/widgets/common/Setting/settings_screen.dart';
-
+import 'package:school_system/routes/app_routes.dart'; // Add this import
 
 class TeacherDashboard extends StatefulWidget {
   const TeacherDashboard({super.key});
@@ -56,6 +58,9 @@ class _TeacherDashboardState extends State<TeacherDashboard> {
     );
   }
 
+  // lib/presentation/screens/Teacher/Dashboard/teacher_dashboard_loading.dart
+// Replace the existing _onBottomNavTap method with this fixed version
+
   void _onBottomNavTap(int index) {
     setState(() {
       _selectedIndex = index;
@@ -64,19 +69,32 @@ class _TeacherDashboardState extends State<TeacherDashboard> {
     // Handle navigation based on index
     switch (index) {
       case 0:
-      // Already on home
+      // Already on home - do nothing
         break;
       case 1:
       // Navigate to classes
+        Navigator.pushNamed(context, AppRoutes.teacherClasses);
         break;
       case 2:
       // Navigate to assignments
+        Navigator.pushNamed(context, AppRoutes.teacherAssignments);
         break;
       case 3:
-      // Navigate to events/profile
+      // Navigate to announcements
+        Navigator.pushNamed(context, AppRoutes.teacherAnnouncements);
+        break;
+      case 4:
+      // Navigate to profile or future features
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('Profile feature coming soon'),
+            duration: Duration(seconds: 2),
+          ),
+        );
         break;
     }
   }
+
 
   @override
   Widget build(BuildContext context) {

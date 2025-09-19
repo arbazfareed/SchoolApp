@@ -17,11 +17,21 @@ class AppRoutes {
   static const String studentAttendance = '/student-attendance';
   static const String studentProfile = '/student-profile';
 
-  // Admin management screens - Updated with Firebase integration
-  static const String manageStudents = '/manage-students'; // Now shows list
-  static const String addStudent = '/add-student'; // New route for adding
-  static const String editStudent = '/edit-student'; // New route for editing
-  static const String studentDetails = '/student-details'; // New route for details
+  // Teacher-specific routes
+  static const String teacherClasses = '/teacher-classes';
+  static const String teacherClassDetail = '/teacher-class-detail';
+  static const String teacherStudentList = '/teacher-student-list';
+  static const String teacherStudentDetail = '/teacher-student-detail';
+  static const String teacherAssignments = '/teacher-assignments'; // ✅ Added here
+  static const String teacherAttendance = '/teacher-attendance';
+  static const String teacherMarks = '/teacher-marks';
+  static const String teacherAnnouncements = '/teacher-announcements';
+
+  // Admin management screens
+  static const String manageStudents = '/manage-students'; // Shows list
+  static const String addStudent = '/add-student'; // Adding new student
+  static const String editStudent = '/edit-student'; // Editing student
+  static const String studentDetails = '/student-details'; // Student details
 
   static const String manageTeachers = '/manage-teachers';
   static const String manageClasses = '/manage-classes';
@@ -37,7 +47,13 @@ class AppRoutes {
   // Teacher Assignment
   static const String assignTeacher = '/assign-teacher';
 
-  // Navigation helpers for better UX
+  // Announcements (Admin)
+  static const String manageAnnouncements = '/manage-announcements';
+  static const String createAnnouncement = '/create-announcement';
+  static const String viewAnnouncements = '/view-announcements';
+  static const String editAnnouncement = '/edit-announcement';
+
+  // Navigation helpers
   static const String previousRoute = '/previous';
   static const String homeRoute = '/home';
 }
