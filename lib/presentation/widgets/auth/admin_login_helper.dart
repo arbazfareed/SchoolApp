@@ -1,7 +1,7 @@
 // lib/presentation/widgets/auth/admin_login_helper.dart
 /// Helper class for handling admin login logic
 class AdminLoginHelper {
-  static const String adminPassword = "admin123!@#";
+  static const String adminPassword = "admin123"; // Simplified password
   static const String adminEmail = "admin@schoolapp.com";
 
   /// Check if login credentials match admin credentials

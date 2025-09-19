@@ -1,3 +1,4 @@
+// lib/routes/app_routes.dart
 class AppRoutes {
   // Core routes
   static const String splash = '/';
@@ -16,8 +17,12 @@ class AppRoutes {
   static const String studentAttendance = '/student-attendance';
   static const String studentProfile = '/student-profile';
 
-  // Admin management screens
-  static const String manageStudents = '/manage-students';
+  // Admin management screens - Updated with Firebase integration
+  static const String manageStudents = '/manage-students'; // Now shows list
+  static const String addStudent = '/add-student'; // New route for adding
+  static const String editStudent = '/edit-student'; // New route for editing
+  static const String studentDetails = '/student-details'; // New route for details
+
   static const String manageTeachers = '/manage-teachers';
   static const String manageClasses = '/manage-classes';
   static const String manageSections = '/manage-sections';
@@ -31,4 +36,8 @@ class AppRoutes {
 
   // Teacher Assignment
   static const String assignTeacher = '/assign-teacher';
+
+  // Navigation helpers for better UX
+  static const String previousRoute = '/previous';
+  static const String homeRoute = '/home';
 }

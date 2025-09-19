@@ -12,16 +12,17 @@ class AuthViewModel extends ChangeNotifier {
   String? _error;
   UserDataModel? _userData;
   User? _currentUser;
+  bool _isAdminUser = false; // Track admin status separately
 
-  // Admin credentials
+  // Admin credentials - Simple password as requested
   static const String adminEmail = "admin@schoolapp.com";
-  static const String adminPassword = "admin123!@#";
+  static const String adminPassword = "admin123"; // Simplified password
 
   // Getters
   bool get isLoading => _isLoading;
   String? get error => _error;
   UserDataModel? get userData => _userData;
-  bool get isAuthenticated => _currentUser != null;
+  bool get isAuthenticated => _currentUser != null || _isAdminUser; // Fixed logic
   String? get userRole => _userData?.role;
 
   AuthViewModel() {
@@ -35,8 +36,10 @@ class AuthViewModel extends ChangeNotifier {
 
       if (user != null) {
         await _loadUserData();
+        _isAdminUser = false; // Reset admin flag for Firebase users
       } else {
         _userData = null;
+        // Don't reset _isAdminUser here - admin might still be logged in
       }
 
       notifyListeners();
@@ -52,6 +55,10 @@ class AuthViewModel extends ChangeNotifier {
     _clearError();
 
     try {
+      print("=== Sign In Attempt ===");
+      print("Email: $email");
+      print("Is Admin Credentials: ${_isAdminCredentials(email, password)}");
+
       // Check if this is an admin login
       if (_isAdminCredentials(email, password)) {
         return await _handleAdminLogin();
@@ -65,12 +72,15 @@ class AuthViewModel extends ChangeNotifier {
 
       if (result.isSuccess) {
         await _loadUserData();
+        _isAdminUser = false;
+        print("✅ Regular user login successful");
         return true;
       } else {
         _setError(result.error ?? 'Login failed');
         return false;
       }
     } catch (e) {
+      print("❌ Login error: $e");
       _setError('An unexpected error occurred');
       return false;
     } finally {
@@ -89,6 +99,12 @@ class AuthViewModel extends ChangeNotifier {
     _clearError();
 
     try {
+      // Prevent admin signup through regular flow
+      if (_isAdminCredentials(email, password)) {
+        _setError('Admin account already exists. Use login instead.');
+        return false;
+      }
+
       final result = await _repository.createUser(
         email: email,
         password: password,
@@ -98,6 +114,7 @@ class AuthViewModel extends ChangeNotifier {
 
       if (result.isSuccess) {
         await _loadUserData();
+        _isAdminUser = false;
         return true;
       } else {
         _setError(result.error ?? 'Sign up failed');
@@ -114,6 +131,8 @@ class AuthViewModel extends ChangeNotifier {
   /// Handle admin login (creates virtual admin user)
   Future<bool> _handleAdminLogin() async {
     try {
+      print("🔐 Handling admin login");
+
       // Create virtual admin user data
       _userData = UserDataModel(
         uid: 'admin_user',
@@ -124,15 +143,17 @@ class AuthViewModel extends ChangeNotifier {
         lastLoginAt: DateTime.now(),
       );
 
-      // Create a mock Firebase user for admin
-      _currentUser = FirebaseAuth.instance.currentUser; // This will be null, but we handle admin separately
+      // Set admin flag
+      _isAdminUser = true;
+      _currentUser = null; // No Firebase user for admin
 
-      print("=== Admin Login Success ===");
-      print("Admin user data created: $_userData");
-      print("=========================");
+      print("✅ Admin login successful");
+      print("Admin user data: $_userData");
+      print("Is authenticated: $isAuthenticated");
 
       return true;
     } catch (e) {
+      print("❌ Admin login failed: $e");
       _setError('Admin login failed');
       return false;
     }
@@ -141,7 +162,17 @@ class AuthViewModel extends ChangeNotifier {
   /// Check if credentials are admin credentials
   bool _isAdminCredentials(String email, String password) {
     final normalizedEmail = email.toLowerCase().trim();
-    return normalizedEmail == adminEmail.toLowerCase() && password == adminPassword;
+    final result = normalizedEmail == adminEmail.toLowerCase() && password == adminPassword;
+
+    print("=== Admin Credentials Check ===");
+    print("Input email: '$normalizedEmail'");
+    print("Admin email: '${adminEmail.toLowerCase()}'");
+    print("Input password: '$password'");
+    print("Admin password: '$adminPassword'");
+    print("Result: $result");
+    print("===============================");
+
+    return result;
   }
 
   /// Load user data from repository
@@ -151,9 +182,10 @@ class AuthViewModel extends ChangeNotifier {
       print("=== User Data Loaded ===");
       print("User data: $_userData");
       print("User role: ${_userData?.role}");
+      print("Is admin user flag: $_isAdminUser");
       print("======================");
     } catch (e) {
-      print("Error loading user data: $e");
+      print("❌ Error loading user data: $e");
     }
   }
 
@@ -162,14 +194,23 @@ class AuthViewModel extends ChangeNotifier {
     _setLoading(true);
 
     try {
+      print("🚪 Signing out user");
+
       // Handle admin logout
-      if (_userData?.uid == 'admin_user') {
+      if (_isAdminUser) {
+        print("📱 Admin logout");
         _currentUser = null;
         _userData = null;
+        _isAdminUser = false;
       } else {
+        print("📱 Regular user logout");
         await _repository.signOutUser();
+        _isAdminUser = false;
       }
+
+      print("✅ Logout successful");
     } catch (e) {
+      print("❌ Logout error: $e");
       _setError('Sign out failed');
     } finally {
       _setLoading(false);
@@ -191,6 +232,7 @@ class AuthViewModel extends ChangeNotifier {
   /// Set error message
   void _setError(String error) {
     _error = error;
+    print("❌ AuthViewModel Error: $error");
     notifyListeners();
   }
 

@@ -1,3 +1,4 @@
+// lib/presentation/widgets/common/auth_wrapper.dart
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:school_system/presentation/screens/Student/Dashboard/student_dashboard_loading.dart';
@@ -43,54 +44,60 @@ class AuthWrapper extends StatelessWidget {
           );
         }
 
-        // Navigate based on authentication state and role
-        if (authVM.isAuthenticated) {
-          if (authVM.userData == null) {
-            print("User authenticated but userData is null");
-            return const Scaffold(
-              body: Center(
-                child: Column(
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  children: [
-                    CircularProgressIndicator(),
-                    SizedBox(height: 16),
-                    Text('Loading user data...'),
-                  ],
-                ),
+        // Check authentication status first - FIXED LOGIC
+        if (!authVM.isAuthenticated) {
+          print("User not authenticated, showing LoginScreen");
+          return const LoginScreen();
+        }
+
+        // User is authenticated, check for user data
+        if (authVM.userData == null) {
+          print("User authenticated but userData is null");
+          return const Scaffold(
+            body: Center(
+              child: Column(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  CircularProgressIndicator(),
+                  SizedBox(height: 16),
+                  Text('Loading user data...'),
+                ],
               ),
-            );
-          }
+            ),
+          );
+        }
 
-          // Get role and normalize it
-          final role = authVM.userRole?.toLowerCase()?.trim() ?? '';
-          final uid = authVM.userData?.uid ?? '';
-          print("Normalized role: '$role'");
-          print("User UID: '$uid'");
+        // Navigate based on user role
+        final role = authVM.userRole?.toLowerCase()?.trim() ?? '';
+        final uid = authVM.userData?.uid ?? '';
+        print("Normalized role: '$role'");
+        print("User UID: '$uid'");
 
-          // Special handling for admin user
-          if (uid == 'admin_user' || role == 'admin') {
+        // Role-based navigation
+        switch (role) {
+          case 'admin':
             print("Navigating to AdminDashboard");
             return const AdminDashboard();
-          }
 
-          // Role-based navigation with proper dashboard screens
-          switch (role) {
-            case 'student':
-              print("Navigating to StudentDashboard");
-              return const StudentDashboard(); // Changed from StudentDashboardLoading
+          case 'student':
+            print("Navigating to StudentDashboard");
+            return const StudentDashboard();
 
-            case 'teacher':
-              print("Navigating to TeacherDashboard");
-              return const TeacherDashboard(); // Changed from TeacherDashboardLoading
+          case 'teacher':
+            print("Navigating to TeacherDashboard");
+            return const TeacherDashboard();
 
-            case 'admin':
-              print("Navigating to AdminDashboard (from role switch)");
-              return const AdminDashboard();
-
-            default:
-              print("Unknown role '$role', showing error screen");
-              return Scaffold(
-                body: Center(
+          default:
+            print("Unknown role '$role', showing error screen");
+            return Scaffold(
+              appBar: AppBar(
+                title: const Text('Role Error'),
+                backgroundColor: Colors.red,
+                foregroundColor: Colors.white,
+              ),
+              body: Center(
+                child: Padding(
+                  padding: const EdgeInsets.all(16.0),
                   child: Column(
                     mainAxisAlignment: MainAxisAlignment.center,
                     children: [
@@ -116,19 +123,44 @@ class AuthWrapper extends StatelessWidget {
                         'UID: "${authVM.userData?.uid}"',
                         style: const TextStyle(color: Colors.grey),
                       ),
+                      Text(
+                        'Email: "${authVM.userData?.email}"',
+                        style: const TextStyle(color: Colors.grey),
+                      ),
                       const SizedBox(height: 24),
-                      ElevatedButton(
-                        onPressed: () => authVM.signOut(),
-                        child: const Text('Sign Out'),
+                      const Text(
+                        'Please contact system administrator or try logging in again.',
+                        textAlign: TextAlign.center,
+                        style: TextStyle(color: Colors.grey),
+                      ),
+                      const SizedBox(height: 24),
+                      Row(
+                        mainAxisAlignment: MainAxisAlignment.spaceEvenly,
+                        children: [
+                          ElevatedButton(
+                            onPressed: () async {
+                              await authVM.signOut();
+                            },
+                            style: ElevatedButton.styleFrom(
+                              backgroundColor: Colors.red,
+                              foregroundColor: Colors.white,
+                            ),
+                            child: const Text('Sign Out'),
+                          ),
+                          ElevatedButton(
+                            onPressed: () {
+                              // Refresh the auth state
+                              authVM.clearError();
+                            },
+                            child: const Text('Retry'),
+                          ),
+                        ],
                       ),
                     ],
                   ),
                 ),
-              );
-          }
-        } else {
-          print("User not authenticated, showing LoginScreen");
-          return const LoginScreen();
+              ),
+            );
         }
       },
     );

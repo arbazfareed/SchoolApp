@@ -1,9 +1,52 @@
+// lib/presentation/screens/Admin/student_management/admin_student_record_screen.dart
 import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
+import 'package:school_system/presentation/viewmodels/student_viewmodel.dart';
 import 'package:school_system/presentation/widgets/Admin/Common/admin_bottom_nav.dart';
+import 'package:school_system/presentation/widgets/common/error_display.dart';
+import 'package:school_system/presentation/widgets/common/shimmer_loader.dart';
 import 'package:school_system/routes/app_routes.dart';
 
-class AdminStudentRecordScreen extends StatelessWidget {
-  const AdminStudentRecordScreen({super.key});
+class AdminStudentRecordScreen extends StatefulWidget {
+  final String? studentId; // For editing existing student
+
+  const AdminStudentRecordScreen({
+    super.key,
+    this.studentId,
+  });
+
+  @override
+  State<AdminStudentRecordScreen> createState() => _AdminStudentRecordScreenState();
+}
+
+class _AdminStudentRecordScreenState extends State<AdminStudentRecordScreen> {
+  late StudentViewModel _viewModel;
+  bool _isInitialized = false;
+
+  @override
+  void initState() {
+    super.initState();
+    print("🏗️ AdminStudentRecordScreen: Initializing screen");
+    _initializeViewModel();
+  }
+
+  void _initializeViewModel() async {
+    _viewModel = Provider.of<StudentViewModel>(context, listen: false);
+
+    // If studentId is provided, load for editing
+    if (widget.studentId != null && widget.studentId!.isNotEmpty) {
+      print("📝 AdminStudentRecordScreen: Loading student for editing: ${widget
+          .studentId}");
+      await _viewModel.loadStudentForEditing(widget.studentId!);
+    } else {
+      print("➕ AdminStudentRecordScreen: Preparing for new student entry");
+      _viewModel.clearForm(); // Ensure clean form for new entry
+    }
+
+    setState(() {
+      _isInitialized = true;
+    });
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -16,118 +59,272 @@ class AdminStudentRecordScreen extends StatelessWidget {
         elevation: 1,
         leading: IconButton(
           icon: const Icon(Icons.arrow_back_ios_new),
-          onPressed: () => Navigator.pop(context), // ✅ go back properly
+          onPressed: () {
+            _viewModel.clearMessages(); // Clear any messages when leaving
+            Navigator.pop(context);
+          },
         ),
-        title: Text(
-          'Student Record',
-          style: TextStyle(
-            color: theme.colorScheme.onBackground,
-            fontWeight: FontWeight.bold,
-          ),
+        title: Consumer<StudentViewModel>(
+          builder: (context, viewModel, child) {
+            return Text(
+              viewModel.isEditMode ? 'Edit Student' : 'Add Student',
+              style: TextStyle(
+                color: theme.colorScheme.onBackground,
+                fontWeight: FontWeight.bold,
+              ),
+            );
+          },
         ),
         centerTitle: true,
-        actions: [const SizedBox(width: 48)], // placeholder
+        actions: [
+          Consumer<StudentViewModel>(
+            builder: (context, viewModel, child) {
+              if (viewModel.isEditMode) {
+                return IconButton(
+                  icon: const Icon(Icons.add),
+                  onPressed: () {
+                    _showNewStudentDialog(context);
+                  },
+                  tooltip: 'Add New Student',
+                );
+              }
+              return const SizedBox(width: 48);
+            },
+          ),
+        ],
       ),
-      body: SingleChildScrollView(
-        padding: const EdgeInsets.all(16),
-        child: Column(
+      body: !_isInitialized
+          ? _buildLoadingState(theme)
+          : Consumer<StudentViewModel>(
+        builder: (context, viewModel, child) {
+          return _buildContent(context, viewModel, theme);
+        },
+      ),
+      bottomNavigationBar: const AdminBottomNav(
+        currentRoute: AppRoutes.manageStudents,
+      ),
+    );
+  }
+
+  Widget _buildLoadingState(ThemeData theme) {
+    return const Center(
+      child: Column(
+        mainAxisAlignment: MainAxisAlignment.center,
+        children: [
+          CircularProgressIndicator(),
+          SizedBox(height: 16),
+          Text('Loading student data...'),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildContent(BuildContext context, StudentViewModel viewModel,
+      ThemeData theme) {
+    return SingleChildScrollView(
+      padding: const EdgeInsets.all(16),
+      child: Column(
+        children: [
+          // Success/Error Messages
+          if (viewModel.error != null)
+            ErrorDisplay(
+              error: viewModel.error!,
+              onDismiss: () => viewModel.clearMessages(),
+            ),
+
+          if (viewModel.successMessage != null)
+            Container(
+              width: double.infinity,
+              margin: const EdgeInsets.only(bottom: 16),
+              padding: const EdgeInsets.all(12),
+              decoration: BoxDecoration(
+                color: Colors.green.withOpacity(0.1),
+                borderRadius: BorderRadius.circular(8),
+                border: Border.all(color: Colors.green.withOpacity(0.3)),
+              ),
+              child: Row(
+                children: [
+                  const Icon(Icons.check_circle, color: Colors.green, size: 20),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: Text(
+                      viewModel.successMessage!,
+                      style: const TextStyle(color: Colors.green, fontSize: 14),
+                    ),
+                  ),
+                  GestureDetector(
+                    onTap: () => viewModel.clearMessages(),
+                    child: const Icon(
+                        Icons.close, color: Colors.green, size: 18),
+                  ),
+                ],
+              ),
+            ),
+
+          // Loading indicator during save
+          if (viewModel.isSaving)
+            Container(
+              margin: const EdgeInsets.only(bottom: 16),
+              child: const Row(
+                children: [
+                  SizedBox(
+                    width: 16,
+                    height: 16,
+                    child: CircularProgressIndicator(strokeWidth: 2),
+                  ),
+                  SizedBox(width: 8),
+                  Text('Saving...'),
+                ],
+              ),
+            ),
+
+          // Form Fields
+          _buildTextField(
+            controller: viewModel.studentNameController,
+            label: "Student Name *",
+            hint: "Enter student's full name",
+            theme: theme,
+          ),
+          const SizedBox(height: 12),
+
+          _buildTextField(
+            controller: viewModel.fatherNameController,
+            label: "Father's Name",
+            hint: "Enter father's full name",
+            theme: theme,
+          ),
+          const SizedBox(height: 12),
+
+          Row(
+            children: [
+              Expanded(
+                child: _buildTextField(
+                  controller: viewModel.rollNumberController,
+                  label: "Roll No. *",
+                  hint: "e.g. 101",
+                  theme: theme,
+                ),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: _buildTextField(
+                  controller: viewModel.dateOfBirthController,
+                  label: "Date of Birth",
+                  hint: "dd/mm/yyyy",
+                  theme: theme,
+                  type: TextInputType.datetime,
+                  isDate: true,
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 12),
+
+          Row(
+            children: [
+              Expanded(
+                child: _buildDropdown(
+                  label: "Class *",
+                  value: viewModel.selectedClass,
+                  options: viewModel.classOptions,
+                  onChanged: viewModel.updateClassSelection,
+                  theme: theme,
+                ),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: _buildDropdown(
+                  label: "Section *",
+                  value: viewModel.selectedSection,
+                  options: viewModel.sectionOptions,
+                  onChanged: viewModel.updateSectionSelection,
+                  theme: theme,
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 12),
+
+          _buildTextArea(
+            controller: viewModel.addressController,
+            label: "Address",
+            hint: "Enter permanent address",
+            theme: theme,
+          ),
+          const SizedBox(height: 12),
+
+          _buildTextField(
+            controller: viewModel.phoneController,
+            label: "Phone",
+            hint: "Enter contact number",
+            theme: theme,
+            type: TextInputType.phone,
+          ),
+          const SizedBox(height: 16),
+
+          // Action Buttons
+          _buildActionButtons(context, viewModel, theme),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildActionButtons(BuildContext context, StudentViewModel viewModel,
+      ThemeData theme) {
+    return Column(
+      children: [
+        // Save/Update and Clear buttons
+        Row(
           children: [
-            _buildTextField(
-                label: "Student Name",
-                hint: "Enter student's full name",
-                theme: theme),
-            const SizedBox(height: 12),
-            _buildTextField(
-                label: "Father's Name",
-                hint: "Enter father's full name",
-                theme: theme),
-            const SizedBox(height: 12),
-            Row(
-              children: [
-                Expanded(
-                    child: _buildTextField(
-                        label: "Roll No.", hint: "e.g. 101", theme: theme)),
-                const SizedBox(width: 12),
-                Expanded(
-                    child: _buildTextField(
-                        label: "Date of Birth",
-                        hint: "dd/mm/yyyy",
-                        theme: theme,
-                        type: TextInputType.datetime,
-                        isDate: true)),
-              ],
+            Expanded(
+              child: OutlinedButton(
+                onPressed: viewModel.isSaving ? null : () {
+                  _showClearConfirmationDialog(context, viewModel);
+                },
+                style: OutlinedButton.styleFrom(
+                  backgroundColor: theme.colorScheme.surface,
+                  side: BorderSide(color: theme.dividerColor),
+                ),
+                child: const Padding(
+                  padding: EdgeInsets.symmetric(vertical: 14),
+                  child: Text(
+                    "Clear Form",
+                    style: TextStyle(fontWeight: FontWeight.bold),
+                  ),
+                ),
+              ),
             ),
-            const SizedBox(height: 12),
-            Row(
-              children: [
-                Expanded(
-                  child: _buildDropdown(
-                    label: "Class",
-                    options: ["Grade 1", "Grade 2", "Grade 3", "Add New Class..."],
-                    theme: theme,
-                  ),
+            const SizedBox(width: 12),
+            Expanded(
+              child: ElevatedButton(
+                onPressed: (viewModel.isSaving || !viewModel.isFormValid)
+                    ? null
+                    : () {
+                  _handleSaveStudent(context, viewModel);
+                },
+                style: ElevatedButton.styleFrom(
+                  backgroundColor: Colors.blue[700],
+                  foregroundColor: Colors.white,
+                  padding: const EdgeInsets.symmetric(vertical: 14),
                 ),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: _buildDropdown(
-                    label: "Section",
-                    options: ["A", "B", "C", "Add New Section..."],
-                    theme: theme,
-                  ),
+                child: Text(
+                  viewModel.isEditMode ? "Update" : "Save",
+                  style: const TextStyle(fontWeight: FontWeight.bold),
                 ),
-              ],
+              ),
             ),
-            const SizedBox(height: 12),
-            _buildTextArea(
-                label: "Address",
-                hint: "Enter permanent address",
-                theme: theme),
-            const SizedBox(height: 12),
-            _buildTextField(
-                label: "Phone",
-                hint: "Enter contact number",
-                theme: theme,
-                type: TextInputType.phone),
-            const SizedBox(height: 16),
-            Row(
-              children: [
-                Expanded(
-                  child: OutlinedButton(
-                    onPressed: () {},
-                    style: OutlinedButton.styleFrom(
-                        backgroundColor: theme.colorScheme.surface,
-                        side: BorderSide(color: theme.dividerColor)),
-                    child: const Padding(
-                      padding: EdgeInsets.symmetric(vertical: 14),
-                      child: Text(
-                        "Edit",
-                        style: TextStyle(
-                          fontWeight: FontWeight.bold,
-                        ),
-                      ),
-                    ),
-                  ),
-                ),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: ElevatedButton(
-                    onPressed: () {},
-                    style: ElevatedButton.styleFrom(
-                      backgroundColor: Colors.blue[700],
-                      foregroundColor: Colors.white,
-                      padding: const EdgeInsets.symmetric(vertical: 14),
-                    ),
-                    child: const Text(
-                      "Save",
-                      style: TextStyle(fontWeight: FontWeight.bold),
-                    ),
-                  ),
-                ),
-              ],
-            ),
-            const SizedBox(height: 12),
-            OutlinedButton(
-              onPressed: () {},
+          ],
+        ),
+
+        // Delete button (only in edit mode)
+        if (viewModel.isEditMode) ...[
+          const SizedBox(height: 12),
+          SizedBox(
+            width: double.infinity,
+            child: OutlinedButton(
+              onPressed: viewModel.isSaving ? null : () {
+                _showDeleteConfirmationDialog(context, viewModel);
+              },
               style: OutlinedButton.styleFrom(
                 side: BorderSide(color: Colors.red.shade600),
                 foregroundColor: Colors.red.shade600,
@@ -139,18 +336,14 @@ class AdminStudentRecordScreen extends StatelessWidget {
                 style: TextStyle(fontWeight: FontWeight.bold),
               ),
             ),
-          ],
-        ),
-      ),
-
-      // ✅ Use common bottom nav
-      bottomNavigationBar: const AdminBottomNav(
-        currentRoute: AppRoutes.manageStudents,
-      ),
+          ),
+        ],
+      ],
     );
   }
 
   Widget _buildTextField({
+    required TextEditingController controller,
     required String label,
     required String hint,
     required ThemeData theme,
@@ -160,11 +353,16 @@ class AdminStudentRecordScreen extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Text(label,
-            style: TextStyle(
-                fontWeight: FontWeight.w500, color: theme.colorScheme.onBackground)),
+        Text(
+          label,
+          style: TextStyle(
+            fontWeight: FontWeight.w500,
+            color: theme.colorScheme.onBackground,
+          ),
+        ),
         const SizedBox(height: 4),
         TextField(
+          controller: controller,
           keyboardType: type,
           readOnly: isDate,
           decoration: InputDecoration(
@@ -172,15 +370,28 @@ class AdminStudentRecordScreen extends StatelessWidget {
             filled: true,
             fillColor: theme.colorScheme.surface,
             border: OutlineInputBorder(
-                borderRadius: BorderRadius.circular(8),
-                borderSide: BorderSide.none),
+              borderRadius: BorderRadius.circular(8),
+              borderSide: BorderSide.none,
+            ),
+            enabledBorder: OutlineInputBorder(
+              borderRadius: BorderRadius.circular(8),
+              borderSide: BorderSide(
+                  color: theme.dividerColor.withOpacity(0.5)),
+            ),
+            focusedBorder: OutlineInputBorder(
+              borderRadius: BorderRadius.circular(8),
+              borderSide: BorderSide(
+                  color: theme.colorScheme.primary, width: 2),
+            ),
           ),
+          onTap: isDate ? () => _selectDate(context, controller) : null,
         ),
       ],
     );
   }
 
   Widget _buildTextArea({
+    required TextEditingController controller,
     required String label,
     required String hint,
     required ThemeData theme,
@@ -188,19 +399,35 @@ class AdminStudentRecordScreen extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Text(label,
-            style: TextStyle(
-                fontWeight: FontWeight.w500, color: theme.colorScheme.onBackground)),
+        Text(
+          label,
+          style: TextStyle(
+            fontWeight: FontWeight.w500,
+            color: theme.colorScheme.onBackground,
+          ),
+        ),
         const SizedBox(height: 4),
         TextField(
+          controller: controller,
           maxLines: 4,
           decoration: InputDecoration(
             hintText: hint,
             filled: true,
             fillColor: theme.colorScheme.surface,
             border: OutlineInputBorder(
-                borderRadius: BorderRadius.circular(8),
-                borderSide: BorderSide.none),
+              borderRadius: BorderRadius.circular(8),
+              borderSide: BorderSide.none,
+            ),
+            enabledBorder: OutlineInputBorder(
+              borderRadius: BorderRadius.circular(8),
+              borderSide: BorderSide(
+                  color: theme.dividerColor.withOpacity(0.5)),
+            ),
+            focusedBorder: OutlineInputBorder(
+              borderRadius: BorderRadius.circular(8),
+              borderSide: BorderSide(
+                  color: theme.colorScheme.primary, width: 2),
+            ),
           ),
         ),
       ],
@@ -209,36 +436,216 @@ class AdminStudentRecordScreen extends StatelessWidget {
 
   Widget _buildDropdown({
     required String label,
+    required String? value,
     required List<String> options,
+    required Function(String?) onChanged,
     required ThemeData theme,
   }) {
-    String? selected;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Text(label,
-            style: TextStyle(
-                fontWeight: FontWeight.w500, color: theme.colorScheme.onBackground)),
+        Text(
+          label,
+          style: TextStyle(
+            fontWeight: FontWeight.w500,
+            color: theme.colorScheme.onBackground,
+          ),
+        ),
         const SizedBox(height: 4),
         DropdownButtonFormField<String>(
           decoration: InputDecoration(
             filled: true,
             fillColor: theme.colorScheme.surface,
             border: OutlineInputBorder(
-                borderRadius: BorderRadius.circular(8),
-                borderSide: BorderSide.none),
+              borderRadius: BorderRadius.circular(8),
+              borderSide: BorderSide.none,
+            ),
+            enabledBorder: OutlineInputBorder(
+              borderRadius: BorderRadius.circular(8),
+              borderSide: BorderSide(
+                  color: theme.dividerColor.withOpacity(0.5)),
+            ),
+            focusedBorder: OutlineInputBorder(
+              borderRadius: BorderRadius.circular(8),
+              borderSide: BorderSide(
+                  color: theme.colorScheme.primary, width: 2),
+            ),
           ),
-          value: selected,
+          value: value,
           hint: Text('Select $label'),
           items: options
-              .map((e) => DropdownMenuItem(
-            value: e,
-            child: Text(e),
-          ))
+              .map((option) =>
+              DropdownMenuItem(
+                value: option,
+                child: Text(option),
+              ))
               .toList(),
-          onChanged: (val) {},
+          onChanged: onChanged,
         ),
       ],
+    );
+  }
+
+  // Event Handlers
+  Future<void> _handleSaveStudent(BuildContext context,
+      StudentViewModel viewModel) async {
+    print("💾 AdminStudentRecordScreen: Attempting to save student");
+
+    final success = await viewModel.saveStudent();
+
+    if (success && mounted) {
+      // Show success and optionally navigate back
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+              viewModel.successMessage ?? 'Student saved successfully'),
+          backgroundColor: Colors.green,
+        ),
+      );
+
+      // If this was a new student, optionally clear form for another entry
+      if (!viewModel.isEditMode) {
+        _showContinueAddingDialog(context, viewModel);
+      }
+    }
+  }
+
+  Future<void> _selectDate(BuildContext context,
+      TextEditingController controller) async {
+    final DateTime? picked = await showDatePicker(
+      context: context,
+      initialDate: DateTime.now(),
+      firstDate: DateTime(1900),
+      lastDate: DateTime.now(),
+    );
+
+    if (picked != null) {
+      controller.text = "${picked.day.toString().padLeft(2, '0')}/"
+          "${picked.month.toString().padLeft(2, '0')}/"
+          "${picked.year}";
+    }
+  }
+
+  void _showDeleteConfirmationDialog(BuildContext context,
+      StudentViewModel viewModel) {
+    showDialog(
+      context: context,
+      builder: (BuildContext context) {
+        return AlertDialog(
+          title: const Text('Delete Student'),
+          content: const Text(
+            'Are you sure you want to delete this student record? This action cannot be undone.',
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.of(context).pop(),
+              child: const Text('Cancel'),
+            ),
+            ElevatedButton(
+              onPressed: () async {
+                Navigator.of(context).pop();
+                final success = await viewModel.deleteStudent(
+                    widget.studentId!);
+                if (success && mounted) {
+                  ScaffoldMessenger.of(context).showSnackBar(
+                    const SnackBar(
+                      content: Text('Student deleted successfully'),
+                      backgroundColor: Colors.green,
+                    ),
+                  );
+                  Navigator.of(context).pop(); // Go back to previous screen
+                }
+              },
+              style: ElevatedButton.styleFrom(backgroundColor: Colors.red),
+              child: const Text(
+                  'Delete', style: TextStyle(color: Colors.white)),
+            ),
+          ],
+        );
+      },
+    );
+  }
+
+  void _showClearConfirmationDialog(BuildContext context,
+      StudentViewModel viewModel) {
+    showDialog(
+      context: context,
+      builder: (BuildContext context) {
+        return AlertDialog(
+          title: const Text('Clear Form'),
+          content: const Text('Are you sure you want to clear all form data?'),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.of(context).pop(),
+              child: const Text('Cancel'),
+            ),
+            ElevatedButton(
+              onPressed: () {
+                Navigator.of(context).pop();
+                viewModel.clearForm();
+                ScaffoldMessenger.of(context).showSnackBar(
+                  const SnackBar(content: Text('Form cleared')),
+                );
+              },
+              child: const Text('Clear'),
+            ),
+          ],
+        );
+      },
+    );
+  }
+
+  void _showContinueAddingDialog(BuildContext context,
+      StudentViewModel viewModel) {
+    showDialog(
+      context: context,
+      builder: (BuildContext context) {
+        return AlertDialog(
+          title: const Text('Student Added Successfully'),
+          content: const Text('Would you like to add another student?'),
+          actions: [
+            TextButton(
+              onPressed: () {
+                Navigator.of(context).pop();
+                Navigator.of(context).pop(); // Go back to previous screen
+              },
+              child: const Text('No, Go Back'),
+            ),
+            ElevatedButton(
+              onPressed: () {
+                Navigator.of(context).pop();
+                viewModel.clearForm(); // Clear for new entry
+              },
+              child: const Text('Add Another'),
+            ),
+          ],
+        );
+      },
+    );
+  }
+
+  void _showNewStudentDialog(BuildContext context) {
+    showDialog(
+      context: context,
+      builder: (BuildContext context) {
+        return AlertDialog(
+          title: const Text('Add New Student'),
+          content: const Text('This will clear the current form. Continue?'),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.of(context).pop(),
+              child: const Text('Cancel'),
+            ),
+            ElevatedButton(
+              onPressed: () {
+                Navigator.of(context).pop();
+                _viewModel.clearForm();
+              },
+              child: const Text('Continue'),
+            ),
+          ],
+        );
+      },
     );
   }
 }

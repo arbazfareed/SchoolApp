@@ -2,7 +2,7 @@
 /// Hidden admin configuration
 /// Contains admin credentials and validation logic
 class AdminConfig {
-  static const String _adminPassword = "admin123!@#";
+  static const String _adminPassword = "admin123"; // Simplified password
   static const String _adminEmail = "admin@schoolapp.com";
 
   /// Validate if user is trying to register as admin
@@ -26,6 +26,12 @@ class AdminConfig {
 
   /// Get admin email hint for UI
   static String get adminEmailHint => "admin@...";
+
+  /// Get admin credentials for testing/development
+  static Map<String, String> get adminCredentials => {
+    'email': _adminEmail,
+    'password': _adminPassword,
+  };
 }
 
 /// Result wrapper for admin validation

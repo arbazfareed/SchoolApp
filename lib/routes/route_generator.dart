@@ -1,6 +1,8 @@
+// lib/routes/route_generator.dart
 import 'package:flutter/material.dart';
 import 'package:school_system/presentation/screens/Admin/Reports/AttandanceReport/attendance_report.dart';
 import 'package:school_system/presentation/screens/Admin/Reports/StudentsReport/Student_Reports.dart';
+import 'package:school_system/presentation/screens/Admin/student_management/Student_List/student_list_screen.dart';
 
 // Auth & Core
 import 'package:school_system/presentation/screens/Splash/splash_screen.dart';
@@ -15,7 +17,7 @@ import 'package:school_system/presentation/screens/Admin/Dashboard/admin_dashboa
 import 'package:school_system/presentation/screens/Student/Dashboard/student_dashboard_loading.dart';
 import 'package:school_system/presentation/screens/Teacher/Dashboard/teacher_dashboard_loading.dart';
 
-// Admin: Student & Teacher
+// Admin: Student & Teacher - Updated with Firebase Integration
 import 'package:school_system/presentation/screens/Admin/student_management/admin_student_record_screen.dart';
 import 'package:school_system/presentation/screens/Admin/AssignTeacher/assign_teacher_screen.dart';
 
@@ -39,6 +41,9 @@ class RouteGenerator {
       RouteSettings settings,
       Function(ThemeMode) onThemeChanged,
       ) {
+
+    print("🧭 RouteGenerator: Navigating to ${settings.name}");
+
     switch (settings.name) {
     // Core Routes
       case AppRoutes.splash:
@@ -72,10 +77,24 @@ class RouteGenerator {
           builder: (_) => StudentProfileScreen(onThemeChanged: onThemeChanged),
         );
 
-    // Admin: Student Management
+    // Admin: Student Management - Updated with Firebase Integration
       case AppRoutes.manageStudents:
         return MaterialPageRoute(
-            builder: (_) => const AdminStudentRecordScreen());
+          builder: (_) => const StudentListScreen(), // Changed to list view
+        );
+
+    // New route for student record form
+      case AppRoutes.addStudent:
+        return MaterialPageRoute(
+          builder: (_) => const AdminStudentRecordScreen(),
+        );
+
+    // New route for editing student
+      case AppRoutes.editStudent:
+        final studentId = settings.arguments as String?;
+        return MaterialPageRoute(
+          builder: (_) => AdminStudentRecordScreen(studentId: studentId),
+        );
 
     // Admin: Teacher Assignment
       case AppRoutes.assignTeacher:
@@ -104,6 +123,7 @@ class RouteGenerator {
 
     // Unknown Route
       default:
+        print("❌ RouteGenerator: Unknown route: ${settings.name}");
         return MaterialPageRoute(
           builder: (context) => Scaffold(
             body: Center(

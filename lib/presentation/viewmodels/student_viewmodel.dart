@@ -1,0 +1,325 @@
+// lib/presentation/viewmodels/student_viewmodel.dart
+import 'package:flutter/material.dart';
+import 'package:school_system/data/models/student_data_model.dart';
+import 'package:school_system/data/repositories/student_repository.dart';
+
+/// Student ViewModel for managing student-related UI state and operations
+/// Handles form validation, data operations, and state management
+class StudentViewModel extends ChangeNotifier {
+  final StudentRepository _repository = StudentRepository();
+
+  // Form controllers
+  final TextEditingController studentNameController = TextEditingController();
+  final TextEditingController fatherNameController = TextEditingController();
+  final TextEditingController rollNumberController = TextEditingController();
+  final TextEditingController dateOfBirthController = TextEditingController();
+  final TextEditingController addressController = TextEditingController();
+  final TextEditingController phoneController = TextEditingController();
+
+  // Dropdown selections
+  String? selectedClass;
+  String? selectedSection;
+
+  // State management
+  bool _isLoading = false;
+  bool _isSaving = false;
+  String? _error;
+  String? _successMessage;
+  List<StudentDataModel> _students = [];
+  StudentDataModel? _currentStudent;
+  bool _isEditMode = false;
+  String? _editingStudentId;
+
+  // Available options
+  final List<String> classOptions = [
+    'Grade 1', 'Grade 2', 'Grade 3', 'Grade 4', 'Grade 5',
+    'Grade 6', 'Grade 7', 'Grade 8', 'Grade 9', 'Grade 10'
+  ];
+
+  final List<String> sectionOptions = ['A', 'B', 'C', 'D', 'E'];
+
+  // Getters
+  bool get isLoading => _isLoading;
+  bool get isSaving => _isSaving;
+  String? get error => _error;
+  String? get successMessage => _successMessage;
+  List<StudentDataModel> get students => _students;
+  StudentDataModel? get currentStudent => _currentStudent;
+  bool get isEditMode => _isEditMode;
+  bool get isFormValid => _validateForm();
+
+  StudentViewModel() {
+    _initializeData();
+  }
+
+  /// Initialize data on startup
+  void _initializeData() {
+    print("📋 StudentViewModel: Initializing data");
+    loadStudents();
+  }
+
+  /// Load all students
+  Future<void> loadStudents() async {
+    print("📥 StudentViewModel: Loading students");
+    _setLoading(true);
+    _clearMessages();
+
+    try {
+      _students = await _repository.getAllStudents();
+      print("✅ StudentViewModel: Loaded ${_students.length} students");
+      notifyListeners();
+    } catch (e) {
+      print("❌ StudentViewModel: Error loading students: $e");
+      _setError('Failed to load students: ${e.toString()}');
+    } finally {
+      _setLoading(false);
+    }
+  }
+
+  /// Load student for editing
+  Future<void> loadStudentForEditing(String studentId) async {
+    print("📝 StudentViewModel: Loading student for editing: $studentId");
+    _setLoading(true);
+    _clearMessages();
+
+    try {
+      _currentStudent = await _repository.getStudentById(studentId);
+
+      if (_currentStudent != null) {
+        _populateFormWithStudent(_currentStudent!);
+        _isEditMode = true;
+        _editingStudentId = studentId;
+        print("✅ StudentViewModel: Student loaded for editing: ${_currentStudent!.fullName}");
+      } else {
+        _setError('Student not found');
+      }
+    } catch (e) {
+      print("❌ StudentViewModel: Error loading student for editing: $e");
+      _setError('Failed to load student: ${e.toString()}');
+    } finally {
+      _setLoading(false);
+    }
+  }
+
+  /// Save student (add or update)
+  Future<bool> saveStudent() async {
+    if (!_validateForm()) {
+      _setError('Please fill all required fields correctly');
+      return false;
+    }
+
+    print("💾 StudentViewModel: Saving student (Edit mode: $_isEditMode)");
+    _setSaving(true);
+    _clearMessages();
+
+    try {
+      final student = StudentDataModel(
+        uid: _editingStudentId ?? '',
+        fullName: studentNameController.text.trim(),
+        email: '', // Will be filled from user data if needed
+        rollNumber: rollNumberController.text.trim(),
+        studentClass: selectedClass!,
+        section: selectedSection!,
+        attendancePercent: 0.0, // Default value
+        additionalData: {
+          'fatherName': fatherNameController.text.trim(),
+          'dateOfBirth': dateOfBirthController.text.trim(),
+          'address': addressController.text.trim(),
+          'phone': phoneController.text.trim(),
+        },
+        createdAt: DateTime.now(),
+        lastUpdated: _isEditMode ? DateTime.now() : null,
+      );
+
+      StudentResult result;
+      if (_isEditMode && _editingStudentId != null) {
+        result = await _repository.updateStudent(_editingStudentId!, student);
+      } else {
+        result = await _repository.addStudent(student);
+      }
+
+      if (result.isSuccess) {
+        _setSuccessMessage(result.message);
+        _clearForm();
+        await loadStudents(); // Refresh the list
+        print("✅ StudentViewModel: Student saved successfully");
+        return true;
+      } else {
+        _setError(result.message);
+        return false;
+      }
+    } catch (e) {
+      print("❌ StudentViewModel: Error saving student: $e");
+      _setError('Failed to save student: ${e.toString()}');
+      return false;
+    } finally {
+      _setSaving(false);
+    }
+  }
+
+  /// Delete student
+  Future<bool> deleteStudent(String studentId) async {
+    print("🗑️ StudentViewModel: Deleting student: $studentId");
+    _setLoading(true);
+    _clearMessages();
+
+    try {
+      final result = await _repository.deleteStudent(studentId);
+
+      if (result.isSuccess) {
+        _setSuccessMessage(result.message);
+        await loadStudents(); // Refresh the list
+        if (_editingStudentId == studentId) {
+          _clearForm(); // Clear form if we were editing this student
+        }
+        print("✅ StudentViewModel: Student deleted successfully");
+        return true;
+      } else {
+        _setError(result.message);
+        return false;
+      }
+    } catch (e) {
+      print("❌ StudentViewModel: Error deleting student: $e");
+      _setError('Failed to delete student: ${e.toString()}');
+      return false;
+    } finally {
+      _setLoading(false);
+    }
+  }
+
+  /// Get students by class and section
+  Future<List<StudentDataModel>> getStudentsByClassAndSection(String className, String section) async {
+    print("🔍 StudentViewModel: Getting students for $className - $section");
+
+    try {
+      return await _repository.getStudentsByClassAndSection(className, section);
+    } catch (e) {
+      print("❌ StudentViewModel: Error getting students by class: $e");
+      return [];
+    }
+  }
+
+  /// Populate form with student data for editing
+  void _populateFormWithStudent(StudentDataModel student) {
+    print("📝 StudentViewModel: Populating form with student data");
+
+    studentNameController.text = student.fullName;
+    rollNumberController.text = student.rollNumber;
+    selectedClass = student.studentClass;
+    selectedSection = student.section;
+
+    // Fill additional data if available
+    if (student.additionalData != null) {
+      fatherNameController.text = student.additionalData!['fatherName'] ?? '';
+      dateOfBirthController.text = student.additionalData!['dateOfBirth'] ?? '';
+      addressController.text = student.additionalData!['address'] ?? '';
+      phoneController.text = student.additionalData!['phone'] ?? '';
+    }
+
+    notifyListeners();
+  }
+
+  /// Clear form and reset to add mode
+  void clearForm() {
+    print("🧹 StudentViewModel: Clearing form");
+    _clearForm();
+    notifyListeners();
+  }
+
+  void _clearForm() {
+    studentNameController.clear();
+    fatherNameController.clear();
+    rollNumberController.clear();
+    dateOfBirthController.clear();
+    addressController.clear();
+    phoneController.clear();
+    selectedClass = null;
+    selectedSection = null;
+    _currentStudent = null;
+    _isEditMode = false;
+    _editingStudentId = null;
+  }
+
+  /// Form validation
+  bool _validateForm() {
+    return studentNameController.text.trim().isNotEmpty &&
+        rollNumberController.text.trim().isNotEmpty &&
+        selectedClass != null &&
+        selectedSection != null;
+  }
+
+  /// Update dropdown selections
+  void updateClassSelection(String? value) {
+    selectedClass = value;
+    print("📝 StudentViewModel: Class selected: $value");
+    notifyListeners();
+  }
+
+  void updateSectionSelection(String? value) {
+    selectedSection = value;
+    print("📝 StudentViewModel: Section selected: $value");
+    notifyListeners();
+  }
+
+  /// Search students
+  List<StudentDataModel> searchStudents(String query) {
+    if (query.isEmpty) return _students;
+
+    final lowercaseQuery = query.toLowerCase();
+    return _students.where((student) =>
+    student.fullName.toLowerCase().contains(lowercaseQuery) ||
+        student.rollNumber.toLowerCase().contains(lowercaseQuery) ||
+        student.studentClass.toLowerCase().contains(lowercaseQuery) ||
+        student.section.toLowerCase().contains(lowercaseQuery)
+    ).toList();
+  }
+
+  /// Clear messages
+  void clearMessages() {
+    _clearMessages();
+    notifyListeners();
+  }
+
+  void _clearMessages() {
+    _error = null;
+    _successMessage = null;
+  }
+
+  /// Set loading state
+  void _setLoading(bool loading) {
+    _isLoading = loading;
+    notifyListeners();
+  }
+
+  /// Set saving state
+  void _setSaving(bool saving) {
+    _isSaving = saving;
+    notifyListeners();
+  }
+
+  /// Set error message
+  void _setError(String message) {
+    _error = message;
+    print("❌ StudentViewModel: Error set: $message");
+    notifyListeners();
+  }
+
+  /// Set success message
+  void _setSuccessMessage(String message) {
+    _successMessage = message;
+    print("✅ StudentViewModel: Success message set: $message");
+    notifyListeners();
+  }
+
+  @override
+  void dispose() {
+    print("🧹 StudentViewModel: Disposing resources");
+    studentNameController.dispose();
+    fatherNameController.dispose();
+    rollNumberController.dispose();
+    dateOfBirthController.dispose();
+    addressController.dispose();
+    phoneController.dispose();
+    super.dispose();
+  }
+}
