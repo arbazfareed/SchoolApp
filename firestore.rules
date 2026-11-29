@@ -28,7 +28,7 @@ service cloud.firestore {
       // Admins may manage all announcements. Non-admin reads are limited to
       // active announcements addressed to their role or to everyone.
       allow read: if isAdmin() || (signedIn() && resource.data.isActive == true
-        && (resource.data.audience == 'all' || resource.data.audience == userRole()));
+        && (resource.data.audience == 'all' || resource.data.audience == userRole() || resource.data.audience == userRole() + 's'));
       allow create: if isAdmin()
         && request.resource.data.keys().hasOnly(['title', 'message', 'audience', 'isUrgent', 'authorId', 'authorName', 'createdAt', 'updatedAt', 'isActive', 'additionalData'])
         && request.resource.data.title is string && request.resource.data.message is string
