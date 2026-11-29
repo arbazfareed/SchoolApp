@@ -93,9 +93,7 @@ class _LoginScreenState extends State<LoginScreen> {
       // Use a generic confirmation to avoid disclosing whether an account exists.
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
-          content: Text(success
-              ? 'If an account matches that email, a password-reset email will be sent.'
-              : (authVM.error ?? 'Unable to process the request. Please try again.')),
+          content: const Text('If an account matches that email, a password-reset email will be sent.'),
         ),
       );
     } finally {
