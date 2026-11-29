@@ -1,0 +1,35 @@
+name: Android APK Build (Size Optimized)
+
+on:
+  workflow_dispatch:
+  pull_request:
+    branches: [main]
+  push:
+    branches:
+      - phase-2-task-3-apk-build-size
+
+jobs:
+  android-release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: '3.32.8'
+      - name: Resolve packages
+        run: flutter pub get
+      - name: Build split release APKs with obfuscation
+        run: flutter build apk --release --split-per-abi --obfuscate --split-debug-info=build/symbols
+      - name: Upload APKs and symbols
+        uses: actions/upload-artifact@v4
+        with:
+          name: school-system-release-apks
+          path: |
+            build/app/outputs/flutter-apk/*.apk
+            build/symbols/**
+          if-no-files-found: error
+          retention-days: 14
