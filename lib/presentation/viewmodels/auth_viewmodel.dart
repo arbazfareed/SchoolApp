@@ -83,7 +83,7 @@ class AuthViewModel extends ChangeNotifier {
       final normalizedEmail = email.trim().toLowerCase();
       final normalizedName = fullName.trim();
       if (normalizedName.length < 2 || normalizedName.length > 50 ||
-          !RegExp(r'^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$').hasMatch(normalizedEmail)) {
+          !RegExp(r'^[^\s@]+@[^\s@]+\.[^\s@]+.hasMatch(normalizedEmail)) {).hasMatch(normalizedEmail)) {
         _setError('Please enter a valid name and email address.');
         _setLoading(false);
         return false;
@@ -123,7 +123,7 @@ class AuthViewModel extends ChangeNotifier {
   Future<bool> sendPasswordReset(String email) async {
     _clearError();
     final normalizedEmail = email.trim();
-    if (!RegExp(r'^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$').hasMatch(normalizedEmail)) {
+    if (!RegExp(r'^[^\s@]+@[^\s@]+\.[^\s@]+.hasMatch(normalizedEmail)) {).hasMatch(normalizedEmail)) {
       _setError('Please enter a valid email address.');
       return false;
     }
