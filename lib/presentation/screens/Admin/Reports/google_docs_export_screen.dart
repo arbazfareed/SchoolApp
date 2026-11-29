@@ -10,9 +10,9 @@ class GoogleDocsExportScreen extends StatefulWidget {
 
 class _GoogleDocsExportScreenState extends State<GoogleDocsExportScreen> {
   final GoogleDocsExportService _service = GoogleDocsExportService();
-  final TextEditingController _titleController = TextEditingController(text: 'School Report');
+  final TextEditingController _titleController = TextEditingController(text: 'School Report TEST');
   final TextEditingController _bodyController = TextEditingController(
-    text: 'School report export\n\nReview and replace this sample report content before exporting student data.',
+    text: 'Dummy school report export\\n\\nThis is a test only. Do not use student data.',
   );
   bool _busy = false;
   String? _accountEmail;
@@ -23,11 +23,11 @@ class _GoogleDocsExportScreenState extends State<GoogleDocsExportScreen> {
     try {
       final account = await _service.connect();
       if (!mounted) return;
-      setState(() => _accountEmail = account?.email);
+      setState(() => _accountEmail = account);
       if (account == null) {
-        _message('Google account selection was cancelled.');
+        _message('Bridge connection was cancelled.');
       } else {
-        _message('Connected: ${account.email}');
+        _message('Test bridge ready. Documents are created by the Apps Script owner.');
       }
     } catch (e) {
       if (mounted) _message('Connection failed: $e');
@@ -50,7 +50,7 @@ class _GoogleDocsExportScreenState extends State<GoogleDocsExportScreen> {
 
   Future<void> _create() async {
     if (_accountEmail == null) {
-      _message('Connect your Google account first.');
+      _message('Connect the test bridge first.');
       return;
     }
     if (_titleController.text.trim().isEmpty || _bodyController.text.trim().isEmpty) {
@@ -60,11 +60,11 @@ class _GoogleDocsExportScreenState extends State<GoogleDocsExportScreen> {
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
-        title: const Text('Export to your Google Drive?'),
-        content: Text('This will create a document in $_accountEmail. Check that the text contains only data you are authorized to export.'),
+        title: const Text('Create a TEST Google Doc?'),
+        content: const Text('This test bridge is publicly callable and its token is embedded in the app. Use dummy text only—never export confidential student data. The document will be created in the Apps Script owner’s Drive.'),
         actions: [
           TextButton(onPressed: () => Navigator.pop(context, false), child: const Text('Cancel')),
-          FilledButton(onPressed: () => Navigator.pop(context, true), child: const Text('Create document')),
+          FilledButton(onPressed: () => Navigator.pop(context, true), child: const Text('Create test document')),
         ],
       ),
     );
@@ -76,7 +76,7 @@ class _GoogleDocsExportScreenState extends State<GoogleDocsExportScreen> {
         body: _bodyController.text,
       );
       if (mounted) setState(() => _createdUrl = url);
-      if (mounted) _message('Document created in your connected Google Drive.');
+      if (mounted) _message('Test document created.');
     } catch (e) {
       if (mounted) _message('Export failed: $e');
     } finally {
@@ -98,28 +98,35 @@ class _GoogleDocsExportScreenState extends State<GoogleDocsExportScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: const Text('Google Docs Export')),
+      appBar: AppBar(title: const Text('Google Docs Export (TEST)')),
       body: ListView(
         padding: const EdgeInsets.all(16),
         children: [
           Card(
+            color: Colors.amber.withValues(alpha: 0.12),
+            child: const Padding(
+              padding: EdgeInsets.all(16),
+              child: Text('TEST-ONLY bridge. It creates documents in the Apps Script owner’s Drive. The token is embedded in this app and is not secure. Use dummy text only; do not export private student records.'),
+            ),
+          ),
+          Card(
             child: Padding(
               padding: const EdgeInsets.all(16),
               child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                const Text('Your Google account', style: TextStyle(fontWeight: FontWeight.bold)),
+                const Text('Apps Script owner account', style: TextStyle(fontWeight: FontWeight.bold)),
                 const SizedBox(height: 8),
-                Text(_accountEmail ?? 'No Google account connected'),
+                Text(_accountEmail ?? 'Bridge not connected'),
                 const SizedBox(height: 12),
                 Wrap(spacing: 12, children: [
                   FilledButton.icon(
                     onPressed: _busy ? null : _connect,
-                    icon: const Icon(Icons.login),
-                    label: Text(_accountEmail == null ? 'Connect Google' : 'Change account'),
+                    icon: const Icon(Icons.link),
+                    label: Text(_accountEmail == null ? 'Connect test bridge' : 'Reconnect'),
                   ),
                   if (_accountEmail != null)
                     OutlinedButton.icon(
                       onPressed: _busy ? null : _disconnect,
-                      icon: const Icon(Icons.logout),
+                      icon: const Icon(Icons.link_off),
                       label: const Text('Disconnect'),
                     ),
                 ]),
@@ -127,30 +134,30 @@ class _GoogleDocsExportScreenState extends State<GoogleDocsExportScreen> {
             ),
           ),
           const SizedBox(height: 16),
-          TextField(controller: _titleController, decoration: const InputDecoration(labelText: 'Document title', border: OutlineInputBorder())),
+          TextField(controller: _titleController, decoration: const InputDecoration(labelText: 'Test document title', border: OutlineInputBorder())),
           const SizedBox(height: 12),
           TextField(
             controller: _bodyController,
             minLines: 8,
             maxLines: 16,
-            decoration: const InputDecoration(labelText: 'Document content', border: OutlineInputBorder(), alignLabelWithHint: true),
+            decoration: const InputDecoration(labelText: 'Dummy document content', border: OutlineInputBorder(), alignLabelWithHint: true),
           ),
           const SizedBox(height: 16),
-          const Text('This screen currently exports the text entered here. It is not yet connected to live student or attendance report data. Confirm permissions and privacy before exporting sensitive information.'),
+          const Text('This test exports manually entered dummy text only; it is not connected to live student, attendance, fee, or exam data.'),
           const SizedBox(height: 16),
           FilledButton.icon(
             onPressed: _busy || _accountEmail == null ? null : _create,
             icon: const Icon(Icons.description),
-            label: const Text('Create Google Doc'),
+            label: const Text('Create TEST Google Doc'),
           ),
           if (_busy) const Padding(padding: EdgeInsets.all(16), child: Center(child: CircularProgressIndicator())),
           if (_createdUrl != null) ...[
             const SizedBox(height: 16),
             SelectableText(_createdUrl!),
             TextButton.icon(
-              onPressed: () => _message('Copy the document link above to open it in your browser.'),
+              onPressed: () => _message('Open or copy the document link shown above.'),
               icon: const Icon(Icons.link),
-              label: const Text('Document created'),
+              label: const Text('Test document link'),
             ),
           ],
         ],
