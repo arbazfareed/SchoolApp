@@ -30,6 +30,10 @@ dependencies:
   # ✅ Shimmer effect (downgraded to compatible version)
   shimmer: ^3.0.0
 
+  # Google Docs export (user-authorized OAuth)
+  google_sign_in: ^6.2.2
+  http: ^1.2.2
+
 dev_dependencies:
   flutter_test:
     sdk: flutter
