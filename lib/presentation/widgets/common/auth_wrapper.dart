@@ -18,9 +18,7 @@ class AuthWrapper extends StatelessWidget {
     return Consumer<AuthViewModel>(
       builder: (context, authVM, child) {
         // Show loading during auth state checks
-        if (authVM.isLoading) {
-          print("Showing loading screen");
-          return const Scaffold(
+        if (authVM.isLoading) {          return const Scaffold(
             body: Center(
               child: Column(
                 mainAxisAlignment: MainAxisAlignment.center,
@@ -35,9 +33,7 @@ class AuthWrapper extends StatelessWidget {
         }
 
         // Check authentication status first - FIXED LOGIC
-        if (!authVM.isAuthenticated) {
-          print("User not authenticated, showing LoginScreen");
-          return const LoginScreen();
+        if (!authVM.isAuthenticated) {          return const LoginScreen();
         }
 
         // User is authenticated, check for user data
@@ -70,27 +66,15 @@ class AuthWrapper extends StatelessWidget {
 
         // Navigate based on user role
         final role = authVM.userRole?.toLowerCase()?.trim() ?? '';
-        final uid = authVM.userData?.uid ?? '';
-        print("Normalized role: '$role'");
-        print("User UID: '$uid'");
-
         // Role-based navigation
         switch (role) {
-          case 'admin':
-            print("Navigating to AdminDashboard");
-            return const AdminDashboard();
+          case 'admin':            return const AdminDashboard();
 
-          case 'student':
-            print("Navigating to StudentDashboard");
-            return const StudentDashboard();
+          case 'student':            return const StudentDashboard();
 
-          case 'teacher':
-            print("Navigating to TeacherDashboard");
-            return const TeacherDashboard();
+          case 'teacher':            return const TeacherDashboard();
 
-          default:
-            print("Unknown role '$role', showing error screen");
-            return Scaffold(
+          default:            return Scaffold(
               appBar: AppBar(
                 title: const Text('Role Error'),
                 backgroundColor: Colors.red,
@@ -116,19 +100,7 @@ class AuthWrapper extends StatelessWidget {
                         ),
                       ),
                       const SizedBox(height: 8),
-                      Text(
-                        'Role: "${authVM.userRole}"',
-                        style: const TextStyle(color: Colors.grey),
-                      ),
-                      Text(
-                        'UID: "${authVM.userData?.uid}"',
-                        style: const TextStyle(color: Colors.grey),
-                      ),
-                      Text(
-                        'Email: "${authVM.userData?.email}"',
-                        style: const TextStyle(color: Colors.grey),
-                      ),
-                      const SizedBox(height: 24),
+const SizedBox(height: 24),
                       const Text(
                         'Please contact system administrator or try logging in again.',
                         textAlign: TextAlign.center,
