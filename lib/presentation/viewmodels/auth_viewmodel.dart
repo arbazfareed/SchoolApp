@@ -121,7 +121,23 @@ class AuthViewModel extends ChangeNotifier {
     }
   }
 
-  Future<bool> sendPasswordReset(String email) async {\n    _clearError();\n    final normalizedEmail = email.trim();\n    if (normalizedEmail.isEmpty || !normalizedEmail.contains('@')) {\n      _setError('Please enter a valid email address.');\n      return false;\n    }\n    try {\n      await _repository.sendPasswordResetEmail(normalizedEmail);\n      return true;\n    } catch (e) {\n      _setError(e.toString().replaceFirst('Exception: ', ''));\n      return false;\n    }\n  }\n\n  Future<void> signOut() async {
+  Future<bool> sendPasswordReset(String email) async {
+    _clearError();
+    final normalizedEmail = email.trim();
+    if (normalizedEmail.isEmpty || !normalizedEmail.contains('@')) {
+      _setError('Please enter a valid email address.');
+      return false;
+    }
+    try {
+      await _repository.sendPasswordResetEmail(normalizedEmail);
+      return true;
+    } catch (e) {
+      _setError(e.toString().replaceFirst('Exception: ', ''));
+      return false;
+    }
+  }
+
+  Future<void> signOut() async {
     _setLoading(true);
     try {
       await _repository.signOutUser();
