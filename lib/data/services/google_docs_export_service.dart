@@ -18,6 +18,11 @@ class GoogleDocsExportService {
   GoogleSignInAccount? get connectedAccount => _account;
 
   Future<GoogleSignInAccount?> connect() async {
+    if (_account != null) {
+      await _signIn.signOut();
+      _account = null;
+      _accessToken = null;
+    }
     final account = await _signIn.signIn();
     if (account == null) return null;
     final authentication = await account.authentication;
