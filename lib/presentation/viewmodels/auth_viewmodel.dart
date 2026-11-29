@@ -1,4 +1,4 @@
-// Authentication state manager with guarded role/profile loading.
+// Authentication state manager: Firebase auth stream is the single source of truth.
 import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:firebase_auth/firebase_auth.dart';
@@ -7,7 +7,6 @@ import '../../data/models/user_data_model.dart';
 
 class AuthViewModel extends ChangeNotifier {
   final FirebaseRepository _repository = FirebaseRepository();
-
   bool _isLoading = true;
   String? _error;
   UserDataModel? _userData;
@@ -26,16 +25,15 @@ class AuthViewModel extends ChangeNotifier {
   AuthViewModel() { _initializeAuth(); }
 
   void _initializeAuth() {
-    _authSubscription = _repository.authStateChanges.listen((User? user) {
-      _handleAuthState(user);
-    }, onError: (_) {
-      _authRevision++;
-      _profileRevision++;
-      _currentUser = null;
-      _userData = null;
-      _isLoading = false;
-      _setError('Unable to verify your sign-in status. Please try again.');
-    });
+    _authSubscription = _repository.authStateChanges.listen(_handleAuthState,
+      onError: (_) {
+        ++_authRevision;
+        ++_profileRevision;
+        _currentUser = null;
+        _userData = null;
+        _isLoading = false;
+        _setError('Unable to verify your sign-in status. Please try again.');
+      });
   }
 
   Future<void> _handleAuthState(User? user) async {
@@ -46,89 +44,61 @@ class AuthViewModel extends ChangeNotifier {
     _error = null;
     _isLoading = true;
     _notify();
-    if (user != null) {
-      await _loadProfileFor(user, revision);
-    }
+    if (user != null) await _loadProfileFor(user, revision);
     if (_disposed || revision != _authRevision) return;
     _isLoading = false;
     _notify();
   }
 
+  // Auth stream owns profile loading and routing state. These methods do not
+  // start a second competing profile fetch after Firebase emits the auth event.
   Future<bool> signIn({required String email, required String password}) async {
-    _setLoading(true);
     _clearError();
+    _setLoading(true);
     try {
       final result = await _repository.signInUser(email: email.trim(), password: password);
       if (!result.isSuccess || result.user == null) {
         _setError(result.error ?? 'Login failed');
-        return false;
-      }
-      final user = result.user!;
-      _currentUser = user;
-      final revision = ++_authRevision;
-      ++_profileRevision;
-      _userData = null;
-      await _loadProfileFor(user, revision);
-      if (_disposed || revision != _authRevision) return false;
-      if (_userData == null) {
-        await _repository.signOutUser();
-        if (revision == _authRevision) {
-          _currentUser = null;
-          _setError('Your account profile is invalid or could not be loaded. Please contact your school administrator.');
-        }
+        if (_repository.currentUser == null) _setLoading(false);
         return false;
       }
       return true;
     } catch (_) {
       _setError('An unexpected error occurred during sign in.');
+      if (_repository.currentUser == null) _setLoading(false);
       return false;
-    } finally {
-      if (!_disposed) _setLoading(false);
     }
   }
 
   Future<bool> signUp({required String email, required String password, required String fullName, required String role}) async {
-    _setLoading(true);
     _clearError();
+    _setLoading(true);
     try {
       final normalizedRole = role.trim().toLowerCase();
       if (!['student', 'teacher'].contains(normalizedRole)) {
         _setError('Only student and teacher accounts can be created here.');
+        _setLoading(false);
         return false;
       }
       final normalizedEmail = email.trim().toLowerCase();
       final normalizedName = fullName.trim();
       if (normalizedName.length < 2 || normalizedName.length > 50 ||
-          !RegExp(r'^[^\s@]+@[^\s@]+\.[^\s@]+$').hasMatch(normalizedEmail)) {
+          !RegExp(r'^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$').hasMatch(normalizedEmail)) {
         _setError('Please enter a valid name and email address.');
+        _setLoading(false);
         return false;
       }
       final result = await _repository.createUser(email: normalizedEmail, password: password, fullName: normalizedName, role: normalizedRole);
       if (!result.isSuccess || result.user == null) {
         _setError(result.error ?? 'Sign up failed');
-        return false;
-      }
-      final user = result.user!;
-      _currentUser = user;
-      final revision = ++_authRevision;
-      ++_profileRevision;
-      _userData = null;
-      await _loadProfileFor(user, revision);
-      if (_disposed || revision != _authRevision) return false;
-      if (_userData == null) {
-        await _repository.signOutUser();
-        if (revision == _authRevision) {
-          _currentUser = null;
-          _setError('Account profile could not be verified. Please sign in again or contact the administrator.');
-        }
+        if (_repository.currentUser == null) _setLoading(false);
         return false;
       }
       return true;
     } catch (_) {
       _setError('An unexpected error occurred during sign up.');
+      if (_repository.currentUser == null) _setLoading(false);
       return false;
-    } finally {
-      if (!_disposed) _setLoading(false);
     }
   }
 
@@ -136,8 +106,7 @@ class AuthViewModel extends ChangeNotifier {
     final profileRevision = ++_profileRevision;
     try {
       final data = await _repository.getUserData();
-      if (_disposed || authRevision != _authRevision ||
-          profileRevision != _profileRevision ||
+      if (_disposed || authRevision != _authRevision || profileRevision != _profileRevision ||
           _repository.currentUser?.uid != user.uid) return;
       if (data == null || data.uid != user.uid ||
           !['admin', 'teacher', 'student'].contains(data.role.trim().toLowerCase()) ||
@@ -154,7 +123,7 @@ class AuthViewModel extends ChangeNotifier {
   Future<bool> sendPasswordReset(String email) async {
     _clearError();
     final normalizedEmail = email.trim();
-    if (!RegExp(r'^[^\s@]+@[^\s@]+\.[^\s@]+$').hasMatch(normalizedEmail)) {
+    if (!RegExp(r'^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$').hasMatch(normalizedEmail)) {
       _setError('Please enter a valid email address.');
       return false;
     }
@@ -192,8 +161,8 @@ class AuthViewModel extends ChangeNotifier {
   @override
   void dispose() {
     _disposed = true;
-    _authRevision++;
-    _profileRevision++;
+    ++_authRevision;
+    ++_profileRevision;
     _authSubscription?.cancel();
     super.dispose();
   }
