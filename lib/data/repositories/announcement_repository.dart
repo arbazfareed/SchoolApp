@@ -2,8 +2,7 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:school_system/data/models/announcement_model.dart';
 
-/// Announcement repository with singleton pattern for Firebase operations
-/// Handles all announcement-related data operations with caching
+/// Announcement repository with bounded query caching to reduce repeated reads.
 class AnnouncementRepository {
   static final AnnouncementRepository _instance = AnnouncementRepository._internal();
   factory AnnouncementRepository() => _instance;
@@ -11,272 +10,173 @@ class AnnouncementRepository {
 
   final FirebaseFirestore _firestore = FirebaseFirestore.instance;
 
-  // Cache for better performance
   List<AnnouncementModel>? _cachedAnnouncements;
-  DateTime? _lastCacheUpdate;
+  DateTime? _allCacheUpdated;
   static const Duration _cacheExpiration = Duration(minutes: 5);
 
-  /// Get all announcements with caching
+  final Map<int, List<AnnouncementModel>> _recentCache = {};
+  final Map<int, DateTime> _recentCacheUpdated = {};
+  final Map<String, List<AnnouncementModel>> _audienceCache = {};
+  final Map<String, DateTime> _audienceCacheUpdated = {};
+
+  bool _isFresh(DateTime? updated) =>
+      updated != null && DateTime.now().difference(updated) < _cacheExpiration;
+
+  /// Returns active announcements; repeated calls within the cache window avoid reads.
   Future<List<AnnouncementModel>> getAllAnnouncements() async {
+    if (_cachedAnnouncements != null && _isFresh(_allCacheUpdated)) {
+      return _cachedAnnouncements!;
+    }
     try {
-      print("📢 AnnouncementRepository: Getting all announcements");
-
-      // Return cached data if valid
-      if (_isCacheValid() && _cachedAnnouncements != null) {
-        print("📋 AnnouncementRepository: Returning cached announcements (${_cachedAnnouncements!.length})");
-        return _cachedAnnouncements!;
-      }
-
-      // Fetch from Firestore
-      final querySnapshot = await _firestore
-          .collection('announcements')
+      final snapshot = await _firestore.collection('announcements')
           .where('isActive', isEqualTo: true)
-          .orderBy('createdAt', descending: true)
-          .get();
-
-      final announcements = querySnapshot.docs
-          .map((doc) => AnnouncementModel.fromFirestore(doc))
-          .toList();
-
-      // Cache the results
-      _cacheAnnouncements(announcements);
-
-      print("✅ AnnouncementRepository: Loaded ${announcements.length} announcements from Firestore");
-      return announcements;
+          .orderBy('createdAt', descending: true).get();
+      final items = snapshot.docs.map((doc) => AnnouncementModel.fromFirestore(doc)).toList();
+      _cachedAnnouncements = items;
+      _allCacheUpdated = DateTime.now();
+      return items;
     } catch (e) {
-      print("❌ AnnouncementRepository: Error getting announcements: $e");
+      print('AnnouncementRepository: load-all failed: $e');
       return _cachedAnnouncements ?? [];
     }
   }
 
-  /// Get recent announcements (for dashboard)
+  /// Bounded dashboard query with cache per limit.
   Future<List<AnnouncementModel>> getRecentAnnouncements({int limit = 5}) async {
+    final safeLimit = limit.clamp(1, 50).toInt();
+    if (_recentCache.containsKey(safeLimit) && _isFresh(_recentCacheUpdated[safeLimit])) {
+      return _recentCache[safeLimit]!;
+    }
     try {
-      print("📢 AnnouncementRepository: Getting recent announcements (limit: $limit)");
-
-      final querySnapshot = await _firestore
-          .collection('announcements')
+      final snapshot = await _firestore.collection('announcements')
           .where('isActive', isEqualTo: true)
           .orderBy('createdAt', descending: true)
-          .limit(limit)
-          .get();
-
-      final announcements = querySnapshot.docs
-          .map((doc) => AnnouncementModel.fromFirestore(doc))
-          .toList();
-
-      print("✅ AnnouncementRepository: Loaded ${announcements.length} recent announcements");
-      return announcements;
+          .limit(safeLimit).get();
+      final items = snapshot.docs.map((doc) => AnnouncementModel.fromFirestore(doc)).toList();
+      _recentCache[safeLimit] = items;
+      _recentCacheUpdated[safeLimit] = DateTime.now();
+      return items;
     } catch (e) {
-      print("❌ AnnouncementRepository: Error getting recent announcements: $e");
-      return [];
+      print('AnnouncementRepository: load-recent failed: $e');
+      return _recentCache[safeLimit] ?? [];
     }
   }
 
-  /// Get announcements by audience
   Future<List<AnnouncementModel>> getAnnouncementsByAudience(String audience) async {
+    final normalized = audience.toLowerCase().trim();
+    if (_audienceCache.containsKey(normalized) && _isFresh(_audienceCacheUpdated[normalized])) {
+      return _audienceCache[normalized]!;
+    }
     try {
-      print("📢 AnnouncementRepository: Getting announcements for audience: $audience");
-
-      Query query = _firestore
-          .collection('announcements')
+      Query query = _firestore.collection('announcements')
           .where('isActive', isEqualTo: true)
           .orderBy('createdAt', descending: true);
-
-      // Add audience filter if not 'all'
-      if (audience.toLowerCase() != 'all') {
-        query = query.where('audience', whereIn: [audience.toLowerCase(), 'all']);
+      if (normalized != 'all') {
+        query = query.where('audience', whereIn: [normalized, 'all']);
       }
-
-      final querySnapshot = await query.get();
-
-      final announcements = querySnapshot.docs
-          .map((doc) => AnnouncementModel.fromFirestore(doc))
-          .toList();
-
-      print("✅ AnnouncementRepository: Found ${announcements.length} announcements for $audience");
-      return announcements;
+      final snapshot = await query.get();
+      final items = snapshot.docs.map((doc) => AnnouncementModel.fromFirestore(doc)).toList();
+      _audienceCache[normalized] = items;
+      _audienceCacheUpdated[normalized] = DateTime.now();
+      return items;
     } catch (e) {
-      print("❌ AnnouncementRepository: Error getting announcements by audience: $e");
-      return [];
+      print('AnnouncementRepository: audience query failed: $e');
+      return _audienceCache[normalized] ?? [];
     }
   }
 
-  /// Get announcement by ID
   Future<AnnouncementModel?> getAnnouncementById(String announcementId) async {
     try {
-      print("🔍 AnnouncementRepository: Getting announcement by ID: $announcementId");
-
       final doc = await _firestore.collection('announcements').doc(announcementId).get();
-
-      if (doc.exists) {
-        final announcement = AnnouncementModel.fromFirestore(doc);
-        print("✅ AnnouncementRepository: Found announcement: ${announcement.title}");
-        return announcement;
-      }
-
-      print("⚠️ AnnouncementRepository: Announcement not found with ID: $announcementId");
-      return null;
+      return doc.exists ? AnnouncementModel.fromFirestore(doc) : null;
     } catch (e) {
-      print("❌ AnnouncementRepository: Error getting announcement by ID: $e");
+      print('AnnouncementRepository: get-by-id failed: $e');
       return null;
     }
   }
 
-  /// Add new announcement
   Future<AnnouncementResult> addAnnouncement(AnnouncementModel announcement) async {
     try {
-      print("➕ AnnouncementRepository: Adding new announcement: ${announcement.title}");
-
-      // Add to Firestore
-      final docRef = await _firestore.collection('announcements').add(announcement.toFirestore());
-
-      // Create updated announcement with the document ID
-      final updatedAnnouncement = announcement.copyWith();
-
-      // Clear cache to force refresh
+      await _firestore.collection('announcements').add(announcement.toFirestore());
       _clearCache();
-
-      print("✅ AnnouncementRepository: Announcement added successfully with ID: ${docRef.id}");
-      return AnnouncementResult.success(updatedAnnouncement, 'Announcement created successfully');
+      return AnnouncementResult.success(announcement, 'Announcement created successfully');
     } catch (e) {
-      print("❌ AnnouncementRepository: Error adding announcement: $e");
-      return AnnouncementResult.error('Failed to create announcement: ${e.toString()}');
+      return AnnouncementResult.error('Failed to create announcement: $e');
     }
   }
 
-  /// Update existing announcement
   Future<AnnouncementResult> updateAnnouncement(String announcementId, AnnouncementModel announcement) async {
     try {
-      print("📝 AnnouncementRepository: Updating announcement: $announcementId");
-
-      // Check if announcement exists
-      final existingDoc = await _firestore.collection('announcements').doc(announcementId).get();
-      if (!existingDoc.exists) {
-        return AnnouncementResult.error('Announcement not found');
-      }
-
-      // Update with current timestamp
-      final updatedAnnouncement = announcement.copyWith(updatedAt: DateTime.now());
-
-      await _firestore.collection('announcements').doc(announcementId).update(updatedAnnouncement.toFirestore());
-
-      // Clear cache to force refresh
+      final ref = _firestore.collection('announcements').doc(announcementId);
+      final existing = await ref.get();
+      if (!existing.exists) return AnnouncementResult.error('Announcement not found');
+      final updated = announcement.copyWith(updatedAt: DateTime.now());
+      await ref.update(updated.toFirestore());
       _clearCache();
-
-      print("✅ AnnouncementRepository: Announcement updated successfully");
-      return AnnouncementResult.success(updatedAnnouncement, 'Announcement updated successfully');
+      return AnnouncementResult.success(updated, 'Announcement updated successfully');
     } catch (e) {
-      print("❌ AnnouncementRepository: Error updating announcement: $e");
-      return AnnouncementResult.error('Failed to update announcement: ${e.toString()}');
+      return AnnouncementResult.error('Failed to update announcement: $e');
     }
   }
 
-  /// Delete announcement (soft delete)
   Future<AnnouncementResult> deleteAnnouncement(String announcementId) async {
     try {
-      print("🗑️ AnnouncementRepository: Deleting announcement: $announcementId");
-
-      // Check if announcement exists
-      final doc = await _firestore.collection('announcements').doc(announcementId).get();
-      if (!doc.exists) {
-        return AnnouncementResult.error('Announcement not found');
-      }
-
-      // Soft delete by setting isActive to false
-      await _firestore.collection('announcements').doc(announcementId).update({
-        'isActive': false,
-        'updatedAt': FieldValue.serverTimestamp(),
-      });
-
-      // Clear cache to force refresh
+      final ref = _firestore.collection('announcements').doc(announcementId);
+      final doc = await ref.get();
+      if (!doc.exists) return AnnouncementResult.error('Announcement not found');
+      await ref.update({'isActive': false, 'updatedAt': FieldValue.serverTimestamp()});
       _clearCache();
-
-      print("✅ AnnouncementRepository: Announcement deleted successfully");
       return AnnouncementResult.success(null, 'Announcement deleted successfully');
     } catch (e) {
-      print("❌ AnnouncementRepository: Error deleting announcement: $e");
-      return AnnouncementResult.error('Failed to delete announcement: ${e.toString()}');
+      return AnnouncementResult.error('Failed to delete announcement: $e');
     }
   }
 
-  /// Get urgent announcements
   Future<List<AnnouncementModel>> getUrgentAnnouncements() async {
     try {
-      print("🚨 AnnouncementRepository: Getting urgent announcements");
-
-      final querySnapshot = await _firestore
-          .collection('announcements')
+      final snapshot = await _firestore.collection('announcements')
           .where('isActive', isEqualTo: true)
           .where('isUrgent', isEqualTo: true)
-          .orderBy('createdAt', descending: true)
-          .get();
-
-      final announcements = querySnapshot.docs
-          .map((doc) => AnnouncementModel.fromFirestore(doc))
-          .toList();
-
-      print("✅ AnnouncementRepository: Found ${announcements.length} urgent announcements");
-      return announcements;
+          .orderBy('createdAt', descending: true).get();
+      return snapshot.docs.map((doc) => AnnouncementModel.fromFirestore(doc)).toList();
     } catch (e) {
-      print("❌ AnnouncementRepository: Error getting urgent announcements: $e");
+      print('AnnouncementRepository: urgent query failed: $e');
       return [];
     }
   }
 
-  /// Cache announcements data
-  void _cacheAnnouncements(List<AnnouncementModel> announcements) {
-    _cachedAnnouncements = announcements;
-    _lastCacheUpdate = DateTime.now();
-    print("💾 AnnouncementRepository: Cached ${announcements.length} announcements");
-  }
-
-  /// Check if cache is still valid
-  bool _isCacheValid() {
-    return _lastCacheUpdate != null &&
-        DateTime.now().difference(_lastCacheUpdate!) < _cacheExpiration;
-  }
-
-  /// Clear cache
   void _clearCache() {
     _cachedAnnouncements = null;
-    _lastCacheUpdate = null;
-    print("🗑️ AnnouncementRepository: Cache cleared");
+    _allCacheUpdated = null;
+    _recentCache.clear();
+    _recentCacheUpdated.clear();
+    _audienceCache.clear();
+    _audienceCacheUpdated.clear();
   }
 
-  /// Get stream of announcements for real-time updates
   Stream<List<AnnouncementModel>> getAnnouncementsStream() {
-    print("🔄 AnnouncementRepository: Starting announcements stream");
-
-    return _firestore
-        .collection('announcements')
+    return _firestore.collection('announcements')
         .where('isActive', isEqualTo: true)
         .orderBy('createdAt', descending: true)
-        .snapshots()
-        .map((snapshot) {
-      final announcements = snapshot.docs
-          .map((doc) => AnnouncementModel.fromFirestore(doc))
-          .toList();
-
-      // Update cache with stream data
-      _cacheAnnouncements(announcements);
-
-      return announcements;
+        .snapshots().map((snapshot) {
+      final items = snapshot.docs.map((doc) => AnnouncementModel.fromFirestore(doc)).toList();
+      _cachedAnnouncements = items;
+      _allCacheUpdated = DateTime.now();
+      _recentCache.clear();
+      _recentCacheUpdated.clear();
+      _audienceCache.clear();
+      _audienceCacheUpdated.clear();
+      return items;
     });
   }
 }
 
-/// Result wrapper for announcement operations
 class AnnouncementResult {
   final bool isSuccess;
   final AnnouncementModel? announcement;
   final String message;
-
   AnnouncementResult._(this.isSuccess, this.announcement, this.message);
-
   factory AnnouncementResult.success(AnnouncementModel? announcement, String message) =>
       AnnouncementResult._(true, announcement, message);
-
-  factory AnnouncementResult.error(String message) =>
-      AnnouncementResult._(false, null, message);
+  factory AnnouncementResult.error(String message) => AnnouncementResult._(false, null, message);
 }
