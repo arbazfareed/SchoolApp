@@ -1,80 +1,51 @@
 import 'dart:convert';
-import 'package:google_sign_in/google_sign_in.dart';
 import 'package:http/http.dart' as http;
 
-/// Creates Google Docs in the Drive belonging to the account the user selects.
-/// Tokens are held in memory only and are never persisted by this service.
+/// TEST-ONLY Apps Script bridge.
+/// The endpoint and token are client-side values and are not security controls.
+/// Never use this bridge for confidential student information.
 class GoogleDocsExportService {
-  static const _scopes = <String>[
-    'https://www.googleapis.com/auth/documents',
-    'https://www.googleapis.com/auth/drive.file',
-  ];
+  static const _endpoint =
+      'https://script.google.com/macros/s/AKfycbwxN6vAWfeDawEUeap2aXApB2kib7LI9uTq7LpMH_TWhm_C5OfAeCv7YWz6JeHinomLvw/exec';
+  static const _token = 'SchoolBridge-7xQ9mP2v-L8kR5zW1';
 
-  final GoogleSignIn _signIn = GoogleSignIn(scopes: _scopes);
+  bool _connected = false;
 
-  GoogleSignInAccount? _account;
-  String? _accessToken;
+  String? get connectedAccount => _connected ? 'Apps Script owner Google account' : null;
 
-  GoogleSignInAccount? get connectedAccount => _account;
-
-  Future<GoogleSignInAccount?> connect() async {
-    if (_account != null) {
-      await _signIn.signOut();
-      _account = null;
-      _accessToken = null;
-    }
-    final account = await _signIn.signIn();
-    if (account == null) return null;
-    final authentication = await account.authentication;
-    final token = authentication.accessToken;
-    if (token == null || token.isEmpty) {
-      throw Exception('Google did not provide an access token. Check OAuth configuration.');
-    }
-    _account = account;
-    _accessToken = token;
-    return account;
+  Future<String?> connect() async {
+    _connected = true;
+    return connectedAccount;
   }
 
   Future<void> disconnect() async {
-    await _signIn.signOut();
-    _account = null;
-    _accessToken = null;
+    _connected = false;
   }
 
   Future<String> createDocument({
     required String title,
     required String body,
   }) async {
-    final token = _accessToken;
-    if (token == null) throw Exception('Connect your Google account first.');
+    if (!_connected) throw Exception('Connect the Apps Script bridge first.');
 
-    final createResponse = await http.post(
-      Uri.parse('https://docs.googleapis.com/v1/documents'),
-      headers: {'Authorization': 'Bearer $token', 'Content-Type': 'application/json'},
-      body: jsonEncode({'title': title}),
+    final response = await http.post(
+      Uri.parse(_endpoint),
+      headers: {'Content-Type': 'application/json'},
+      body: jsonEncode({'token': _token, 'title': title, 'body': body}),
     );
-    if (createResponse.statusCode < 200 || createResponse.statusCode >= 300) {
-      throw Exception('Document creation failed (${createResponse.statusCode}): ${createResponse.body}');
+
+    if (response.statusCode < 200 || response.statusCode >= 300) {
+      throw Exception('Apps Script request failed (${response.statusCode}).');
     }
 
-    final document = jsonDecode(createResponse.body) as Map<String, dynamic>;
-    final documentId = document['documentId'] as String?;
-    if (documentId == null || documentId.isEmpty) {
-      throw Exception('Google Docs did not return a document ID.');
+    final result = jsonDecode(response.body) as Map<String, dynamic>;
+    if (result['success'] != true) {
+      throw Exception(result['error']?.toString() ?? 'Apps Script returned an error.');
     }
-
-    final updateResponse = await http.post(
-      Uri.parse('https://docs.googleapis.com/v1/documents/$documentId:batchUpdate'),
-      headers: {'Authorization': 'Bearer $token', 'Content-Type': 'application/json'},
-      body: jsonEncode({
-        'requests': [
-          {'insertText': {'location': {'index': 1}, 'text': body}}
-        ]
-      }),
-    );
-    if (updateResponse.statusCode < 200 || updateResponse.statusCode >= 300) {
-      throw Exception('Document content insertion failed (${updateResponse.statusCode}): ${updateResponse.body}');
+    final url = result['url']?.toString();
+    if (url == null || url.isEmpty) {
+      throw Exception('Apps Script did not return a document URL.');
     }
-    return 'https://docs.google.com/document/d/$documentId/edit';
+    return url;
   }
 }
