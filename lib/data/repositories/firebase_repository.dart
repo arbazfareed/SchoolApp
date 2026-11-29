@@ -17,6 +17,7 @@ class FirebaseRepository {
   UserDataModel? _cachedUserData;
   String? _cachedUserRole;
   DateTime? _lastCacheUpdate;
+  String? _cachedUid;
 
   // Cache duration (5 minutes)
   static const Duration _cacheExpiration = Duration(minutes: 5);
@@ -110,7 +111,7 @@ class FirebaseRepository {
     if (user == null) return null;
 
     // Return cached data if still valid
-    if (_isCacheValid() && _cachedUserData != null) {
+    if (_isCacheValid(user.uid) && _cachedUserData != null && _cachedUserData!.uid == user.uid) {
       return _cachedUserData;
     }
 
@@ -120,7 +121,7 @@ class FirebaseRepository {
   /// Get user role (with caching)
   Future<String?> getUserRole() async {
     // Return cached role if still valid
-    if (_isCacheValid() && _cachedUserRole != null) {
+    if (_isCacheValid(currentUser?.uid) && _cachedUserRole != null) {
       return _cachedUserRole;
     }
 
@@ -159,11 +160,12 @@ class FirebaseRepository {
     _cachedUserData = userData;
     _cachedUserRole = userData.role;
     _lastCacheUpdate = DateTime.now();
+    _cachedUid = userData.uid;
   }
 
   /// Check if cache is still valid
-  bool _isCacheValid() {
-    return _lastCacheUpdate != null &&
+  bool _isCacheValid(String? uid) {
+    return uid != null && _cachedUid == uid && _lastCacheUpdate != null &&
         DateTime.now().difference(_lastCacheUpdate!) < _cacheExpiration;
   }
 
@@ -172,6 +174,7 @@ class FirebaseRepository {
     _cachedUserData = null;
     _cachedUserRole = null;
     _lastCacheUpdate = null;
+    _cachedUid = null;
   }
 
   /// Convert Firebase error codes to user-friendly messages
