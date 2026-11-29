@@ -17,16 +17,6 @@ class AuthWrapper extends StatelessWidget {
   Widget build(BuildContext context) {
     return Consumer<AuthViewModel>(
       builder: (context, authVM, child) {
-        // Enhanced debugging
-        print("=== AuthWrapper Debug Info ===");
-        print("isLoading: ${authVM.isLoading}");
-        print("isAuthenticated: ${authVM.isAuthenticated}");
-        print("userRole: '${authVM.userRole}'");
-        print("userData: ${authVM.userData}");
-        print("user email: ${authVM.userData?.email}");
-        print("user uid: ${authVM.userData?.uid}");
-        print("==============================");
-
         // Show loading during auth state checks
         if (authVM.isLoading) {
           print("Showing loading screen");
@@ -52,16 +42,27 @@ class AuthWrapper extends StatelessWidget {
 
         // User is authenticated, check for user data
         if (authVM.userData == null) {
-          print("User authenticated but userData is null");
-          return const Scaffold(
+          return Scaffold(
+            appBar: AppBar(title: const Text('Account verification')),
             body: Center(
-              child: Column(
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: [
-                  CircularProgressIndicator(),
-                  SizedBox(height: 16),
-                  Text('Loading user data...'),
-                ],
+              child: Padding(
+                padding: const EdgeInsets.all(24),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    const Icon(Icons.error_outline, size: 56),
+                    const SizedBox(height: 16),
+                    const Text(
+                      'We could not verify your account profile. Please sign out and contact your school administrator if the problem continues.',
+                      textAlign: TextAlign.center,
+                    ),
+                    const SizedBox(height: 24),
+                    ElevatedButton(
+                      onPressed: authVM.isLoading ? null : () => authVM.signOut(),
+                      child: const Text('Sign out'),
+                    ),
+                  ],
+                ),
               ),
             ),
           );
