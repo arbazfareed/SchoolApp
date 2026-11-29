@@ -1,5 +1,5 @@
 import 'package:flutter/material.dart';
-import '../../../data/services/google_docs_export_service.dart';
+import 'package:school_system/data/services/google_docs_export_service.dart';
 
 class GoogleDocsExportScreen extends StatefulWidget {
   const GoogleDocsExportScreen({super.key});
