@@ -19,7 +19,7 @@ jobs:
           java-version: '17'
       - uses: subosito/flutter-action@v2
         with:
-          channel: stable
+          flutter-version: '3.32.8'
       - name: Resolve dependencies
         run: flutter pub get
       - name: Analyze (report existing diagnostics without blocking builds)
@@ -28,6 +28,6 @@ jobs:
       - name: Tests
         run: flutter test
       - name: Build Android APK
-        run: flutter build apk --debug --android-skip-build-dependency-validation
+        run: flutter build apk --debug
       - name: Build Web
         run: flutter build web
