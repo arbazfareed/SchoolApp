@@ -127,7 +127,7 @@ class StudentViewModel extends ChangeNotifier {
           'address': addressController.text.trim(),
           'phone': phoneController.text.trim(),
         },
-        createdAt: DateTime.now(),
+        createdAt: _isEditMode && _currentStudent != null ? _currentStudent!.createdAt : DateTime.now(),
         lastUpdated: _isEditMode ? DateTime.now() : null,
       );
 
@@ -242,10 +242,12 @@ class StudentViewModel extends ChangeNotifier {
 
   /// Form validation
   bool _validateForm() {
-    return studentNameController.text.trim().isNotEmpty &&
-        rollNumberController.text.trim().isNotEmpty &&
-        selectedClass != null &&
-        selectedSection != null;
+    final name = studentNameController.text.trim();
+    final roll = rollNumberController.text.trim();
+    return name.isNotEmpty && name.length <= 120 &&
+        roll.isNotEmpty && roll.length <= 40 &&
+        selectedClass != null && classOptions.contains(selectedClass) &&
+        selectedSection != null && sectionOptions.contains(selectedSection);
   }
 
   /// Update dropdown selections

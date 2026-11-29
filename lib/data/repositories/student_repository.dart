@@ -1,257 +1,119 @@
-// lib/data/repositories/student_repository.dart
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:school_system/data/models/student_data_model.dart';
 
-/// Student repository with singleton pattern for Firebase operations
-/// Handles all student-related data operations with caching and error handling
+/// Student data access with validation, duplicate checks and cache invalidation.
 class StudentRepository {
   static final StudentRepository _instance = StudentRepository._internal();
   factory StudentRepository() => _instance;
   StudentRepository._internal();
-
   final FirebaseFirestore _firestore = FirebaseFirestore.instance;
-
-  // Cache for better performance
   List<StudentDataModel>? _cachedStudents;
   DateTime? _lastCacheUpdate;
   static const Duration _cacheExpiration = Duration(minutes: 10);
 
-  /// Get all students with caching
-  Future<List<StudentDataModel>> getAllStudents() async {
-    try {
-      print("🔍 StudentRepository: Getting all students");
-
-      // Return cached data if valid
-      if (_isCacheValid() && _cachedStudents != null) {
-        print("📋 StudentRepository: Returning cached students (${_cachedStudents!.length})");
-        return _cachedStudents!;
-      }
-
-      // Fetch from Firestore
-      final querySnapshot = await _firestore
-          .collection('students')
-          .orderBy('createdAt', descending: true)
-          .get();
-
-      final students = querySnapshot.docs
-          .map((doc) => StudentDataModel.fromFirestore(doc))
-          .toList();
-
-      // Cache the results
-      _cacheStudents(students);
-
-      print("✅ StudentRepository: Loaded ${students.length} students from Firestore");
-      return students;
-    } catch (e) {
-      print("❌ StudentRepository: Error getting students: $e");
-      return _cachedStudents ?? [];
-    }
+  String _validate(StudentDataModel s) {
+    if (s.fullName.trim().isEmpty) return 'Student name is required.';
+    if (s.rollNumber.trim().isEmpty) return 'Roll number is required.';
+    if (s.studentClass.trim().isEmpty) return 'Class is required.';
+    if (s.section.trim().isEmpty) return 'Section is required.';
+    if (s.attendancePercent < 0 || s.attendancePercent > 100) return 'Attendance must be between 0 and 100.';
+    return '';
   }
 
-  /// Get student by ID
-  Future<StudentDataModel?> getStudentById(String studentId) async {
+  Future<List<StudentDataModel>> getAllStudents({bool forceRefresh = false}) async {
+    if (!forceRefresh && _isCacheValid() && _cachedStudents != null) return _cachedStudents!;
     try {
-      print("🔍 StudentRepository: Getting student by ID: $studentId");
-
-      final doc = await _firestore.collection('students').doc(studentId).get();
-
-      if (doc.exists) {
-        final student = StudentDataModel.fromFirestore(doc);
-        print("✅ StudentRepository: Found student: ${student.fullName}");
-        return student;
-      }
-
-      print("⚠️ StudentRepository: Student not found with ID: $studentId");
-      return null;
-    } catch (e) {
-      print("❌ StudentRepository: Error getting student by ID: $e");
-      return null;
-    }
+      final snap = await _firestore.collection('students').orderBy('createdAt', descending: true).get();
+      final list = snap.docs.map((d) => StudentDataModel.fromFirestore(d)).toList();
+      _cacheStudents(list); return list;
+    } catch (_) { if (_cachedStudents != null) return _cachedStudents!; rethrow; }
   }
 
-  /// Add new student
+  Future<StudentDataModel?> getStudentById(String id) async {
+    if (id.trim().isEmpty) throw ArgumentError('Student ID is required.');
+    final doc = await _firestore.collection('students').doc(id).get();
+    return doc.exists ? StudentDataModel.fromFirestore(doc) : null;
+  }
+
   Future<StudentResult> addStudent(StudentDataModel student) async {
+    final error = _validate(student); if (error.isNotEmpty) return StudentResult.error(error);
     try {
-      print("➕ StudentRepository: Adding new student: ${student.fullName}");
-
-      // Check for duplicate roll number
-      if (await _isRollNumberExists(student.rollNumber, student.studentClass)) {
-        return StudentResult.error('Roll number already exists in this class');
-      }
-
-      // Add to Firestore
-      final docRef = await _firestore.collection('students').add(student.toFirestore());
-
-      // Create updated student with the document ID
-      final updatedStudent = student.copyWith();
-
-      // Clear cache to force refresh
-      _clearCache();
-
-      print("✅ StudentRepository: Student added successfully with ID: ${docRef.id}");
-      return StudentResult.success(updatedStudent, 'Student added successfully');
-    } catch (e) {
-      print("❌ StudentRepository: Error adding student: $e");
-      return StudentResult.error('Failed to add student: ${e.toString()}');
-    }
+      if (await _isRollNumberExists(student.rollNumber.trim(), student.studentClass.trim()))
+        return StudentResult.error('Roll number already exists in this class.');
+      await _firestore.collection('students').add(student.toFirestore());
+      _clearCache(); return StudentResult.success(student, 'Student added successfully.');
+    } catch (e) { return StudentResult.error(_friendlyError(e)); }
   }
 
-  /// Update existing student
-  Future<StudentResult> updateStudent(String studentId, StudentDataModel student) async {
+  Future<StudentResult> updateStudent(String id, StudentDataModel student) async {
+    if (id.trim().isEmpty) return StudentResult.error('Student ID is required.');
+    final error = _validate(student); if (error.isNotEmpty) return StudentResult.error(error);
     try {
-      print("📝 StudentRepository: Updating student: $studentId");
-
-      // Check if student exists
-      final existingDoc = await _firestore.collection('students').doc(studentId).get();
-      if (!existingDoc.exists) {
-        return StudentResult.error('Student not found');
+      final ref = _firestore.collection('students').doc(id);
+      final doc = await ref.get(); if (!doc.exists) return StudentResult.error('Student not found.');
+      final old = StudentDataModel.fromFirestore(doc);
+      if (old.rollNumber.trim().toLowerCase() != student.rollNumber.trim().toLowerCase() ||
+          old.studentClass.trim().toLowerCase() != student.studentClass.trim().toLowerCase()) {
+        if (await _isRollNumberExists(student.rollNumber.trim(), student.studentClass.trim(), excludeId: id))
+          return StudentResult.error('Roll number already exists in this class.');
       }
-
-      // Check for duplicate roll number (excluding current student)
-      final existingStudent = StudentDataModel.fromFirestore(existingDoc);
-      if (existingStudent.rollNumber != student.rollNumber) {
-        if (await _isRollNumberExists(student.rollNumber, student.studentClass, excludeId: studentId)) {
-          return StudentResult.error('Roll number already exists in this class');
-        }
-      }
-
-      // Update with current timestamp
-      final updatedStudent = student.copyWith(lastUpdated: DateTime.now());
-
-      await _firestore.collection('students').doc(studentId).update(updatedStudent.toFirestore());
-
-      // Clear cache to force refresh
-      _clearCache();
-
-      print("✅ StudentRepository: Student updated successfully");
-      return StudentResult.success(updatedStudent, 'Student updated successfully');
-    } catch (e) {
-      print("❌ StudentRepository: Error updating student: $e");
-      return StudentResult.error('Failed to update student: ${e.toString()}');
-    }
+      final updated = student.copyWith(lastUpdated: DateTime.now());
+      final data = updated.toFirestore(); data['createdAt'] = doc.data()!['createdAt'];
+      await ref.update(data); _clearCache();
+      return StudentResult.success(updated, 'Student updated successfully.');
+    } catch (e) { return StudentResult.error(_friendlyError(e)); }
   }
 
-  /// Delete student
-  Future<StudentResult> deleteStudent(String studentId) async {
+  Future<StudentResult> deleteStudent(String id) async {
+    if (id.trim().isEmpty) return StudentResult.error('Student ID is required.');
     try {
-      print("🗑️ StudentRepository: Deleting student: $studentId");
-
-      // Check if student exists
-      final doc = await _firestore.collection('students').doc(studentId).get();
-      if (!doc.exists) {
-        return StudentResult.error('Student not found');
-      }
-
-      await _firestore.collection('students').doc(studentId).delete();
-
-      // Clear cache to force refresh
-      _clearCache();
-
-      print("✅ StudentRepository: Student deleted successfully");
-      return StudentResult.success(null, 'Student deleted successfully');
-    } catch (e) {
-      print("❌ StudentRepository: Error deleting student: $e");
-      return StudentResult.error('Failed to delete student: ${e.toString()}');
-    }
+      final ref = _firestore.collection('students').doc(id);
+      final doc = await ref.get(); if (!doc.exists) return StudentResult.error('Student not found.');
+      await ref.delete(); _clearCache(); return StudentResult.success(null, 'Student deleted successfully.');
+    } catch (e) { return StudentResult.error(_friendlyError(e)); }
   }
 
-  /// Get students by class and section
   Future<List<StudentDataModel>> getStudentsByClassAndSection(String className, String section) async {
-    try {
-      print("🔍 StudentRepository: Getting students for class: $className, section: $section");
-
-      final querySnapshot = await _firestore
-          .collection('students')
-          .where('class', isEqualTo: className)
-          .where('section', isEqualTo: section)
-          .orderBy('rollNumber')
-          .get();
-
-      final students = querySnapshot.docs
-          .map((doc) => StudentDataModel.fromFirestore(doc))
-          .toList();
-
-      print("✅ StudentRepository: Found ${students.length} students");
-      return students;
-    } catch (e) {
-      print("❌ StudentRepository: Error getting students by class: $e");
-      return [];
-    }
+    if (className.trim().isEmpty || section.trim().isEmpty) throw ArgumentError('Class and section are required.');
+    final snap = await _firestore.collection('students').where('class', isEqualTo: className.trim())
+        .where('section', isEqualTo: section.trim()).orderBy('rollNumber').get();
+    return snap.docs.map((d) => StudentDataModel.fromFirestore(d)).toList();
   }
 
-  /// Check if roll number exists in the same class
-  Future<bool> _isRollNumberExists(String rollNumber, String className, {String? excludeId}) async {
-    try {
-      Query query = _firestore
-          .collection('students')
-          .where('rollNumber', isEqualTo: rollNumber)
-          .where('class', isEqualTo: className);
+  Future<bool> _isRollNumberExists(String roll, String className, {String? excludeId}) async {
+    final snap = await _firestore.collection('students').where('rollNumber', isEqualTo: roll)
+        .where('class', isEqualTo: className).get();
+    return snap.docs.any((d) => d.id != excludeId);
+  }
 
-      final querySnapshot = await query.get();
-
-      if (excludeId != null) {
-        return querySnapshot.docs.any((doc) => doc.id != excludeId);
+  String _friendlyError(Object e) {
+    if (e is FirebaseException) {
+      switch (e.code) {
+        case 'permission-denied': return 'Permission denied. Please check your account access.';
+        case 'unavailable': return 'Firebase is temporarily unavailable. Please try again.';
+        case 'deadline-exceeded': return 'The request timed out. Please try again.';
+        case 'network-request-failed': return 'Network connection failed. Please check your internet.';
+        default: return 'Student operation failed. Please try again.';
       }
-
-      return querySnapshot.docs.isNotEmpty;
-    } catch (e) {
-      print("❌ StudentRepository: Error checking roll number: $e");
-      return false;
     }
+    return 'Student operation failed. Please check the information and try again.';
   }
 
-  /// Cache students data
-  void _cacheStudents(List<StudentDataModel> students) {
-    _cachedStudents = students;
-    _lastCacheUpdate = DateTime.now();
-    print("💾 StudentRepository: Cached ${students.length} students");
-  }
+  void _cacheStudents(List<StudentDataModel> list) { _cachedStudents = list; _lastCacheUpdate = DateTime.now(); }
+  bool _isCacheValid() => _lastCacheUpdate != null && DateTime.now().difference(_lastCacheUpdate!) < _cacheExpiration;
+  void _clearCache() { _cachedStudents = null; _lastCacheUpdate = null; }
 
-  /// Check if cache is still valid
-  bool _isCacheValid() {
-    return _lastCacheUpdate != null &&
-        DateTime.now().difference(_lastCacheUpdate!) < _cacheExpiration;
-  }
-
-  /// Clear cache
-  void _clearCache() {
-    _cachedStudents = null;
-    _lastCacheUpdate = null;
-    print("🗑️ StudentRepository: Cache cleared");
-  }
-
-  /// Get stream of students for real-time updates
   Stream<List<StudentDataModel>> getStudentsStream() {
-    print("🔄 StudentRepository: Starting students stream");
-
-    return _firestore
-        .collection('students')
-        .orderBy('createdAt', descending: true)
-        .snapshots()
-        .map((snapshot) {
-      final students = snapshot.docs
-          .map((doc) => StudentDataModel.fromFirestore(doc))
-          .toList();
-
-      // Update cache with stream data
-      _cacheStudents(students);
-
-      return students;
+    return _firestore.collection('students').orderBy('createdAt', descending: true).snapshots().map((snap) {
+      final list = snap.docs.map((d) => StudentDataModel.fromFirestore(d)).toList();
+      _cacheStudents(list); return list;
     });
   }
 }
 
-/// Result wrapper for student operations
 class StudentResult {
-  final bool isSuccess;
-  final StudentDataModel? student;
-  final String message;
-
+  final bool isSuccess; final StudentDataModel? student; final String message;
   StudentResult._(this.isSuccess, this.student, this.message);
-
-  factory StudentResult.success(StudentDataModel? student, String message) =>
-      StudentResult._(true, student, message);
-
-  factory StudentResult.error(String message) =>
-      StudentResult._(false, null, message);
+  factory StudentResult.success(StudentDataModel? s, String m) => StudentResult._(true, s, m);
+  factory StudentResult.error(String m) => StudentResult._(false, null, m);
 }
