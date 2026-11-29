@@ -121,6 +121,22 @@ class AuthViewModel extends ChangeNotifier {
     }
   }
 
+  Future<bool> sendPasswordReset(String email) async {
+    _clearError();
+    final normalizedEmail = email.trim();
+    if (normalizedEmail.isEmpty || !normalizedEmail.contains('@')) {
+      _setError('Please enter a valid email address.');
+      return false;
+    }
+    try {
+      await _repository.sendPasswordResetEmail(normalizedEmail);
+      return true;
+    } catch (e) {
+      _setError(e.toString().replaceFirst('Exception: ', ''));
+      return false;
+    }
+  }
+
   Future<void> signOut() async {
     _setLoading(true);
     try {
