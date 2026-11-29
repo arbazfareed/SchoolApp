@@ -33,7 +33,7 @@ class _GoogleDocsExportScreenState extends State<GoogleDocsExportScreen> {
       builder: (dialogContext) => AlertDialog(
         title: const Text('Create a TEST Google Doc?'),
         content: const Text(
-          'This test bridge requires a build-time token and '
+          'The test bridge requires a build-time token. '
           'It creates the document in the Apps Script owner’s Google Drive. '
           'Use dummy text only. Never export confidential student information.',
         ),
