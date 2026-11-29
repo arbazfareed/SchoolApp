@@ -61,6 +61,36 @@ class _LoginScreenState extends State<LoginScreen> {
     }
   }
 
+  Future<void> _showPasswordReset() async {
+    final authVM = context.read<AuthViewModel>();
+    final controller = TextEditingController(text: emailController.text.trim());
+    try {
+      final email = await showDialog<String>(
+        context: context,
+        builder: (dialogContext) => AlertDialog(
+          title: const Text('Reset password'),
+          content: TextField(
+            controller: controller,
+            keyboardType: TextInputType.emailAddress,
+            decoration: const InputDecoration(labelText: 'Email address'),
+          ),
+          actions: [
+            TextButton(onPressed: () => Navigator.pop(dialogContext), child: const Text('Cancel')),
+            ElevatedButton(onPressed: () => Navigator.pop(dialogContext, controller.text), child: const Text('Send')),
+          ],
+        ),
+      );
+      if (email == null || !mounted) return;
+      final success = await authVM.sendPasswordReset(email);
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(success ? 'If the account exists, a reset email will be sent.' : (authVM.error ?? 'Unable to send reset email.'))),
+      );
+    } finally {
+      controller.dispose();
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
@@ -120,6 +150,13 @@ class _LoginScreenState extends State<LoginScreen> {
                     hintText: "Password",
                     icon: Icons.lock,
                     isPassword: true,
+                  ),
+                  Align(
+                    alignment: Alignment.centerRight,
+                    child: TextButton(
+                      onPressed: authVM.isLoading ? null : _showPasswordReset,
+                      child: const Text('Forgot password?'),
+                    ),
                   ),
                   const SizedBox(height: 32),
 
