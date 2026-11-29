@@ -124,10 +124,40 @@ class AuthViewModel extends ChangeNotifier {
   Future<bool> sendPasswordReset(String email) async {
     _clearError();
     final normalizedEmail = email.trim();
-    if (normalizedEmail.isEmpty || !normalizedEmail.contains('@')) {
-      _setError('Please enter a valid email address.');
-      return false;
+    if (!RegExp(r'^[^\\s@]+@[^\\s@]+\\.[^\\s@]+
+    try {\n      await _repository.sendPasswordResetEmail(normalizedEmail);\n      return true;\n    } catch (_) {\n      // Avoid exposing account-existence or provider details to the UI.\n      _setError('Unable to process password-reset request.');\n      return false;\n    }
+  }
+
+  Future<void> signOut() async {
+    _setLoading(true);
+    try {
+      await _repository.signOutUser();
+      _currentUser = null;
+      _userData = null;
+      _clearError();
+    } catch (_) {
+      _setError('Sign out failed');
+    } finally {
+      _setLoading(false);
     }
+  }
+
+  void clearError() {
+    _error = null;
+    if (!_disposed) notifyListeners();
+  }
+  void _setLoading(bool value) { _isLoading = value; if (!_disposed) notifyListeners(); }
+  void _setError(String value) { _error = value; if (!_disposed) notifyListeners(); }
+  void _clearError() { _error = null; }
+
+  @override
+  void dispose() {
+    _disposed = true;
+    _authSubscription?.cancel();
+    super.dispose();
+  }
+}
+).hasMatch(normalizedEmail)) {\n      _setError('Please enter a valid email address.');\n      return false;\n    }
     try {
       await _repository.sendPasswordResetEmail(normalizedEmail);
       return true;
