@@ -33,7 +33,7 @@ class _GoogleDocsExportScreenState extends State<GoogleDocsExportScreen> {
       builder: (dialogContext) => AlertDialog(
         title: const Text('Create a TEST Google Doc?'),
         content: const Text(
-          'This public test bridge uses a token embedded in the app. '
+          'The test bridge requires a build-time token. '
           'It creates the document in the Apps Script owner’s Google Drive. '
           'Use dummy text only. Never export confidential student information.',
         ),
@@ -119,7 +119,7 @@ class _GoogleDocsExportScreenState extends State<GoogleDocsExportScreen> {
               child: Text(
                 'TEST-ONLY Apps Script bridge. This is not Google sign-in. '
                 'Documents are created in the Apps Script owner’s Drive. '
-                'The embedded token is not secure. Use dummy text only; '
+                'The token is not a security control. Use dummy text only; '
                 'do not export private student records.',
               ),
             ),
