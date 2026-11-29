@@ -1,1 +1,11 @@
-{"flutter":{"platforms":{"android":{"default":{"projectId":"schoolapp-42aa5","appId":"1:25634336176:android:d1e0d5f0810b3f776e3a75","fileOutput":"android/app/google-services.json"}},"dart":{"lib/firebase_options.dart":{"projectId":"schoolapp-42aa5","configurations":{"android":"1:25634336176:android:d1e0d5f0810b3f776e3a75","ios":"1:25634336176:ios:9ceb4f34e2c4cde06e3a75","macos":"1:25634336176:ios:9ceb4f34e2c4cde06e3a75","web":"1:25634336176:web:6139d0626cc667606e3a75","windows":"1:25634336176:web:5b02160feb981f416e3a75"}}}}}}
+{
+  "firestore": { "rules": "firestore.rules" },
+  "flutter": {
+    "platforms": {
+      "android": { "default": { "projectId": "schoolapp-42aa5", "appId": "1:25634336176:android:d1e0d5f0810b3f776e3a75", "fileOutput": "android/app/google-services.json" } },
+      "dart": { "lib/firebase_options.dart": { "projectId": "schoolapp-42aa5", "configurations": {
+        "android": "1:25634336176:android:d1e0d5f0810b3f776e3a75", "ios": "1:25634336176:ios:9ceb4f34e2c4cde06e3a75", "macos": "1:25634336176:ios:9ceb4f34e2c4cde06e3a75", "web": "1:25634336176:web:6139d0626cc667606e3a75", "windows": "1:25634336176:web:5b02160feb981f416e3a75"
+      } } }
+    }
+  }
+}
