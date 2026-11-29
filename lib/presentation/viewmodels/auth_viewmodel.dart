@@ -124,8 +124,18 @@ class AuthViewModel extends ChangeNotifier {
   Future<bool> sendPasswordReset(String email) async {
     _clearError();
     final normalizedEmail = email.trim();
-    if (!RegExp(r'^[^\\s@]+@[^\\s@]+\\.[^\\s@]+
-    try {\n      await _repository.sendPasswordResetEmail(normalizedEmail);\n      return true;\n    } catch (_) {\n      // Avoid exposing account-existence or provider details to the UI.\n      _setError('Unable to process password-reset request.');\n      return false;\n    }
+    if (!RegExp(r'^[^\s@]+@[^\s@]+\.[^\s@]+$').hasMatch(normalizedEmail)) {
+      _setError('Please enter a valid email address.');
+      return false;
+    }
+    try {
+      await _repository.sendPasswordResetEmail(normalizedEmail);
+      return true;
+    } catch (_) {
+      // Avoid exposing account-existence or provider details to the UI.
+      _setError('Unable to process password-reset request.');
+      return false;
+    }
   }
 
   Future<void> signOut() async {
