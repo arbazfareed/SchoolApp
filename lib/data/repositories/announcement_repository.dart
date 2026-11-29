@@ -43,7 +43,7 @@ class AnnouncementRepository {
 
   /// Bounded dashboard query with cache per limit.
   Future<List<AnnouncementModel>> getRecentAnnouncements({int limit = 5}) async {
-    final safeLimit = limit.clamp(1, 50);
+    final safeLimit = limit.clamp(1, 50).toInt();
     if (_recentCache.containsKey(safeLimit) && _isFresh(_recentCacheUpdated[safeLimit])) {
       return _recentCache[safeLimit]!;
     }
