@@ -72,19 +72,31 @@ class _LoginScreenState extends State<LoginScreen> {
           content: TextField(
             controller: controller,
             keyboardType: TextInputType.emailAddress,
+            autofocus: true,
             decoration: const InputDecoration(labelText: 'Email address'),
           ),
           actions: [
-            TextButton(onPressed: () => Navigator.pop(dialogContext), child: const Text('Cancel')),
-            ElevatedButton(onPressed: () => Navigator.pop(dialogContext, controller.text), child: const Text('Send')),
+            TextButton(
+              onPressed: () => Navigator.pop(dialogContext),
+              child: const Text('Cancel'),
+            ),
+            ElevatedButton(
+              onPressed: () => Navigator.pop(dialogContext, controller.text),
+              child: const Text('Send'),
+            ),
           ],
         ),
       );
       if (email == null || !mounted) return;
       final success = await authVM.sendPasswordReset(email);
       if (!mounted) return;
+      // Use a generic confirmation to avoid disclosing whether an account exists.
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(success ? 'If the account exists, a reset email will be sent.' : (authVM.error ?? 'Unable to send reset email.'))),
+        SnackBar(
+          content: Text(success
+              ? 'If an account matches that email, a password-reset email will be sent.'
+              : (authVM.error ?? 'Unable to process the request. Please try again.')),
+        ),
       );
     } finally {
       controller.dispose();
