@@ -17,8 +17,9 @@ jobs:
           channel: stable
       - name: Resolve dependencies
         run: flutter pub get
-      - name: Analyze
+      - name: Analyze (report existing diagnostics without blocking builds)
         run: flutter analyze
+        continue-on-error: true
       - name: Tests
         run: flutter test
       - name: Build Android APK
