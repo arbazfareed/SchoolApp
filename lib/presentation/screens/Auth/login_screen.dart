@@ -26,23 +26,12 @@ class _LoginScreenState extends State<LoginScreen> {
   Future<void> _onLoginPressed() async {
     final authVM = context.read<AuthViewModel>();
 
-    // Check if this is an admin login attempt
-    final email = emailController.text.trim();
-    final password = passwordController.text;
-
-    print("=== Login Attempt ===");
-    print("Email: '$email'");
-    print("Is admin email: ${email.toLowerCase() == 'admin@schoolapp.com'}");
-    print("===================");
-
     final success = await authVM.signIn(
-      email: email,
-      password: password,
+      email: emailController.text.trim(),
+      password: passwordController.text,
     );
 
     if (success && mounted) {
-      print("Login successful, navigating to AuthWrapper");
-
       // Show success message
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
@@ -59,8 +48,6 @@ class _LoginScreenState extends State<LoginScreen> {
             (route) => false, // Clear all previous routes
       );
     } else {
-      print("Login failed: ${authVM.error}");
-
       // Show error message if not already shown by error display
       if (mounted && authVM.error != null) {
         ScaffoldMessenger.of(context).showSnackBar(
