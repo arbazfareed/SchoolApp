@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:school_system/routes/app_routes.dart';
+import 'google_docs_export_screen.dart';
 
 class ReportsScreen extends StatefulWidget {
   const ReportsScreen({super.key});
@@ -135,6 +136,19 @@ class _ReportsScreenState extends State<ReportsScreen> {
                     subtitle: Text(selectedClass ?? "No class selected"),
                   ),
                 ],
+              ),
+            ),
+            const SizedBox(height: 16),
+            Card(
+              child: ListTile(
+                leading: const Icon(Icons.description_outlined),
+                title: const Text('Export to Google Docs'),
+                subtitle: const Text('Connect your own Google account and create a document'),
+                trailing: const Icon(Icons.chevron_right),
+                onTap: () => Navigator.push(
+                  context,
+                  MaterialPageRoute(builder: (_) => const GoogleDocsExportScreen()),
+                ),
               ),
             ),
           ],
