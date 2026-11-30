@@ -5,76 +5,232 @@ import 'package:school_system/data/repositories/attendance_repository.dart';
 import 'package:school_system/presentation/viewmodels/auth_viewmodel.dart';
 
 class StudentAttendanceScreen extends StatefulWidget {
- const StudentAttendanceScreen({super.key});
- @override State<StudentAttendanceScreen> createState()=>_StudentAttendanceScreenState();
+  const StudentAttendanceScreen({super.key});
+  @override
+  State<StudentAttendanceScreen> createState() => _StudentAttendanceScreenState();
 }
+
 class _StudentAttendanceScreenState extends State<StudentAttendanceScreen> with SingleTickerProviderStateMixin {
- late final TabController _tabs;
- late Future<List<AttendanceRecord>> _future;
- final AttendanceRepository _repository=AttendanceRepository();
- String? _uid;
- @override void initState(){super.initState();_tabs=TabController(length:2,vsync:this);_future=Future.value([]);}
- @override void dispose(){_tabs.dispose();super.dispose();}
- void _load(String uid){if(_uid==uid)return;_uid=uid;_future=_repository.studentHistory(uid);}
- @override Widget build(BuildContext context){
- final theme=Theme.of(context);
- return Consumer<AuthViewModel>(builder:(context,auth,_){
- final user=auth.userData;
- if(user==null)return const Scaffold(body:Center(child:CircularProgressIndicator()));
- _load(user.uid);
- return Scaffold(appBar:AppBar(title:const Text('Attendance')),body:FutureBuilder<List<AttendanceRecord>>(future:_future,builder:(context,s){
- if(s.connectionState==ConnectionState.waiting)return const Center(child:CircularProgressIndicator());
- if(s.hasError)return _error(user.uid);
- final records=s.data??[];
- if(records.isEmpty)return _empty(theme);
- records.sort((a,b)=>b.dateKey.compareTo(a.dateKey));
- final eligible=records.where((r)=>r.status!=AttendanceStatus.excused).toList();
- final attended=eligible.where((r)=>r.status==AttendanceStatus.present||r.status==AttendanceStatus.late).length;
- final rate=eligible.isEmpty?null:attended/eligible.length;
- return Column(children:[
- Padding(padding:const EdgeInsets.all(16),child:Card(child:Padding(padding:const EdgeInsets.all(16),child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
- Text('Overall attendance',style:theme.textTheme.titleMedium),const SizedBox(height:8),
- Text(rate==null?'N/A':'${(rate*100).round()}%',style:theme.textTheme.headlineMedium),
- const SizedBox(height:8),LinearProgressIndicator(value:rate),
- const SizedBox(height:8),Text('$attended attended out of ${eligible.length} non-excused records')
- ])))),
- TabBar(controller:_tabs,tabs:const[Tab(text:'Weekly'),Tab(text:'Monthly')]),
- Expanded(child:TabBarView(controller:_tabs,children:[_weekly(records,theme),_monthly(records,theme)]))
- ]);
- }));
- }
- Widget _weekly(List<AttendanceRecord> records,ThemeData theme){
- final now=DateTime.now();final start=DateTime(now.year,now.month,now.day).subtract(Duration(days:now.weekday-1));final end=start.add(const Duration(days:7));
- final week=records.where((r){final d=DateTime.tryParse(r.dateKey);return d!=null&&!d.isBefore(start)&&d.isBefore(end);}).toList();
- final eligible=week.where((r)=>r.status!=AttendanceStatus.excused).toList();
- final count=eligible.where((r)=>r.status==AttendanceStatus.present||r.status==AttendanceStatus.late).length;
- final rate=eligible.isEmpty?null:count/eligible.length;
- final absent=records.where((r)=>r.status==AttendanceStatus.absent&&DateTime.parse(r.dateKey).isAfter(start.subtract(const Duration(days:1))));
- return ListView(padding:const EdgeInsets.all(16),children:[
- Card(child:Padding(padding:const EdgeInsets.all(16),child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
- Text('This week',style:theme.textTheme.titleMedium),const SizedBox(height:8),
- Text(rate==null?'No records this week':'${(rate*100).round()}% attendance',style:theme.textTheme.titleLarge),const SizedBox(height:20),
- Row(mainAxisAlignment:MainAxisAlignment.spaceAround,crossAxisAlignment:CrossAxisAlignment.end,children:List.generate(7,(i){
- final day=start.add(Duration(days:i));final key=AttendanceRecord.dateKeyFor(day);final dayRecords=week.where((r)=>r.dateKey==key);final has=dayRecords.isNotEmpty;final present=dayRecords.any((r)=>r.status==AttendanceStatus.present||r.status==AttendanceStatus.late);
- return Column(children:[Container(width:22,height:has?(present?64.0:20.0):8,decoration:BoxDecoration(color:has?(present?Colors.green:Colors.red):theme.disabledColor,borderRadius:BorderRadius.circular(4))),const SizedBox(height:6),Text(['M','T','W','T','F','S','S'][i])]);}))
- ]))),
- const SizedBox(height:12),Text('Absence history',style:theme.textTheme.titleMedium),const SizedBox(height:8),
- ...absent.map((r)=>_tile(r,theme)),if(absent.isEmpty)const ListTile(title:Text('No absences recorded.'))
- ]);
- }
- Widget _monthly(List<AttendanceRecord> records,ThemeData theme){
- final now=DateTime.now();final months=List.generate(6,(i)=>DateTime(now.year,now.month-i,1)).reversed;
- return ListView(padding:const EdgeInsets.all(16),children:months.map((m){
- final group=records.where((r){final d=DateTime.tryParse(r.dateKey);return d!=null&&d.year==m.year&&d.month==m.month;}).toList();
- final eligible=group.where((r)=>r.status!=AttendanceStatus.excused).toList();final attended=eligible.where((r)=>r.status==AttendanceStatus.present||r.status==AttendanceStatus.late).length;final pct=eligible.isEmpty?null:attended/eligible.length;
- return Card(margin:const EdgeInsets.only(bottom:12),child:Padding(padding:const EdgeInsets.all(16),child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
- Row(mainAxisAlignment:MainAxisAlignment.spaceBetween,children:[Text('${_month(m.month)} ${m.year}',style:theme.textTheme.titleMedium),Text(pct==null?'N/A':'${(pct*100).round()}%')]),
- const SizedBox(height:8),LinearProgressIndicator(value:pct),const SizedBox(height:8),Text(pct==null?'No records':'$attended of ${eligible.length} non-excused records attended'),if(group.isNotEmpty)Text('${group.length} total records, including excused')
- ])));
- }).toList());
- }
- Widget _tile(AttendanceRecord r,ThemeData t)=>Card(child:ListTile(leading:Icon(Icons.event,color:Colors.red),title:Text(r.dateKey),subtitle:Text('${r.courseId} • ${r.className}/${r.section}'),trailing:const Text('Absent')));
- Widget _empty(ThemeData t)=>Center(child:Padding(padding:const EdgeInsets.all(24),child:Column(mainAxisSize:MainAxisSize.min,children:[Icon(Icons.event_available,size:56,color:t.colorScheme.primary),const SizedBox(height:12),Text('No attendance records yet',style:t.textTheme.titleLarge),const SizedBox(height:8),const Text('Records will appear after your teachers mark attendance.',textAlign:TextAlign.center)])));
- Widget _error(String uid)=>Center(child:Padding(padding:const EdgeInsets.all(24),child:Column(mainAxisSize:MainAxisSize.min,children:[const Icon(Icons.cloud_off,size:48),const SizedBox(height:12),const Text('Unable to load attendance. Check your connection and try again.',textAlign:TextAlign.center),const SizedBox(height:12),ElevatedButton(onPressed:()=>setState(()=>_future=_repository.studentHistory(uid)),child:const Text('Retry'))])));
- String _month(int m)=>const['January','February','March','April','May','June','July','August','September','October','November','December'][m-1];
+  late final TabController _tabs;
+  late Future<List<AttendanceRecord>> _future;
+  final AttendanceRepository _repository = AttendanceRepository();
+  String? _uid;
+
+  @override
+  void initState() {
+    super.initState();
+    _tabs = TabController(length: 2, vsync: this);
+    _future = Future.value([]);
+  }
+
+  @override
+  void dispose() {
+    _tabs.dispose();
+    super.dispose();
+  }
+
+  void _load(String uid) {
+    if (_uid == uid) return;
+    _uid = uid;
+    _future = _repository.studentHistory(uid);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return Consumer<AuthViewModel>(
+      builder: (context, auth, _) {
+        final user = auth.userData;
+        if (user == null) {
+          return const Scaffold(body: Center(child: CircularProgressIndicator()));
+        }
+        _load(user.uid);
+        return Scaffold(
+          appBar: AppBar(title: const Text('Attendance')),
+          body: FutureBuilder<List<AttendanceRecord>>(
+            future: _future,
+            builder: (context, snapshot) {
+              if (snapshot.connectionState == ConnectionState.waiting) {
+                return const Center(child: CircularProgressIndicator());
+              }
+              if (snapshot.hasError) return _error(user.uid);
+              final records = snapshot.data ?? [];
+              if (records.isEmpty) return _empty(theme);
+              records.sort((a, b) => b.dateKey.compareTo(a.dateKey));
+              final eligible = records.where((r) => r.status != AttendanceStatus.excused).toList();
+              final attended = eligible.where((r) => r.status == AttendanceStatus.present || r.status == AttendanceStatus.late).length;
+              final rate = eligible.isEmpty ? null : attended / eligible.length;
+              return Column(
+                children: [
+                  Padding(
+                    padding: const EdgeInsets.all(16),
+                    child: Card(
+                      child: Padding(
+                        padding: const EdgeInsets.all(16),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text('Overall attendance', style: theme.textTheme.titleMedium),
+                            const SizedBox(height: 8),
+                            Text(rate == null ? 'N/A' : '${(rate * 100).round()}%', style: theme.textTheme.headlineMedium),
+                            const SizedBox(height: 8),
+                            LinearProgressIndicator(value: rate),
+                            const SizedBox(height: 8),
+                            Text('$attended attended out of ${eligible.length} non-excused records'),
+                          ],
+                        ),
+                      ),
+                    ),
+                  ),
+                  TabBar(controller: _tabs, tabs: const [Tab(text: 'Weekly'), Tab(text: 'Monthly')]),
+                  Expanded(child: TabBarView(controller: _tabs, children: [_weekly(records, theme), _monthly(records, theme)])),
+                ],
+              );
+            },
+          ),
+        );
+      },
+    );
+  }
+
+  Widget _weekly(List<AttendanceRecord> records, ThemeData theme) {
+    final now = DateTime.now();
+    final start = DateTime(now.year, now.month, now.day).subtract(Duration(days: now.weekday - 1));
+    final end = start.add(const Duration(days: 7));
+    final week = records.where((r) {
+      final d = DateTime.tryParse(r.dateKey);
+      return d != null && !d.isBefore(start) && d.isBefore(end);
+    }).toList();
+    final eligible = week.where((r) => r.status != AttendanceStatus.excused).toList();
+    final count = eligible.where((r) => r.status == AttendanceStatus.present || r.status == AttendanceStatus.late).length;
+    final rate = eligible.isEmpty ? null : count / eligible.length;
+    final absent = records.where((r) {
+      final date = DateTime.tryParse(r.dateKey);
+      return r.status == AttendanceStatus.absent && date != null && !date.isBefore(start);
+    }).toList();
+
+    return ListView(
+      padding: const EdgeInsets.all(16),
+      children: [
+        Card(
+          child: Padding(
+            padding: const EdgeInsets.all(16),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text('This week', style: theme.textTheme.titleMedium),
+                const SizedBox(height: 8),
+                Text(rate == null ? 'No records this week' : '${(rate * 100).round()}% attendance', style: theme.textTheme.titleLarge),
+                const SizedBox(height: 20),
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceAround,
+                  crossAxisAlignment: CrossAxisAlignment.end,
+                  children: List.generate(7, (i) {
+                    final day = start.add(Duration(days: i));
+                    final key = AttendanceRecord.dateKeyFor(day);
+                    final dayRecords = week.where((r) => r.dateKey == key);
+                    final has = dayRecords.isNotEmpty;
+                    final present = dayRecords.any((r) => r.status == AttendanceStatus.present || r.status == AttendanceStatus.late);
+                    return Column(
+                      children: [
+                        Container(
+                          width: 22,
+                          height: has ? (present ? 64.0 : 20.0) : 8,
+                          decoration: BoxDecoration(color: has ? (present ? Colors.green : Colors.red) : theme.disabledColor, borderRadius: BorderRadius.circular(4)),
+                        ),
+                        const SizedBox(height: 6),
+                        Text(['M', 'T', 'W', 'T', 'F', 'S', 'S'][i]),
+                      ],
+                    );
+                  }),
+                ),
+              ],
+            ),
+          ),
+        ),
+        const SizedBox(height: 12),
+        Text('Absence history', style: theme.textTheme.titleMedium),
+        const SizedBox(height: 8),
+        ...absent.map((r) => _tile(r)),
+        if (absent.isEmpty) const ListTile(title: Text('No absences recorded.')),
+      ],
+    );
+  }
+
+  Widget _monthly(List<AttendanceRecord> records, ThemeData theme) {
+    final now = DateTime.now();
+    final months = List.generate(6, (i) => DateTime(now.year, now.month - i, 1)).reversed;
+    return ListView(
+      padding: const EdgeInsets.all(16),
+      children: months.map((m) {
+        final group = records.where((r) {
+          final d = DateTime.tryParse(r.dateKey);
+          return d != null && d.year == m.year && d.month == m.month;
+        }).toList();
+        final eligible = group.where((r) => r.status != AttendanceStatus.excused).toList();
+        final attended = eligible.where((r) => r.status == AttendanceStatus.present || r.status == AttendanceStatus.late).length;
+        final pct = eligible.isEmpty ? null : attended / eligible.length;
+        return Card(
+          margin: const EdgeInsets.only(bottom: 12),
+          child: Padding(
+            padding: const EdgeInsets.all(16),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [Text('${_month(m.month)} ${m.year}', style: theme.textTheme.titleMedium), Text(pct == null ? 'N/A' : '${(pct * 100).round()}%')]),
+                const SizedBox(height: 8),
+                LinearProgressIndicator(value: pct),
+                const SizedBox(height: 8),
+                Text(pct == null ? 'No records' : '$attended of ${eligible.length} non-excused records attended'),
+                if (group.isNotEmpty) Text('${group.length} total records, including excused'),
+              ],
+            ),
+          ),
+        );
+      }).toList(),
+    );
+  }
+
+  Widget _tile(AttendanceRecord r) => Card(
+    child: ListTile(
+      leading: const Icon(Icons.event, color: Colors.red),
+      title: Text(r.dateKey),
+      subtitle: Text('${r.courseId} • ${r.className}/${r.section}'),
+      trailing: const Text('Absent'),
+    ),
+  );
+
+  Widget _empty(ThemeData t) => Center(
+    child: Padding(
+      padding: const EdgeInsets.all(24),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Icon(Icons.event_available, size: 56, color: t.colorScheme.primary),
+          const SizedBox(height: 12),
+          Text('No attendance records yet', style: t.textTheme.titleLarge),
+          const SizedBox(height: 8),
+          const Text('Records will appear after your teachers mark attendance.', textAlign: TextAlign.center),
+        ],
+      ),
+    ),
+  );
+
+  Widget _error(String uid) => Center(
+    child: Padding(
+      padding: const EdgeInsets.all(24),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          const Icon(Icons.cloud_off, size: 48),
+          const SizedBox(height: 12),
+          const Text('Unable to load attendance. Check your connection and try again.', textAlign: TextAlign.center),
+          const SizedBox(height: 12),
+          ElevatedButton(onPressed: () => setState(() => _future = _repository.studentHistory(uid)), child: const Text('Retry')),
+        ],
+      ),
+    ),
+  );
+
+  String _month(int m) => const ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'][m - 1];
 }
