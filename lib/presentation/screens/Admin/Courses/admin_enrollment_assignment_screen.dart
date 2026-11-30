@@ -76,7 +76,7 @@ class _AdminEnrollmentAssignmentScreenState extends State<AdminEnrollmentAssignm
         if (!cl.hasData) return const Center(child: CircularProgressIndicator());
         final registryDocs = cl.data!.docs;
         final gradeRegistry = registryDocs.where((d) => d.id == grade).firstOrNull;
-        final registeredClasses = registryDocs.map((d)=>d.id).toList()..sort();
+        final registeredClasses = registryDocs.where((d)=>d.id==grade).map((d)=>d.id).toList()..sort();
         final classSelection = registeredClasses.contains(_className) ? _className! : (registeredClasses.isEmpty ? '' : registeredClasses.first);
         final registryForAssignment = registryDocs.where((d)=>d.id==classSelection).firstOrNull;
         final sectionsForAssignment = registryForAssignment == null ? <String>[] : List<String>.from(registryForAssignment.data()['sections']??[])..sort();
