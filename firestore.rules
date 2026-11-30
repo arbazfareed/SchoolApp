@@ -6,6 +6,7 @@ service cloud.firestore {
       return get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role;
     }
     function isAdmin() { return signedIn() && userRole() == 'admin'; }
+    function validRole(role) { return role in ['student', 'teacher', 'admin']; }
     match /users/{userId} {
       allow read: if signedIn() && (request.auth.uid == userId || isAdmin());
       allow create: if signedIn() && request.auth.uid == userId
@@ -14,19 +15,26 @@ service cloud.firestore {
         && request.resource.data.email == request.auth.token.email
         && request.resource.data.fullName is string
         && request.resource.data.createdAt is timestamp;
-      allow update: if isAdmin() || (signedIn() && request.auth.uid == userId
+      // Self updates are limited to non-privileged profile fields. Identity and role remain immutable.
+      allow update: if signedIn() && request.auth.uid == userId
         && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['fullName', 'lastLoginAt', 'additionalData'])
         && request.resource.data.email == resource.data.email
         && request.resource.data.role == resource.data.role
-        && request.resource.data.createdAt == resource.data.createdAt);
+        && request.resource.data.createdAt == resource.data.createdAt
+        && request.resource.data.fullName is string;
+      // Administrators may edit only explicitly permitted profile fields; role must remain valid.
+      allow update: if isAdmin()
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['fullName', 'role', 'lastLoginAt', 'additionalData'])
+        && request.resource.data.email == resource.data.email
+        && request.resource.data.createdAt == resource.data.createdAt
+        && request.resource.data.role is string && validRole(request.resource.data.role)
+        && request.resource.data.fullName is string;
       allow delete: if isAdmin();
     }
     match /students/{studentId} {
       allow read, create, update, delete: if isAdmin();
     }
     match /announcements/{announcementId} {
-      // Admins may manage all announcements. Non-admin reads are limited to
-      // active announcements addressed to their role or to everyone.
       allow read: if isAdmin() || (signedIn() && resource.data.isActive == true
         && (resource.data.audience == 'all' || resource.data.audience == userRole() || resource.data.audience == userRole() + 's'));
       allow create: if isAdmin()
