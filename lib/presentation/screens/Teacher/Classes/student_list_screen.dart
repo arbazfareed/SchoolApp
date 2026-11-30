@@ -27,7 +27,7 @@ class _StudentListScreenState extends State<StudentListScreen>{
    StudentSearchBar(controller:_searchController,isLoading:false),
    Expanded(child:StreamBuilder<List<Map<String,dynamic>>>(stream:CourseRepository().watchAssignedRoster(courseId:courseId,className:cls,section:section),builder:(context,snapshot){
     if(snapshot.hasError)return Center(child:Padding(padding:const EdgeInsets.all(16),child:Text('Roster could not be loaded. Please verify assignment and enrollment access.')));
-    if(snapshot.connectionState==ConnectionState.waiting)return const StudentsListSection(students:[],onStudentTap:(_){},isLoading:true);
+    if(snapshot.connectionState==ConnectionState.waiting)return StudentsListSection(students:[],onStudentTap:(_){},isLoading:true);
     final entries=(snapshot.data??[]).where((e){final name=(e['studentName']??'').toString().toLowerCase(),roll=(e['rollNumber']??'').toString().toLowerCase();return name.contains(_query)||roll.contains(_query);}).toList();
     final students=entries.map(_detailData).toList();
     return StudentsListSection(students:students,onStudentTap:(student)=>Navigator.push(context,MaterialPageRoute(builder:(_)=>StudentDetailScreen(studentData:student,classData:c))),isLoading:false);
