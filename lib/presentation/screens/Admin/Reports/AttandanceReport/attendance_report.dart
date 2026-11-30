@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
-import '../../../../../../data/models/attendance_record.dart';
+import '../../../../../data/models/attendance_record.dart';
 import '../../../../../../data/repositories/attendance_repository.dart';
 
 class AttendanceReportScreen extends StatefulWidget {
