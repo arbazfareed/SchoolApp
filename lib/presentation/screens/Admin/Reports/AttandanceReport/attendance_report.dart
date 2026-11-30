@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import '../../../../../data/models/attendance_record.dart';
+import '../../../../../data/models/attendance_report_range.dart';
 import '../../../../../data/repositories/attendance_repository.dart';
 
 class AttendanceReportScreen extends StatefulWidget {
@@ -21,19 +22,9 @@ class _AttendanceReportScreenState extends State<AttendanceReportScreen> {
   int _loadGeneration = 0;
   String? _reportScope;
 
-  DateTime get _start {
-    final day = DateTime(_anchor.year, _anchor.month, _anchor.day);
-    if (_period == 'Weekly') return day.subtract(Duration(days: day.weekday - 1));
-    if (_period == 'Monthly') return DateTime(day.year, day.month);
-    if (_period == 'Yearly') return DateTime(day.year);
-    return day;
-  }
-  DateTime get _end {
-    if (_period == 'Weekly') return _start.add(const Duration(days: 6));
-    if (_period == 'Monthly') return DateTime(_start.year, _start.month + 1, 0);
-    if (_period == 'Yearly') return DateTime(_start.year, 12, 31);
-    return _start;
-  }
+  AttendanceReportRange get _range => AttendanceReportRange(period: _period, anchor: _anchor);
+  DateTime get _start => _range.start;
+  DateTime get _end => _range.end;
 
   Future<void> _load() async {
     if (_classController.text.trim().isEmpty || _sectionController.text.trim().isEmpty) {
