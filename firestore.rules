@@ -121,7 +121,7 @@ service cloud.firestore {
         && get(enrollmentPath).data.section == data.section && get(enrollmentPath).data.active == true;
     }
     match /attendance_records/{recordId} {
-      allow read: if isAdmin() || (signedIn() && userRole() == 'teacher' && attendanceAssignment(resource.data.courseId, resource.data.class, resource.data.section));
+      allow read: if isAdmin() || (signedIn() && userRole() == 'teacher' && attendanceAssignment(resource.data.courseId, resource.data.class, resource.data.section)) || (signedIn() && userRole() == 'student' && resource.data.studentId == request.auth.uid);
       allow create: if validAttendance(request.resource.data) && recordId == attendanceRecordId(request.resource.data)
         && activeEnrollment(request.resource.data) && (isAdmin() || (signedIn() && userRole() == 'teacher' && attendanceAssignment(request.resource.data.courseId, request.resource.data.class, request.resource.data.section)));
       allow update: if validAttendance(request.resource.data) && recordId == attendanceRecordId(request.resource.data)
