@@ -15,6 +15,8 @@ beforeAll(async () => {
 afterAll(async () => { if (testEnv) await testEnv.cleanup(); });
 beforeEach(async () => { await testEnv.clearFirestore(); });
 
+function validStudentPayload(overrides = {}) { return { fullName: "Student One", email: "", rollNumber: "001", class: "Grade 1", section: "A", attendancePercent: 0, additionalData: { fatherName: "Parent", dateOfBirth: "", address: "", phone: "" }, createdAt: new Date(), lastUpdated: null, ...overrides }; }
+
 async function seedAdmin() {
   await testEnv.withSecurityRulesDisabled(async context => {
     await setDoc(doc(context.firestore(), "users/admin"), { role: "admin", email: "admin@example.com" });
@@ -29,7 +31,7 @@ async function seedUser(uid, role = "student") {
 test("unauthenticated users cannot read profiles or student records", async () => {
   await seedUser("student1");
   await testEnv.withSecurityRulesDisabled(async context => {
-    await setDoc(doc(context.firestore(), "students/student1"), { name: "Student" });
+    await setDoc(doc(context.firestore(), "students/student1"), validStudentPayload());
   });
   const db = testEnv.unauthenticatedContext().firestore();
   await assertFails(getDoc(doc(db, "users/student1")));
@@ -55,9 +57,9 @@ test("student records are admin-only", async () => {
   await seedAdmin(); await seedUser("teacher1", "teacher");
   const adminDb = testEnv.authenticatedContext("admin").firestore();
   const teacherDb = testEnv.authenticatedContext("teacher1", { email: "teacher1@example.com" }).firestore();
-  await assertSucceeds(setDoc(doc(adminDb, "students/s1"), { name: "S1" }));
+  await assertSucceeds(setDoc(doc(adminDb, "students/s1"), validStudentPayload()));
   await assertFails(getDoc(doc(teacherDb, "students/s1")));
-  await assertFails(setDoc(doc(teacherDb, "students/s2"), { name: "S2" }));
+  await assertFails(setDoc(doc(teacherDb, "students/s2"), validStudentPayload()));
 });
 
 test("non-admin cannot promote themselves or change protected profile fields", async () => {
@@ -115,4 +117,20 @@ test("announcement writes reject invalid payloads and immutable metadata changes
   await assertFails(updateDoc(doc(db, "announcements/valid"), { createdAt: new Date(0) }));
   await assertFails(updateDoc(doc(db, "announcements/valid"), { unexpected: true }));
   await assertSucceeds(updateDoc(doc(db, "announcements/valid"), { title: "Updated", updatedAt: new Date() }));
+});
+
+test("student records enforce field schema, bounds, and immutable createdAt", async () => {
+  await seedAdmin(); await seedUser("teacher1", "teacher");
+  const adminDb = testEnv.authenticatedContext("admin", { email: "admin@example.com" }).firestore();
+  const teacherDb = testEnv.authenticatedContext("teacher1", { email: "teacher1@example.com" }).firestore();
+  await assertSucceeds(setDoc(doc(adminDb, "students/valid"), validStudentPayload()));
+  await assertFails(setDoc(doc(adminDb, "students/empty-name"), validStudentPayload({ fullName: "" })));
+  await assertFails(setDoc(doc(adminDb, "students/long-name"), validStudentPayload({ fullName: "x".repeat(121) })));
+  await assertFails(setDoc(doc(adminDb, "students/bad-attendance"), validStudentPayload({ attendancePercent: 101 })));
+  await assertFails(setDoc(doc(adminDb, "students/negative-attendance"), validStudentPayload({ attendancePercent: -1 })));
+  await assertFails(setDoc(doc(adminDb, "students/extra-field"), validStudentPayload({ unexpected: true })));
+  await assertFails(updateDoc(doc(adminDb, "students/valid"), { createdAt: new Date(0) }));
+  await assertSucceeds(updateDoc(doc(adminDb, "students/valid"), { fullName: "Updated Student", lastUpdated: new Date() }));
+  await assertFails(getDoc(doc(teacherDb, "students/valid")));
+  await assertFails(setDoc(doc(teacherDb, "students/nope"), validStudentPayload()));
 });
