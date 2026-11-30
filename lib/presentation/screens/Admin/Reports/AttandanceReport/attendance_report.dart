@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import '../../../../../data/models/attendance_record.dart';
+import '../../../../../data/models/attendance_report_summary.dart';
 import '../../../../../data/models/attendance_report_range.dart';
 import '../../../../../data/repositories/attendance_repository.dart';
 
@@ -75,9 +76,8 @@ class _AttendanceReportScreenState extends State<AttendanceReportScreen> {
   }
   @override
   Widget build(BuildContext context) {
-    final total = _records.length;
-    final attended = _count(AttendanceStatus.present) + _count(AttendanceStatus.late) + _count(AttendanceStatus.excused);
-    final percentage = total == 0 ? 0.0 : 100 * attended / total;
+    final summary = AttendanceReportSummary(_records);
+    final total = summary.total;
     return Scaffold(
       appBar: AppBar(title: const Text('Attendance Reports'), actions: [
         IconButton(tooltip: 'Copy CSV', icon: const Icon(Icons.download), onPressed: total == 0 ? null : _copyCsv),
@@ -101,9 +101,10 @@ class _AttendanceReportScreenState extends State<AttendanceReportScreen> {
           Card(child: Padding(padding: const EdgeInsets.all(16), child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
             if (_reportScope != null) Text('Scope: $_reportScope'),
             Text('Attendance entries: $total'),
-            Text('Attendance rate: ${percentage.toStringAsFixed(1)}% (present, late or excused entries ÷ all entries)'),
-            Text('Present: ${_count(AttendanceStatus.present)}  Absent: ${_count(AttendanceStatus.absent)}'),
-            Text('Late: ${_count(AttendanceStatus.late)}  Excused: ${_count(AttendanceStatus.excused)}'),
+            Text(summary.percentage == null ? 'Attendance rate: N/A (no eligible records)' : 'Attendance rate: ${summary.percentage!.toStringAsFixed(1)}% (present + late ÷ present + late + absent)'),
+            Text('Present: ${summary.present}  Absent: ${summary.absent}'),
+            Text('Late: ${summary.late}  Excused: ${summary.excused}'),
+            Text('Eligible records: ${summary.eligible} • Attended: ${summary.attended}'),
           ]))),
         if (_records.isNotEmpty) ListTile(title: const Text('Export CSV'), subtitle: const Text('Copy for Excel or Google Sheets'), trailing: IconButton(icon: const Icon(Icons.copy), onPressed: _copyCsv)),
         ..._records.map((r) => ListTile(title: Text(r.studentId), subtitle: Text('${r.dateKey} • ${r.courseId} • ${r.status.name}'))),
