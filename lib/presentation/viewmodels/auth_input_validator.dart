@@ -2,7 +2,7 @@
 class AuthInputValidator {
   AuthInputValidator._();
 
-  static final RegExp _emailPattern = RegExp(r'^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$');
+  static final RegExp _emailPattern = RegExp(r'^[^\s@]+@[^\s@]+\.[^\s@]+$');
 
   static bool isValidEmail(String email) => _emailPattern.hasMatch(email.trim());
 
