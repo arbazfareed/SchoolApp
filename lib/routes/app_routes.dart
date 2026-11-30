@@ -35,6 +35,7 @@ class AppRoutes {
 
   static const String manageTeachers = '/manage-teachers';
   static const String manageClasses = '/manage-classes';
+  static const String manageCourses = '/manage-courses';
   static const String manageSections = '/manage-sections';
   static const String classSchedule = '/class-schedule';
 
