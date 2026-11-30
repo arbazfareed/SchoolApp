@@ -1,6 +1,6 @@
 const { initializeTestEnvironment, assertSucceeds, assertFails } = require("@firebase/rules-unit-testing");
 const { doc, getDoc, setDoc, updateDoc, deleteDoc, collection, getDocs } = require("firebase/firestore");
-const fs = require("fs");
+const fs = require("fs");\nconst path = require("path");
 
 let testEnv;
 const projectId = "schoolapp-42aa5-rules-test";
@@ -8,10 +8,10 @@ const projectId = "schoolapp-42aa5-rules-test";
 beforeAll(async () => {
   testEnv = await initializeTestEnvironment({
     projectId,
-    firestore: { rules: fs.readFileSync("../firestore.rules", "utf8") }
+    firestore: { rules: fs.readFileSync(path.resolve(__dirname, "../../firestore.rules"), "utf8") }
   });
 });
-afterAll(async () => { await testEnv.cleanup(); });
+afterAll(async () => { if (testEnv) await testEnv.cleanup(); });
 beforeEach(async () => { await testEnv.clearFirestore(); });
 
 async function seedAdmin() {
