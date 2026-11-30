@@ -1,5 +1,9 @@
 {
   "firestore": { "rules": "firestore.rules" },
+  "emulators": {
+    "firestore": { "port": 8080 },
+    "ui": { "enabled": false }
+  },
   "flutter": {
     "platforms": {
       "android": { "default": { "projectId": "schoolapp-42aa5", "appId": "1:25634336176:android:d1e0d5f0810b3f776e3a75", "fileOutput": "android/app/google-services.json" } },
