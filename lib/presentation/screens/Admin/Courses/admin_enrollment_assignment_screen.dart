@@ -35,7 +35,7 @@ class _AdminEnrollmentAssignmentScreenState extends State<AdminEnrollmentAssignm
       await ref.set({
         'studentId': studentId, 'courseId': courseId,
         'class': student['class'], 'section': student['section'],
-        'active': true, 'createdAt': existing.exists ? existing.data()?['createdAt'] ?? Timestamp.now() : Timestamp.now(),
+        'active': true, 'createdAt': existing.exists && existing.data() != null ? (existing.data()!['createdAt'] ?? Timestamp.now()) : Timestamp.now(),
       });
       _message('Student enrolled successfully.');
     } catch (e) { _message('Enrollment failed: $e'); }
@@ -49,7 +49,7 @@ class _AdminEnrollmentAssignmentScreenState extends State<AdminEnrollmentAssignm
       final id = '${_teacherId}_${courseId}_${_className}_${_section}';
       final ref = _db.collection('course_assignments').doc(id);
       final old = await ref.get();
-      await ref.set({'teacherId':_teacherId,'courseId':courseId,'class':_className,'section':_section,'active':true,'createdAt':old.exists?old.data()?['createdAt']??Timestamp.now():Timestamp.now()});
+      await ref.set({'teacherId':_teacherId,'courseId':courseId,'class':_className,'section':_section,'active':true,'createdAt': old.exists && old.data() != null ? (old.data()!['createdAt'] ?? Timestamp.now()) : Timestamp.now()});
       _message('Teacher assignment saved.');
     } catch(e) { _message('Assignment failed: $e'); }
     finally { if(mounted) setState(()=>_busy=false); }
