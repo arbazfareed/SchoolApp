@@ -94,3 +94,25 @@ test("unknown collection access is denied", async () => {
   const db = testEnv.authenticatedContext("anyuser").firestore();
   await assertFails(getDoc(doc(db, "unlisted/x")));
 });
+
+test("announcement writes reject invalid payloads and immutable metadata changes", async () => {
+  await seedAdmin();
+  const db = testEnv.authenticatedContext("admin", { email: "admin@example.com" }).firestore();
+  const valid = {
+    title: "Notice", message: "Hello", audience: "all", isUrgent: false,
+    authorId: "admin", authorName: "Admin", createdAt: new Date(),
+    isActive: true, updatedAt: null, additionalData: null
+  };
+  await assertSucceeds(setDoc(doc(db, "announcements/valid"), valid));
+  await assertFails(setDoc(doc(db, "announcements/empty-title"), { ...valid, title: "" }));
+  await assertFails(setDoc(doc(db, "announcements/long-title"), { ...valid, title: "x".repeat(201) }));
+  await assertFails(setDoc(doc(db, "announcements/invalid-audience"), { ...valid, audience: "everyone" }));
+  await assertFails(setDoc(doc(db, "announcements/not-urgent-bool"), { ...valid, isUrgent: "yes" }));
+  await assertFails(setDoc(doc(db, "announcements/wrong-author"), { ...valid, authorId: "other" }));
+  await assertFails(setDoc(doc(db, "announcements/inactive-create"), { ...valid, isActive: false }));
+  await assertFails(setDoc(doc(db, "announcements/extra-field"), { ...valid, arbitrary: true }));
+  await assertFails(updateDoc(doc(db, "announcements/valid"), { authorId: "changed" }));
+  await assertFails(updateDoc(doc(db, "announcements/valid"), { createdAt: new Date(0) }));
+  await assertFails(updateDoc(doc(db, "announcements/valid"), { unexpected: true }));
+  await assertSucceeds(updateDoc(doc(db, "announcements/valid"), { title: "Updated", updatedAt: new Date() }));
+});
