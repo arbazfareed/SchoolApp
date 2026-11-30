@@ -18,6 +18,8 @@ class _AttendanceReportScreenState extends State<AttendanceReportScreen> {
   bool _loading = false;
   List<AttendanceRecord> _records = [];
   String? _error;
+  int _loadGeneration = 0;
+  String? _reportScope;
 
   DateTime get _start {
     final day = DateTime(_anchor.year, _anchor.month, _anchor.day);
@@ -38,19 +40,23 @@ class _AttendanceReportScreenState extends State<AttendanceReportScreen> {
       setState(() => _error = 'Enter class and section.');
       return;
     }
-    setState(() { _loading = true; _error = null; });
+    final generation = ++_loadGeneration;
+    final className = _classController.text.trim();
+    final section = _sectionController.text.trim();
+    final courseId = _courseController.text.trim().isEmpty ? null : _courseController.text.trim();
+    final start = _start;
+    final end = _end;
+    setState(() { _loading = true; _error = null; _records = []; _reportScope = null; });
     try {
-      final rows = await _repo.classRange(
-        className: _classController.text.trim(),
-        section: _sectionController.text.trim(),
-        start: _start, end: _end,
-        courseId: _courseController.text.trim().isEmpty ? null : _courseController.text.trim(),
-      );
-      if (mounted) setState(() => _records = rows);
+      final rows = await _repo.classRange(className: className, section: section, start: start, end: end, courseId: courseId);
+      if (mounted && generation == _loadGeneration) setState(() {
+        _records = rows;
+        _reportScope = '$className / $section${courseId == null ? '' : ' / $courseId'} • ${AttendanceRecord.dateKeyFor(start)} — ${AttendanceRecord.dateKeyFor(end)}';
+      });
     } catch (error) {
-      if (mounted) setState(() => _error = error.toString());
+      if (mounted && generation == _loadGeneration) setState(() { _error = 'Could not load report: $error'; _records = []; });
     } finally {
-      if (mounted) setState(() => _loading = false);
+      if (mounted && generation == _loadGeneration) setState(() => _loading = false);
     }
   }
   int _count(AttendanceStatus status) => _records.where((r) => r.status == status).length;
@@ -102,9 +108,9 @@ class _AttendanceReportScreenState extends State<AttendanceReportScreen> {
         if (!_loading && _records.isEmpty && _error == null) const Padding(padding: EdgeInsets.only(top: 12), child: Text('Generate a report to see attendance records.')),
         if (_records.isNotEmpty)
           Card(child: Padding(padding: const EdgeInsets.all(16), child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Text('Period: ${AttendanceRecord.dateKeyFor(_start)} — ${AttendanceRecord.dateKeyFor(_end)}'),
-            Text('Records: $total'),
-            Text('Attendance rate: ${percentage.toStringAsFixed(1)}%'),
+            if (_reportScope != null) Text('Scope: $_reportScope'),
+            Text('Attendance entries: $total'),
+            Text('Attendance rate: ${percentage.toStringAsFixed(1)}% (present, late or excused entries ÷ all entries)'),
             Text('Present: ${_count(AttendanceStatus.present)}  Absent: ${_count(AttendanceStatus.absent)}'),
             Text('Late: ${_count(AttendanceStatus.late)}  Excused: ${_count(AttendanceStatus.excused)}'),
           ]))),
