@@ -34,6 +34,7 @@ import 'package:school_system/presentation/screens/Admin/AssignTeacher/assign_te
 
 // Admin: Class Management
 import 'package:school_system/presentation/screens/Admin/Class_Management/admin_manage_classes_screen.dart';
+import 'package:school_system/presentation/screens/Admin/Courses/admin_courses_screen.dart';
 import 'package:school_system/presentation/screens/Admin/Class_Management/classes/manage_sections_screen.dart';
 import 'package:school_system/presentation/screens/Admin/Class_Management/classes/class_schedule_screen.dart';
 
@@ -150,6 +151,9 @@ class RouteGenerator {
         return MaterialPageRoute(builder: (_) => const AssignTeacherScreen());
 
     // Admin: Class Management
+      case AppRoutes.manageCourses:
+        return MaterialPageRoute(builder: (_) => const AdminCoursesScreen());
+
       case AppRoutes.manageClasses:
         return MaterialPageRoute(builder: (_) => const AdminManageClassesScreen());
       case AppRoutes.manageSections:
