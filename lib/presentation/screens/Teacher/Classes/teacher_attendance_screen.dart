@@ -84,11 +84,12 @@ class _TeacherAttendanceScreenState extends State<TeacherAttendanceScreen> {
     var saved = 0;
     try {
       final now = DateTime.now();
+      final records = <AttendanceRecord>[];
       for (final student in roster) {
         final id = (student['studentId'] ?? student['id'] ?? '').toString().trim();
         if (id.isEmpty) continue;
         final prior = priorRecords[id];
-        await _repo.save(AttendanceRecord(
+        records.add(AttendanceRecord(
           studentId: id,
           courseId: _course,
           className: _class,
@@ -99,8 +100,9 @@ class _TeacherAttendanceScreenState extends State<TeacherAttendanceScreen> {
           createdAt: prior?.createdAt ?? now,
           updatedAt: now,
         ));
-        saved++;
       }
+      await _repo.saveAll(records);
+      saved = records.length;
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(content: Text('Attendance saved for $saved students.')),
