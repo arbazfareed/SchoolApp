@@ -71,18 +71,22 @@ test("non-admin cannot promote themselves or change protected profile fields", a
 test("announcements: admin writes, audience-scoped reads, inactive blocked", async () => {
   await seedAdmin(); await seedUser("student1"); await seedUser("teacher1", "teacher");
   await testEnv.withSecurityRulesDisabled(async context => {
-    await setDoc(doc(context.firestore(), "announcements/a1"), { title: "All", message: "Hello", audience: "all", isActive: true });
-    await setDoc(doc(context.firestore(), "announcements/t1"), { title: "Teacher", message: "Hello", audience: "teachers", isActive: true });
-    await setDoc(doc(context.firestore(), "announcements/off"), { title: "Off", message: "Hello", audience: "all", isActive: false });
+    const db = context.firestore();
+    await setDoc(doc(db, "announcements/a1"), { title: "All", message: "Hello", audience: "all", isActive: true });
+    await setDoc(doc(db, "announcements/t1"), { title: "Teacher", message: "Hello", audience: "teachers", isActive: true });
+    await setDoc(doc(db, "announcements/off"), { title: "Off", message: "Hello", audience: "all", isActive: false });
   });
-  const studentDb = testEnv.authenticatedContext("student1", { email: "student1@example.com" }).firestore();
-  const teacherDb = testEnv.authenticatedContext("teacher1", { email: "teacher1@example.com" }).firestore();
-  const adminDb = testEnv.authenticatedContext("admin").firestore();
+  const studentContext = testEnv.authenticatedContext("student1", { email: "student1@example.com" });
+  const teacherContext = testEnv.authenticatedContext("teacher1", { email: "teacher1@example.com" });
+  const adminContext = testEnv.authenticatedContext("admin");
+  const studentDb = studentContext.firestore();
+  const teacherDb = teacherContext.firestore();
+  const adminDb = adminContext.firestore();
+  await assertSucceeds(setDoc(doc(adminDb, "announcements/new"), { title: "New", message: "M", audience: "all", authorId: "admin", isActive: true }));
   await assertSucceeds(getDoc(doc(studentDb, "announcements/a1")));
   await assertFails(getDoc(doc(studentDb, "announcements/t1")));
   await assertFails(getDoc(doc(studentDb, "announcements/off")));
   await assertSucceeds(getDoc(doc(teacherDb, "announcements/t1")));
-  await assertSucceeds(setDoc(doc(adminDb, "announcements/new"), { title: "New", message: "M", audience: "all", authorId: "admin", isActive: true }));
   await assertFails(setDoc(doc(studentDb, "announcements/unauthorized"), { title: "X", message: "Y", audience: "all", isActive: true }));
 });
 
