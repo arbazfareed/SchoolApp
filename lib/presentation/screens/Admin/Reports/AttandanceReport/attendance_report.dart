@@ -75,7 +75,7 @@ class _AttendanceReportScreenState extends State<AttendanceReportScreen>{
     Text('Attendance rate: ${pct.toStringAsFixed(1)}%'),
     Text('Present: ${_count(AttendanceStatus.present)}  Absent: ${_count(AttendanceStatus.absent)}'),
     Text('Late: ${_count(AttendanceStatus.late)}  Excused: ${_count(AttendanceStatus.excused)}')
-   ])))),
+   ]))),
    if(_records.isNotEmpty)ListTile(title:const Text('Export CSV'),subtitle:const Text('Copy for Excel or Google Sheets'),trailing:IconButton(icon:const Icon(Icons.copy),onPressed:_copyCsv)),
    ..._records.map((r)=>ListTile(title:Text(r.studentId),subtitle:Text('${r.dateKey} • ${r.courseId} • ${r.status.name}')))
   ]));
