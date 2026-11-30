@@ -1,132 +1,34 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import '../../../../../../data/models/attendance_record.dart';
+import '../../../../../../data/repositories/attendance_repository.dart';
 
 class AttendanceReportScreen extends StatefulWidget {
-  const AttendanceReportScreen({super.key});
-
-  @override
-  State<AttendanceReportScreen> createState() => _AttendanceReportScreenState();
+ const AttendanceReportScreen({super.key});
+ @override State<AttendanceReportScreen> createState()=>_AttendanceReportScreenState();
 }
-
-class _AttendanceReportScreenState extends State<AttendanceReportScreen> {
-  String selectedClass = "Class 10";
-  String selectedSection = "Section A";
-  String reportType = "Daily";
-
-  final List<String> classes = ["Class 10", "Class 9", "Class 8"];
-  final List<String> sections = ["Section A", "Section B"];
-  final List<String> timeFilters = ["Daily", "Weekly", "Monthly", "Custom"];
-
-  @override
-  Widget build(BuildContext context) {
-    return Scaffold(
-      appBar: AppBar(
-        title: const Text("Attendance Report"),
-        centerTitle: true,
-        leading: IconButton(
-          icon: const Icon(Icons.arrow_back_ios_new),
-          onPressed: () => Navigator.pop(context),
-        ),
-      ),
-      body: Column(
-        children: [
-          // Dropdowns
-          Padding(
-            padding: const EdgeInsets.all(12),
-            child: Row(
-              children: [
-                Expanded(
-                  child: DropdownButtonFormField<String>(
-                    value: selectedClass,
-                    items: classes
-                        .map((c) =>
-                        DropdownMenuItem(value: c, child: Text(c)))
-                        .toList(),
-                    onChanged: (val) =>
-                        setState(() => selectedClass = val ?? selectedClass),
-                    decoration: const InputDecoration(
-                      labelText: "Class",
-                      border: OutlineInputBorder(),
-                    ),
-                  ),
-                ),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: DropdownButtonFormField<String>(
-                    value: selectedSection,
-                    items: sections
-                        .map((s) =>
-                        DropdownMenuItem(value: s, child: Text(s)))
-                        .toList(),
-                    onChanged: (val) =>
-                        setState(() => selectedSection = val ?? selectedSection),
-                    decoration: const InputDecoration(
-                      labelText: "Section",
-                      border: OutlineInputBorder(),
-                    ),
-                  ),
-                ),
-              ],
-            ),
-          ),
-
-          // Overall Attendance
-          Container(
-            padding: const EdgeInsets.symmetric(vertical: 20),
-            child: Column(
-              children: const [
-                Text("Overall Attendance",
-                    style: TextStyle(color: Colors.grey)),
-                SizedBox(height: 6),
-                Text("92%",
-                    style: TextStyle(
-                        fontSize: 40,
-                        fontWeight: FontWeight.bold,
-                        color: Colors.green)),
-              ],
-            ),
-          ),
-
-          // Time filters (Daily/Weekly/Monthly/Custom)
-          Container(
-            margin: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-            decoration: BoxDecoration(
-              color: Colors.grey[200],
-              borderRadius: BorderRadius.circular(12),
-            ),
-            child: Row(
-              mainAxisAlignment: MainAxisAlignment.spaceAround,
-              children: timeFilters.map((type) {
-                return ChoiceChip(
-                  label: Text(type),
-                  selected: reportType == type,
-                  onSelected: (_) => setState(() => reportType = type),
-                );
-              }).toList(),
-            ),
-          ),
-
-          // Example Report Preview
-          Expanded(
-            child: ListView(
-              children: [
-                ListTile(
-                  title: const Text("Absent Today"),
-                  subtitle: const Text("5 Students"),
-                  trailing: const Icon(Icons.arrow_forward_ios, size: 16),
-                  onTap: () {},
-                ),
-                const Divider(),
-                ListTile(
-                  title: const Text("Weekly Performance"),
-                  subtitle: const Text("Oct 16 - Oct 20"),
-                  trailing: const Text("95%"),
-                  onTap: () {},
-                ),
-              ],
-            ),
-          )
-        ],
-      ),
-    );
-  }
+class _AttendanceReportScreenState extends State<AttendanceReportScreen>{
+ final _repo=AttendanceRepository();
+ final _class=TextEditingController(),_section=TextEditingController(),_course=TextEditingController();
+ DateTime _anchor=DateTime.now(); String _period='Daily'; bool _loading=false; List<AttendanceRecord> _records=[]; String? _error;
+ DateTime get _start {final d=DateTime(_anchor.year,_anchor.month,_anchor.day);if(_period=='Weekly')return d.subtract(Duration(days:d.weekday-1));if(_period=='Monthly')return DateTime(d.year,d.month);if(_period=='Yearly')return DateTime(d.year);return d;}
+ DateTime get _end {if(_period=='Weekly')return _start.add(const Duration(days:6));if(_period=='Monthly')return DateTime(_start.year,_start.month+1,0);if(_period=='Yearly')return DateTime(_start.year,12,31);return _start;}
+ Future<void> _load() async {if(_class.text.trim().isEmpty||_section.text.trim().isEmpty){setState(()=>_error='Enter class and section.');return;}setState(()=>_loading=true);try{final rows=await _repo.classRange(className:_class.text.trim(),section:_section.text.trim(),start:_start,end:_end,courseId:_course.text);if(mounted)setState(()=>_records=rows);}catch(e){if(mounted)setState(()=>_error=e.toString());}finally{if(mounted)setState(()=>_loading=false);}}
+ int _count(String status)=>_records.where((r)=>r.status.name==status).length;
+ String get _csv {final rows=<String>['Student ID,Course ID,Class,Section,Date,Status,Marked By,Note'];for(final r in _records){final vals=[r.studentId,r.courseId,r.className,r.section,r.dateKey,r.status.name,r.markedBy,r.note??''];rows.add(vals.map((v)=>'"'+v.replaceAll('"','""')+'"').join(','));}return rows.join('\n');}
+ Future<void> _copyCsv()async{await Clipboard.setData(ClipboardData(text:_csv));if(mounted)ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('CSV report copied. Paste into Excel or Sheets.')));}
+ @override void dispose(){_class.dispose();_section.dispose();_course.dispose();super.dispose();}
+ @override Widget build(BuildContext context){final total=_records.length;final attended=_count('present')+_count('late')+_count('excused');final pct=total==0?0:100*attended/total;return Scaffold(appBar:AppBar(title:const Text('Attendance Reports'),actions:[IconButton(tooltip:'Copy CSV',icon:const Icon(Icons.download),onPressed:total==0?null:_copyCsv)]),body:ListView(padding:const EdgeInsets.all(16),children:[
+ TextField(controller:_class,decoration:const InputDecoration(labelText:'Class name',border:OutlineInputBorder())),
+ const SizedBox(height:10),TextField(controller:_section,decoration:const InputDecoration(labelText:'Section',border:OutlineInputBorder())),
+ const SizedBox(height:10),TextField(controller:_course,decoration:const InputDecoration(labelText:'Course ID (optional)',border:OutlineInputBorder())),
+ const SizedBox(height:12),Wrap(spacing:8,children:['Daily','Weekly','Monthly','Yearly'].map((p)=>ChoiceChip(label:Text(p),selected:_period==p,onSelected:(_)=>setState(()=>_period=p)).toList()),
+ const SizedBox(height:12),OutlinedButton.icon(onPressed:()=>showDatePicker(context:context,initialDate:_anchor,firstDate:DateTime(2000),lastDate:DateTime(2100)).then((d){if(d!=null)setState(()=>_anchor=d);}),icon:const Icon(Icons.calendar_month),label:Text('Period anchor: ${_anchor.toLocal().toString().split(' ')[0]}')),
+ const SizedBox(height:8),FilledButton.icon(onPressed:_loading?_load:null,icon:const Icon(Icons.search),label:const Text('Generate report')),
+ if(_loading)const Padding(padding:EdgeInsets.all(16),child:Center(child:CircularProgressIndicator())),
+ if(_error!=null)Text(_error!,style:TextStyle(color:Theme.of(context).colorScheme.error)),
+ if(!_loading&&_records.isNotEmpty)Card(child:Padding(padding:const EdgeInsets.all(16),child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[Text('Period: ${AttendanceRecord.dateKeyFor(_start)} — ${AttendanceRecord.dateKeyFor(_end)}'),Text('Records: $total'),Text('Attendance rate: ${pct.toStringAsFixed(1)}%'),Text('Present: ${_count('present')}  Absent: ${_count('absent')}'),Text('Late: ${_count('late')}  Excused: ${_count('excused')}')]))),
+ if(_records.isNotEmpty)ListTile(title:const Text('Download/export CSV'),subtitle:const Text('Copy CSV data for Excel or Google Sheets'),trailing:IconButton(icon:const Icon(Icons.copy),onPressed:_copyCsv)),
+ ..._records.map((r)=>ListTile(title:Text(r.studentId),subtitle:Text('${r.dateKey} • ${r.courseId} • ${r.status.name}'),)),
+ ]));}
 }
