@@ -7,6 +7,19 @@ service cloud.firestore {
     }
     function isAdmin() { return signedIn() && userRole() == 'admin'; }
     function validRole(role) { return role in ['student', 'teacher', 'admin']; }
+    function validAnnouncement(data) {
+      return data.keys().hasOnly(['title', 'message', 'audience', 'isUrgent', 'authorId', 'authorName', 'createdAt', 'updatedAt', 'isActive', 'additionalData'])
+        && data.keys().hasAll(['title', 'message', 'audience', 'isUrgent', 'authorId', 'authorName', 'createdAt', 'isActive'])
+        && data.title is string && data.title.size() > 0 && data.title.size() <= 200
+        && data.message is string && data.message.size() > 0 && data.message.size() <= 10000
+        && data.audience in ['all', 'students', 'teachers', 'parents']
+        && data.isUrgent is bool
+        && data.authorId is string && data.authorName is string && data.authorName.size() <= 200
+        && data.createdAt is timestamp
+        && data.isActive is bool
+        && (!('updatedAt' in data) || data.updatedAt == null || data.updatedAt is timestamp)
+        && (!('additionalData' in data) || data.additionalData == null || data.additionalData is map);
+    }
     match /users/{userId} {
       allow read: if signedIn() && (request.auth.uid == userId || isAdmin());
       allow create: if signedIn() && request.auth.uid == userId
@@ -15,14 +28,12 @@ service cloud.firestore {
         && request.resource.data.email == request.auth.token.email
         && request.resource.data.fullName is string
         && request.resource.data.createdAt is timestamp;
-      // Self updates are limited to non-privileged profile fields. Identity and role remain immutable.
       allow update: if signedIn() && request.auth.uid == userId
         && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['fullName', 'lastLoginAt', 'additionalData'])
         && request.resource.data.email == resource.data.email
         && request.resource.data.role == resource.data.role
         && request.resource.data.createdAt == resource.data.createdAt
         && request.resource.data.fullName is string;
-      // Administrators may edit only explicitly permitted profile fields; role must remain valid.
       allow update: if isAdmin()
         && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['fullName', 'role', 'lastLoginAt', 'additionalData'])
         && request.resource.data.email == resource.data.email
@@ -37,12 +48,14 @@ service cloud.firestore {
     match /announcements/{announcementId} {
       allow read: if isAdmin() || (signedIn() && resource.data.isActive == true
         && (resource.data.audience == 'all' || resource.data.audience == userRole() || resource.data.audience == userRole() + 's'));
-      allow create: if isAdmin()
-        && request.resource.data.keys().hasOnly(['title', 'message', 'audience', 'isUrgent', 'authorId', 'authorName', 'createdAt', 'updatedAt', 'isActive', 'additionalData'])
-        && request.resource.data.title is string && request.resource.data.message is string
-        && request.resource.data.audience in ['all', 'students', 'teachers', 'parents']
-        && request.resource.data.authorId == request.auth.uid && request.resource.data.isActive == true;
-      allow update, delete: if isAdmin();
+      allow create: if isAdmin() && validAnnouncement(request.resource.data)
+        && request.resource.data.authorId == request.auth.uid
+        && request.resource.data.isActive == true;
+      allow update: if isAdmin() && validAnnouncement(request.resource.data)
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['title', 'message', 'audience', 'isUrgent', 'authorName', 'updatedAt', 'isActive', 'additionalData'])
+        && request.resource.data.authorId == resource.data.authorId
+        && request.resource.data.createdAt == resource.data.createdAt;
+      allow delete: if isAdmin();
     }
     // Unlisted collections are denied.
   }
