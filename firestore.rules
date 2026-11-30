@@ -96,7 +96,7 @@ service cloud.firestore {
     match /course_assignments/{assignmentId} {
       allow read: if isAdmin();
       allow create: if isAdmin() && validAssignment(request.resource.data) && assignmentId == canonicalAssignmentId(request.resource.data);
-      allow update: if isAdmin() && validAssignment(request.resource.data) && assignmentId == canonicalAssignmentId(request.resource.data) && request.resource.data.teacherId == resource.data.teacherId && request.resource.data.courseId == resource.data.courseId && request.resource.data.class == resource.data.class && request.resource.data.section == resource.data.section && request.resource.data.createdAt == resource.data.createdAt;
+      allow update: if isAdmin() && validAssignment(request.resource.data) && assignmentId == canonicalAssignmentId(request.resource.data) && request.resource.data.courseId == resource.data.courseId && request.resource.data.class == resource.data.class && request.resource.data.section == resource.data.section && request.resource.data.createdAt == resource.data.createdAt;
       allow delete: if isAdmin();
     }
     // Unlisted collections are denied.
