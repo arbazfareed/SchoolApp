@@ -2,7 +2,10 @@
 class AuthInputValidator {
   AuthInputValidator._();
 
-  static final RegExp _emailPattern = RegExp(r'^[^\s@]+@[^\s@]+\.[^\s@]+$');
+  // Require valid dot-separated domain segments; reject empty segments and
+  // consecutive dots while allowing ordinary subdomains.
+  static final RegExp _emailPattern =
+      RegExp(r'^[^\s@.]+(?:\.[^\s@.]+)*@[^\s@.]+(?:\.[^\s@.]+)+$');
 
   static bool isValidEmail(String email) => _emailPattern.hasMatch(email.trim());
 
