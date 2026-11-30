@@ -79,7 +79,26 @@ service cloud.firestore {
     function validAssignment(data) { return data.keys().hasOnly(['teacherId','courseId','class','section','active','createdAt']) && data.keys().hasAll(['teacherId','courseId','class','section','active','createdAt']) && data.teacherId is string && data.teacherId.size()>0 && data.courseId is string && data.courseId.size()>0 && data.class is string && data.class.size()>0 && data.section is string && data.section.size()>0 && data.active is bool && data.createdAt is timestamp; }
     match /courses/{courseId} { allow read: if isAdmin(); allow create: if isAdmin() && validCourse(request.resource.data); allow update: if isAdmin() && validCourse(request.resource.data) && request.resource.data.createdAt == resource.data.createdAt; allow delete: if isAdmin(); }
     match /enrollments/{enrollmentId} { allow read: if isAdmin(); allow create: if isAdmin() && validEnrollment(request.resource.data); allow update: if isAdmin() && validEnrollment(request.resource.data) && request.resource.data.studentId == resource.data.studentId && request.resource.data.courseId == resource.data.courseId && request.resource.data.createdAt == resource.data.createdAt; allow delete: if isAdmin(); }
-    match /course_assignments/{assignmentId} { allow read: if isAdmin(); allow create: if isAdmin() && validAssignment(request.resource.data); allow update: if isAdmin() && validAssignment(request.resource.data) && request.resource.data.teacherId == resource.data.teacherId && request.resource.data.courseId == resource.data.courseId && request.resource.data.createdAt == resource.data.createdAt; allow delete: if isAdmin(); }
+    function canonicalAssignmentId(data) { return data.courseId + '_' + data.class + '_' + data.section; }
+    function validClassRegistry(data) {
+      return data.keys().hasOnly(['className','sections','active','createdAt','updatedAt'])
+        && data.keys().hasAll(['className','sections','active','createdAt','updatedAt'])
+        && data.className is string && data.className.size()>0 && data.className.size()<=80
+        && data.sections is list && data.sections.size()<=100
+        && data.active is bool && data.createdAt is timestamp && data.updatedAt is timestamp;
+    }
+    match /school_classes/{classId} {
+      allow read: if isAdmin();
+      allow create: if isAdmin() && validClassRegistry(request.resource.data) && classId == request.resource.data.className;
+      allow update: if isAdmin() && validClassRegistry(request.resource.data) && request.resource.data.className == resource.data.className && request.resource.data.createdAt == resource.data.createdAt;
+      allow delete: if isAdmin();
+    }
+    match /course_assignments/{assignmentId} {
+      allow read: if isAdmin();
+      allow create: if isAdmin() && validAssignment(request.resource.data) && assignmentId == canonicalAssignmentId(request.resource.data);
+      allow update: if isAdmin() && validAssignment(request.resource.data) && assignmentId == canonicalAssignmentId(request.resource.data) && request.resource.data.teacherId == resource.data.teacherId && request.resource.data.courseId == resource.data.courseId && request.resource.data.class == resource.data.class && request.resource.data.section == resource.data.section && request.resource.data.createdAt == resource.data.createdAt;
+      allow delete: if isAdmin();
+    }
     // Unlisted collections are denied.
   }
 }
