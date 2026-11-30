@@ -183,10 +183,10 @@ class AdminManageSection extends StatelessWidget {
       },
       {
         'title': 'Subjects',
-        'subtitle': 'Manage subjects and their details',
+        'subtitle': 'Create courses, edit details and enable or disable them',
         'icon': Icons.book,
         'bgColor': Colors.orange[400]!,
-        'route': null, // Will show snackbar
+        'route': AppRoutes.manageCourses,
       },
     ];
   }
