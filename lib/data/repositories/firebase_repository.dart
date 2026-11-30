@@ -189,7 +189,16 @@ class FirebaseRepository {
       case 'user-not-found':
         return 'No user found with this email';
       case 'wrong-password':
-        return 'Incorrect password';
+      case 'invalid-credential':
+        return 'Email or password is incorrect. Verify the account password in Firebase Authentication.';
+      case 'user-disabled':
+        return 'This account has been disabled in Firebase Authentication.';
+      case 'operation-not-allowed':
+        return 'Email/password sign-in is disabled for this Firebase project.';
+      case 'network-request-failed':
+        return 'Network connection failed. Check your internet connection and try again.';
+      case 'invalid-email':
+        return 'Please enter a valid email address.';
       case 'too-many-requests':
         return 'Too many attempts. Please try again later';
       default:
