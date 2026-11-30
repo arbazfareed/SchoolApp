@@ -1,6 +1,7 @@
 const { initializeTestEnvironment, assertSucceeds, assertFails } = require("@firebase/rules-unit-testing");
 const { doc, getDoc, setDoc, updateDoc, deleteDoc, collection, getDocs } = require("firebase/firestore");
-const fs = require("fs");\nconst path = require("path");
+const fs = require("fs");
+const path = require("path");
 
 let testEnv;
 const projectId = "schoolapp-42aa5-rules-test";
