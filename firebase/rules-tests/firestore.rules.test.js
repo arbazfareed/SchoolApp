@@ -82,7 +82,7 @@ test("announcements: admin writes, audience-scoped reads, inactive blocked", asy
   const studentDb = studentContext.firestore();
   const teacherDb = teacherContext.firestore();
   const adminDb = adminContext.firestore();
-  await assertSucceeds(setDoc(doc(adminDb, "announcements/new"), { title: "New", message: "M", audience: "all", authorId: "admin", isActive: true }));
+  await assertSucceeds(setDoc(doc(adminDb, "announcements/new"), { title: "New", message: "M", audience: "all", isUrgent: false, authorId: "admin", authorName: "Admin", createdAt: new Date(), isActive: true }));
   await assertSucceeds(getDoc(doc(studentDb, "announcements/a1")));
   await assertFails(getDoc(doc(studentDb, "announcements/t1")));
   await assertFails(getDoc(doc(studentDb, "announcements/off")));
