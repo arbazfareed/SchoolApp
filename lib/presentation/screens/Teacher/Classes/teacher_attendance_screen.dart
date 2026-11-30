@@ -1,0 +1,24 @@
+import 'package:flutter/material.dart';
+import 'package:firebase_auth/firebase_auth.dart';
+import 'package:school_system/data/models/attendance_record.dart';
+import 'package:school_system/data/repositories/attendance_repository.dart';
+import 'package:school_system/data/repositories/course_repository.dart';
+
+class TeacherAttendanceScreen extends StatefulWidget {
+ final Map<String,dynamic> classData;
+ const TeacherAttendanceScreen({super.key,required this.classData});
+ @override State<TeacherAttendanceScreen> createState()=>_TeacherAttendanceScreenState();
+}
+class _TeacherAttendanceScreenState extends State<TeacherAttendanceScreen>{
+ final _repo=AttendanceRepository(); DateTime _date=DateTime.now(); bool _saving=false;
+ final Map<String,AttendanceStatus> _status={}; List<Map<String,dynamic>> _students=[]; List<AttendanceRecord> _existing=[];
+ String get _dateKey=>AttendanceRecord.dateKeyFor(_date);
+ String get _course=>(widget.classData['courseId']??'').toString();
+ String get _class=>(widget.classData['class']??widget.classData['className']??'').toString();
+ String get _section=>(widget.classData['section']??'').toString();
+ Future<void> _loadExisting() async { try {final records=await _repo.classDate(_course,_class,_section,_dateKey);if(!mounted)return;_existing=records;for(final r in records){_status[r.studentId]=r.status;}setState((){});}catch(e){if(mounted)ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text('Could not load saved attendance: $e')));}}
+ Future<void> _chooseDate()async{final d=await showDatePicker(context:context,initialDate:_date,firstDate:DateTime(2020),lastDate:DateTime.now());if(d!=null){setState(()=>_date=d);_status.clear();_existing=[];await _loadExisting();}}
+ Future<void> _save()async{if(_students.isEmpty)return;final uid=FirebaseAuth.instance.currentUser?.uid;if(uid==null){ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('Please sign in again.')));return;}setState(()=>_saving=true);try{final old={for(final r in _existing)r.studentId:r};final now=DateTime.now();for(final s in _students){final id=(s['studentId']??s['id']??'').toString();if(id.isEmpty)continue;final prior=old[id];final record=AttendanceRecord(studentId:id,courseId:_course,className:_class,section:_section,dateKey:_dateKey,status:_status[id]??AttendanceStatus.present,markedBy:uid,createdAt:prior?.createdAt??now,updatedAt:now);await _repo.save(record);}if(mounted)ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('Attendance saved successfully.')));await _loadExisting();}catch(e){if(mounted)ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text('Attendance save failed: $e')));}finally{if(mounted)setState(()=>_saving=false);}}
+ @override void initState(){super.initState();_loadExisting();}
+ @override Widget build(BuildContext context){if(_course.isEmpty||_class.isEmpty||_section.isEmpty)return const Scaffold(body:Center(child:Text('Class assignment details are missing.')));return Scaffold(appBar:AppBar(title:Text('Attendance • $_class $_section'),actions:[IconButton(icon:const Icon(Icons.calendar_month),tooltip:'Choose date',onPressed:_chooseDate)]),body:StreamBuilder<List<Map<String,dynamic>>>(stream:CourseRepository().watchAssignedRoster(courseId:_course,className:_class,section:_section),builder:(context,s){if(s.hasError)return Center(child:Text('Roster error: ${s.error}'));if(s.connectionState==ConnectionState.waiting)return const Center(child:CircularProgressIndicator());_students=s.data??[];if(_students.isEmpty)return const Center(child:Text('No enrolled students in this class.'));return Column(children:[Padding(padding:const EdgeInsets.all(12),child:Row(children:[Expanded(child:Text('Date: $_dateKey',style:Theme.of(context).textTheme.titleMedium)),Text('${_existing.length} saved')])),Expanded(child:ListView.builder(itemCount:_students.length,itemBuilder:(context,i){final s=_students[i];final id=(s['studentId']??s['id']??'').toString();final name=(s['studentName']??'Student').toString();final roll=(s['rollNumber']??'—').toString();final value=_status[id]??AttendanceStatus.present;return Card(margin:const EdgeInsets.symmetric(horizontal:12,vertical:4),child:Padding(padding:const EdgeInsets.all(12),child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[Text(name,style:const TextStyle(fontWeight:FontWeight.w600)),Text('Roll No. $roll'),Wrap(spacing:6,children:AttendanceStatus.values.map((v)=>ChoiceChip(label:Text(v.name.toUpperCase()),selected:value==v,onSelected:(_)=>setState(()=>_status[id]=v))).toList())])));})),Padding(padding:const EdgeInsets.all(12),child:SizedBox(width:double.infinity,child:ElevatedButton.icon(onPressed:_saving?null:_save,icon:_saving?const SizedBox(width:18,height:18,child:CircularProgressIndicator(strokeWidth:2)):const Icon(Icons.save),label:Text(_saving?'Saving...':'Save Attendance'))))]);}) );}
+}
