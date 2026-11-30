@@ -42,8 +42,25 @@ service cloud.firestore {
         && request.resource.data.fullName is string;
       allow delete: if isAdmin();
     }
+    function validStudent(data) {
+      return data.keys().hasOnly(['fullName', 'email', 'rollNumber', 'class', 'section', 'attendancePercent', 'additionalData', 'createdAt', 'lastUpdated'])
+        && data.keys().hasAll(['fullName', 'email', 'rollNumber', 'class', 'section', 'attendancePercent', 'createdAt'])
+        && data.fullName is string && data.fullName.size() > 0 && data.fullName.size() <= 120
+        && data.email is string && data.email.size() <= 254
+        && data.rollNumber is string && data.rollNumber.size() > 0 && data.rollNumber.size() <= 40
+        && data.class is string && data.class.size() > 0 && data.class.size() <= 80
+        && data.section is string && data.section.size() > 0 && data.section.size() <= 20
+        && data.attendancePercent is number && data.attendancePercent >= 0 && data.attendancePercent <= 100
+        && data.createdAt is timestamp
+        && (!('lastUpdated' in data) || data.lastUpdated == null || data.lastUpdated is timestamp)
+        && (!('additionalData' in data) || data.additionalData == null || data.additionalData is map);
+    }
     match /students/{studentId} {
-      allow read, create, update, delete: if isAdmin();
+      allow read: if isAdmin();
+      allow create: if isAdmin() && validStudent(request.resource.data);
+      allow update: if isAdmin() && validStudent(request.resource.data)
+        && request.resource.data.createdAt == resource.data.createdAt;
+      allow delete: if isAdmin();
     }
     match /announcements/{announcementId} {
       allow read: if isAdmin() || (signedIn() && resource.data.isActive == true
