@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import '../../data/repositories/firebase_repository.dart';
 import '../../data/models/user_data_model.dart';
+import 'auth_input_validator.dart';
 
 class AuthViewModel extends ChangeNotifier {
   final FirebaseRepository _repository = FirebaseRepository();
@@ -75,7 +76,7 @@ class AuthViewModel extends ChangeNotifier {
     _setLoading(true);
     try {
       final normalizedRole = role.trim().toLowerCase();
-      if (!['student', 'teacher'].contains(normalizedRole)) {
+      if (!AuthInputValidator.isAllowedSignupRole(normalizedRole)) {
         _setError('Only student and teacher accounts can be created here.');
         _setLoading(false);
         return false;
