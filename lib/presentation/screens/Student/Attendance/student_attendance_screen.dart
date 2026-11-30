@@ -1,648 +1,80 @@
-// lib/presentation/screens/Student/Attendance/student_attendance_screen.dart
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
+import 'package:school_system/data/models/attendance_record.dart';
+import 'package:school_system/data/repositories/attendance_repository.dart';
 import 'package:school_system/presentation/viewmodels/auth_viewmodel.dart';
-import 'package:school_system/presentation/widgets/common/shimmer_loader.dart';
 
 class StudentAttendanceScreen extends StatefulWidget {
-  const StudentAttendanceScreen({super.key});
-
-  @override
-  State<StudentAttendanceScreen> createState() => _StudentAttendanceScreenState();
+ const StudentAttendanceScreen({super.key});
+ @override State<StudentAttendanceScreen> createState()=>_StudentAttendanceScreenState();
 }
-
-class _StudentAttendanceScreenState extends State<StudentAttendanceScreen>
-    with SingleTickerProviderStateMixin {
-  late TabController _tabController;
-  bool _isLoading = true;
-
-  @override
-  void initState() {
-    super.initState();
-    _tabController = TabController(length: 2, vsync: this);
-
-    // Simulate loading
-    Future.delayed(const Duration(seconds: 2), () {
-      if (mounted) {
-        setState(() {
-          _isLoading = false;
-        });
-      }
-    });
-  }
-
-  @override
-  void dispose() {
-    _tabController.dispose();
-    super.dispose();
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final colorScheme = theme.colorScheme;
-
-    return Consumer<AuthViewModel>(
-      builder: (context, authVM, child) {
-        if (authVM.userData == null) {
-          return Scaffold(
-            backgroundColor: theme.scaffoldBackgroundColor,
-            body: const Center(child: CircularProgressIndicator()),
-          );
-        }
-
-        final user = authVM.userData!;
-
-        return Scaffold(
-          backgroundColor: theme.scaffoldBackgroundColor,
-          body: Column(
-            children: [
-              // Header with user info
-              Container(
-                padding: const EdgeInsets.only(
-                  left: 16,
-                  right: 16,
-                  top: 12,
-                  bottom: 16,
-                ),
-                decoration: BoxDecoration(
-                  color: theme.scaffoldBackgroundColor,
-                  border: Border(
-                    bottom: BorderSide(
-                      color: theme.dividerColor.withOpacity(0.3),
-                    ),
-                  ),
-                ),
-                child: SafeArea(
-                  bottom: false,
-                  child: Column(
-                    children: [
-                      Row(
-                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                        children: [
-                          IconButton(
-                            icon: Icon(
-                              Icons.arrow_back_rounded,
-                              color: colorScheme.onBackground,
-                            ),
-                            onPressed: () => Navigator.pop(context),
-                          ),
-                          Text(
-                            'Attendance Details',
-                            style: TextStyle(
-                              fontSize: 18,
-                              fontWeight: FontWeight.bold,
-                              color: colorScheme.onBackground,
-                            ),
-                          ),
-                          const SizedBox(width: 48), // Balance the back button
-                        ],
-                      ),
-                      const SizedBox(height: 16),
-                      // User profile section
-                      Row(
-                        children: [
-                          CircleAvatar(
-                            radius: 32,
-                            backgroundColor: colorScheme.primary.withOpacity(0.2),
-                            child: Text(
-                              user.fullName.isNotEmpty ? user.fullName[0].toUpperCase() : 'U',
-                              style: TextStyle(
-                                fontSize: 24,
-                                fontWeight: FontWeight.bold,
-                                color: colorScheme.primary,
-                              ),
-                            ),
-                          ),
-                          const SizedBox(width: 16),
-                          Expanded(
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Text(
-                                  user.fullName,
-                                  style: TextStyle(
-                                    fontSize: 20,
-                                    fontWeight: FontWeight.bold,
-                                    color: colorScheme.onBackground,
-                                  ),
-                                ),
-                                const SizedBox(height: 4),
-                                Text(
-                                  'Student ID: 12345', // This should come from user data
-                                  style: TextStyle(
-                                    fontSize: 14,
-                                    color: colorScheme.onBackground.withOpacity(0.6),
-                                  ),
-                                ),
-                              ],
-                            ),
-                          ),
-                        ],
-                      ),
-                    ],
-                  ),
-                ),
-              ),
-
-              // Overall attendance card
-              Padding(
-                padding: const EdgeInsets.all(16),
-                child: Container(
-                  padding: const EdgeInsets.all(16),
-                  decoration: BoxDecoration(
-                    color: theme.cardColor,
-                    borderRadius: BorderRadius.circular(12),
-                    boxShadow: [
-                      BoxShadow(
-                        color: theme.brightness == Brightness.light
-                            ? Colors.black.withOpacity(0.08)
-                            : Colors.black.withOpacity(0.2),
-                        blurRadius: 8,
-                        offset: const Offset(0, 2),
-                      ),
-                    ],
-                  ),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        'Overall Attendance',
-                        style: TextStyle(
-                          fontSize: 16,
-                          fontWeight: FontWeight.w600,
-                          color: colorScheme.onSurface,
-                        ),
-                      ),
-                      const SizedBox(height: 12),
-                      Row(
-                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                        children: [
-                          Text(
-                            'Attendance Rate',
-                            style: TextStyle(
-                              fontSize: 14,
-                              color: colorScheme.onSurface.withOpacity(0.7),
-                            ),
-                          ),
-                          Text(
-                            '92%',
-                            style: TextStyle(
-                              fontSize: 14,
-                              fontWeight: FontWeight.bold,
-                              color: colorScheme.primary,
-                            ),
-                          ),
-                        ],
-                      ),
-                      const SizedBox(height: 8),
-                      LinearProgressIndicator(
-                        value: 0.92,
-                        backgroundColor: colorScheme.primary.withOpacity(0.2),
-                        valueColor: AlwaysStoppedAnimation<Color>(colorScheme.primary),
-                        minHeight: 8,
-                      ),
-                    ],
-                  ),
-                ),
-              ),
-
-              // Tab bar
-              Container(
-                margin: const EdgeInsets.symmetric(horizontal: 16),
-                decoration: BoxDecoration(
-                  border: Border(
-                    bottom: BorderSide(
-                      color: colorScheme.primary.withOpacity(0.2),
-                      width: 1,
-                    ),
-                  ),
-                ),
-                child: TabBar(
-                  controller: _tabController,
-                  labelColor: colorScheme.primary,
-                  unselectedLabelColor: colorScheme.onSurface.withOpacity(0.6),
-                  indicatorColor: colorScheme.primary,
-                  indicatorWeight: 2,
-                  labelStyle: const TextStyle(
-                    fontWeight: FontWeight.w600,
-                    fontSize: 14,
-                  ),
-                  tabs: const [
-                    Tab(text: 'Weekly'),
-                    Tab(text: 'Monthly'),
-                  ],
-                ),
-              ),
-
-              // Tab content
-              Expanded(
-                child: TabBarView(
-                  controller: _tabController,
-                  children: [
-                    _buildWeeklyView(theme, colorScheme),
-                    _buildMonthlyView(theme, colorScheme),
-                  ],
-                ),
-              ),
-            ],
-          ),
-        );
-      },
-    );
-  }
-
-  Widget _buildWeeklyView(ThemeData theme, ColorScheme colorScheme) {
-    return SingleChildScrollView(
-      padding: const EdgeInsets.all(16),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          // Weekly stats
-          Container(
-            padding: const EdgeInsets.all(16),
-            decoration: BoxDecoration(
-              color: theme.cardColor,
-              borderRadius: BorderRadius.circular(12),
-              boxShadow: [
-                BoxShadow(
-                  color: theme.brightness == Brightness.light
-                      ? Colors.black.withOpacity(0.08)
-                      : Colors.black.withOpacity(0.2),
-                  blurRadius: 8,
-                  offset: const Offset(0, 2),
-                ),
-              ],
-            ),
-            child: Column(
-              children: [
-                Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                  children: [
-                    Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          'This Week',
-                          style: TextStyle(
-                            fontSize: 14,
-                            color: colorScheme.onSurface.withOpacity(0.6),
-                          ),
-                        ),
-                        const SizedBox(height: 4),
-                        Text(
-                          '85%',
-                          style: TextStyle(
-                            fontSize: 32,
-                            fontWeight: FontWeight.bold,
-                            color: colorScheme.onSurface,
-                          ),
-                        ),
-                      ],
-                    ),
-                    Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-                      decoration: BoxDecoration(
-                        color: Colors.green.withOpacity(0.1),
-                        borderRadius: BorderRadius.circular(8),
-                      ),
-                      child: Row(
-                        children: [
-                          Text(
-                            '+5%',
-                            style: TextStyle(
-                              fontSize: 14,
-                              fontWeight: FontWeight.w600,
-                              color: Colors.green[600],
-                            ),
-                          ),
-                          const SizedBox(width: 4),
-                          Icon(
-                            Icons.arrow_upward,
-                            size: 16,
-                            color: Colors.green[600],
-                          ),
-                        ],
-                      ),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 24),
-                // Weekly chart
-                _isLoading ? _buildWeeklyChartShimmer() : _buildWeeklyChart(theme, colorScheme),
-              ],
-            ),
-          ),
-          const SizedBox(height: 24),
-
-          // Absent dates
-          Text(
-            'Absent Dates',
-            style: TextStyle(
-              fontSize: 16,
-              fontWeight: FontWeight.w600,
-              color: colorScheme.onBackground,
-            ),
-          ),
-          const SizedBox(height: 12),
-          _isLoading ? _buildAbsentDatesShimmer(theme) : _buildAbsentDates(theme, colorScheme),
-        ],
-      ),
-    );
-  }
-
-  Widget _buildWeeklyChart(ThemeData theme, ColorScheme colorScheme) {
-    final days = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri'];
-    final attendance = [true, true, false, true, true]; // Present/Absent
-
-    return Container(
-      height: 120,
-      child: Row(
-        mainAxisAlignment: MainAxisAlignment.spaceEvenly,
-        crossAxisAlignment: CrossAxisAlignment.end,
-        children: List.generate(days.length, (index) {
-          final isPresent = attendance[index];
-          return Column(
-            mainAxisAlignment: MainAxisAlignment.end,
-            children: [
-              Container(
-                width: 24,
-                height: isPresent ? 80 : 20,
-                decoration: BoxDecoration(
-                  color: isPresent
-                      ? colorScheme.primary.withOpacity(0.3)
-                      : Colors.red.withOpacity(0.7),
-                  borderRadius: const BorderRadius.vertical(top: Radius.circular(4)),
-                ),
-              ),
-              const SizedBox(height: 8),
-              Text(
-                days[index],
-                style: TextStyle(
-                  fontSize: 12,
-                  color: colorScheme.onSurface.withOpacity(0.6),
-                ),
-              ),
-            ],
-          );
-        }),
-      ),
-    );
-  }
-
-  Widget _buildWeeklyChartShimmer() {
-    return Container(
-      height: 120,
-      child: Row(
-        mainAxisAlignment: MainAxisAlignment.spaceEvenly,
-        crossAxisAlignment: CrossAxisAlignment.end,
-        children: List.generate(5, (index) {
-          return Column(
-            mainAxisAlignment: MainAxisAlignment.end,
-            children: [
-              ShimmerLoader(
-                width: 24,
-                height: 80,
-                borderRadius: BorderRadius.circular(4),
-              ),
-              const SizedBox(height: 8),
-              const ShimmerLoader(width: 30, height: 12),
-            ],
-          );
-        }),
-      ),
-    );
-  }
-
-  Widget _buildAbsentDates(ThemeData theme, ColorScheme colorScheme) {
-    final absentDates = [
-      {'date': '2024-09-15', 'reason': 'Sick Leave', 'type': 'sick'},
-      {'date': '2024-09-22', 'reason': 'Family Event', 'type': 'planned'},
-    ];
-
-    return Column(
-      children: absentDates.map((absence) {
-        final isPlanned = absence['type'] == 'planned';
-        return Container(
-          margin: const EdgeInsets.only(bottom: 12),
-          padding: const EdgeInsets.all(16),
-          decoration: BoxDecoration(
-            color: theme.cardColor,
-            borderRadius: BorderRadius.circular(12),
-            boxShadow: [
-              BoxShadow(
-                color: theme.brightness == Brightness.light
-                    ? Colors.black.withOpacity(0.05)
-                    : Colors.black.withOpacity(0.15),
-                blurRadius: 4,
-                offset: const Offset(0, 1),
-              ),
-            ],
-          ),
-          child: Row(
-            children: [
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      absence['date']!,
-                      style: TextStyle(
-                        fontSize: 16,
-                        fontWeight: FontWeight.w600,
-                        color: colorScheme.onSurface,
-                      ),
-                    ),
-                    const SizedBox(height: 4),
-                    Text(
-                      absence['reason']!,
-                      style: TextStyle(
-                        fontSize: 14,
-                        color: colorScheme.onSurface.withOpacity(0.6),
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-              Container(
-                width: 12,
-                height: 12,
-                decoration: BoxDecoration(
-                  color: isPlanned ? Colors.amber : Colors.red,
-                  shape: BoxShape.circle,
-                ),
-              ),
-            ],
-          ),
-        );
-      }).toList(),
-    );
-  }
-
-  Widget _buildAbsentDatesShimmer(ThemeData theme) {
-    return Column(
-      children: List.generate(2, (index) {
-        return Container(
-          margin: const EdgeInsets.only(bottom: 12),
-          padding: const EdgeInsets.all(16),
-          decoration: BoxDecoration(
-            color: theme.cardColor,
-            borderRadius: BorderRadius.circular(12),
-          ),
-          child: Row(
-            children: [
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    const ShimmerLoader(width: 120, height: 16),
-                    const SizedBox(height: 8),
-                    const ShimmerLoader(width: 100, height: 14),
-                  ],
-                ),
-              ),
-              ShimmerLoader(
-                width: 12,
-                height: 12,
-                borderRadius: BorderRadius.circular(6),
-              ),
-            ],
-          ),
-        );
-      }),
-    );
-  }
-
-  Widget _buildMonthlyView(ThemeData theme, ColorScheme colorScheme) {
-    return SingleChildScrollView(
-      padding: const EdgeInsets.all(16),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(
-            'Monthly Overview',
-            style: TextStyle(
-              fontSize: 18,
-              fontWeight: FontWeight.bold,
-              color: colorScheme.onBackground,
-            ),
-          ),
-          const SizedBox(height: 16),
-          _isLoading ? _buildMonthlyShimmer(theme) : _buildMonthlyStats(theme, colorScheme),
-        ],
-      ),
-    );
-  }
-
-  Widget _buildMonthlyStats(ThemeData theme, ColorScheme colorScheme) {
-    final months = [
-      {'month': 'September', 'percentage': 95, 'days': '19/20'},
-      {'month': 'August', 'percentage': 90, 'days': '18/20'},
-      {'month': 'July', 'percentage': 88, 'days': '17.6/20'},
-    ];
-
-    return Column(
-      children: months.map((month) {
-        final percentage = month['percentage'] as int;
-        Color progressColor;
-        if (percentage >= 90) {
-          progressColor = Colors.green;
-        } else if (percentage >= 75) {
-          progressColor = Colors.orange;
-        } else {
-          progressColor = Colors.red;
-        }
-
-        return Container(
-          margin: const EdgeInsets.only(bottom: 16),
-          padding: const EdgeInsets.all(16),
-          decoration: BoxDecoration(
-            color: theme.cardColor,
-            borderRadius: BorderRadius.circular(12),
-            boxShadow: [
-              BoxShadow(
-                color: theme.brightness == Brightness.light
-                    ? Colors.black.withOpacity(0.08)
-                    : Colors.black.withOpacity(0.2),
-                blurRadius: 8,
-                offset: const Offset(0, 2),
-              ),
-            ],
-          ),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                children: [
-                  Text(
-                    month['month']!.toString(), // <-- Added .toString() here
-                    style: TextStyle(
-                      fontSize: 16,
-                      fontWeight: FontWeight.w600,
-                      color: colorScheme.onSurface,
-                    ),
-                  ),
-                  Text(
-                    '${percentage}%',
-                    style: TextStyle(
-                      fontSize: 18,
-                      fontWeight: FontWeight.bold,
-                      color: progressColor,
-                    ),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 8),
-              Text(
-                'Days: ${month['days']}',
-                style: TextStyle(
-                  fontSize: 14,
-                  color: colorScheme.onSurface.withOpacity(0.6),
-                ),
-              ),
-              const SizedBox(height: 12),
-              LinearProgressIndicator(
-                value: percentage / 100,
-                backgroundColor: progressColor.withOpacity(0.2),
-                valueColor: AlwaysStoppedAnimation<Color>(progressColor),
-                minHeight: 8,
-              ),
-            ],
-          ),
-        );
-      }).toList(),
-    );
-  }
-
-  Widget _buildMonthlyShimmer(ThemeData theme) {
-    return Column(
-      children: List.generate(3, (index) {
-        return Container(
-          margin: const EdgeInsets.only(bottom: 16),
-          padding: const EdgeInsets.all(16),
-          decoration: BoxDecoration(
-            color: theme.cardColor,
-            borderRadius: BorderRadius.circular(12),
-          ),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                children: [
-                  const ShimmerLoader(width: 100, height: 16),
-                  const ShimmerLoader(width: 50, height: 18),
-                ],
-              ),
-              const SizedBox(height: 8),
-              const ShimmerLoader(width: 80, height: 14),
-              const SizedBox(height: 12),
-              const ShimmerLoader(width: double.infinity, height: 8),
-            ],
-          ),
-        );
-      }),
-    );
-  }
+class _StudentAttendanceScreenState extends State<StudentAttendanceScreen> with SingleTickerProviderStateMixin {
+ late final TabController _tabs;
+ late Future<List<AttendanceRecord>> _future;
+ final AttendanceRepository _repository=AttendanceRepository();
+ String? _uid;
+ @override void initState(){super.initState();_tabs=TabController(length:2,vsync:this);_future=Future.value([]);}
+ @override void dispose(){_tabs.dispose();super.dispose();}
+ void _load(String uid){if(_uid==uid)return;_uid=uid;_future=_repository.studentHistory(uid);}
+ @override Widget build(BuildContext context){
+ final theme=Theme.of(context);
+ return Consumer<AuthViewModel>(builder:(context,auth,_){
+ final user=auth.userData;
+ if(user==null)return const Scaffold(body:Center(child:CircularProgressIndicator()));
+ _load(user.uid);
+ return Scaffold(appBar:AppBar(title:const Text('Attendance')),body:FutureBuilder<List<AttendanceRecord>>(future:_future,builder:(context,s){
+ if(s.connectionState==ConnectionState.waiting)return const Center(child:CircularProgressIndicator());
+ if(s.hasError)return _error(user.uid);
+ final records=s.data??[];
+ if(records.isEmpty)return _empty(theme);
+ records.sort((a,b)=>b.dateKey.compareTo(a.dateKey));
+ final eligible=records.where((r)=>r.status!=AttendanceStatus.excused).toList();
+ final attended=eligible.where((r)=>r.status==AttendanceStatus.present||r.status==AttendanceStatus.late).length;
+ final rate=eligible.isEmpty?null:attended/eligible.length;
+ return Column(children:[
+ Padding(padding:const EdgeInsets.all(16),child:Card(child:Padding(padding:const EdgeInsets.all(16),child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
+ Text('Overall attendance',style:theme.textTheme.titleMedium),const SizedBox(height:8),
+ Text(rate==null?'N/A':'${(rate*100).round()}%',style:theme.textTheme.headlineMedium),
+ const SizedBox(height:8),LinearProgressIndicator(value:rate),
+ const SizedBox(height:8),Text('$attended attended out of ${eligible.length} non-excused records')
+ ])))),
+ TabBar(controller:_tabs,tabs:const[Tab(text:'Weekly'),Tab(text:'Monthly')]),
+ Expanded(child:TabBarView(controller:_tabs,children:[_weekly(records,theme),_monthly(records,theme)]))
+ ]);
+ }));
+ }
+ Widget _weekly(List<AttendanceRecord> records,ThemeData theme){
+ final now=DateTime.now();final start=DateTime(now.year,now.month,now.day).subtract(Duration(days:now.weekday-1));final end=start.add(const Duration(days:7));
+ final week=records.where((r){final d=DateTime.tryParse(r.dateKey);return d!=null&&!d.isBefore(start)&&d.isBefore(end);}).toList();
+ final eligible=week.where((r)=>r.status!=AttendanceStatus.excused).toList();
+ final count=eligible.where((r)=>r.status==AttendanceStatus.present||r.status==AttendanceStatus.late).length;
+ final rate=eligible.isEmpty?null:count/eligible.length;
+ final absent=records.where((r)=>r.status==AttendanceStatus.absent&&DateTime.parse(r.dateKey).isAfter(start.subtract(const Duration(days:1))));
+ return ListView(padding:const EdgeInsets.all(16),children:[
+ Card(child:Padding(padding:const EdgeInsets.all(16),child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
+ Text('This week',style:theme.textTheme.titleMedium),const SizedBox(height:8),
+ Text(rate==null?'No records this week':'${(rate*100).round()}% attendance',style:theme.textTheme.titleLarge),const SizedBox(height:20),
+ Row(mainAxisAlignment:MainAxisAlignment.spaceAround,crossAxisAlignment:CrossAxisAlignment.end,children:List.generate(7,(i){
+ final day=start.add(Duration(days:i));final key=AttendanceRecord.dateKeyFor(day);final dayRecords=week.where((r)=>r.dateKey==key);final has=dayRecords.isNotEmpty;final present=dayRecords.any((r)=>r.status==AttendanceStatus.present||r.status==AttendanceStatus.late);
+ return Column(children:[Container(width:22,height:has?(present?64.0:20.0):8,decoration:BoxDecoration(color:has?(present?Colors.green:Colors.red):theme.disabledColor,borderRadius:BorderRadius.circular(4))),const SizedBox(height:6),Text(['M','T','W','T','F','S','S'][i])]);}))
+ ]))),
+ const SizedBox(height:12),Text('Absence history',style:theme.textTheme.titleMedium),const SizedBox(height:8),
+ ...absent.map((r)=>_tile(r,theme)),if(absent.isEmpty)const ListTile(title:Text('No absences recorded.'))
+ ]);
+ }
+ Widget _monthly(List<AttendanceRecord> records,ThemeData theme){
+ final now=DateTime.now();final months=List.generate(6,(i)=>DateTime(now.year,now.month-i,1)).reversed;
+ return ListView(padding:const EdgeInsets.all(16),children:months.map((m){
+ final group=records.where((r){final d=DateTime.tryParse(r.dateKey);return d!=null&&d.year==m.year&&d.month==m.month;}).toList();
+ final eligible=group.where((r)=>r.status!=AttendanceStatus.excused).toList();final attended=eligible.where((r)=>r.status==AttendanceStatus.present||r.status==AttendanceStatus.late).length;final pct=eligible.isEmpty?null:attended/eligible.length;
+ return Card(margin:const EdgeInsets.only(bottom:12),child:Padding(padding:const EdgeInsets.all(16),child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
+ Row(mainAxisAlignment:MainAxisAlignment.spaceBetween,children:[Text('${_month(m.month)} ${m.year}',style:theme.textTheme.titleMedium),Text(pct==null?'N/A':'${(pct*100).round()}%')]),
+ const SizedBox(height:8),LinearProgressIndicator(value:pct),const SizedBox(height:8),Text(pct==null?'No records':'$attended of ${eligible.length} non-excused records attended'),if(group.isNotEmpty)Text('${group.length} total records, including excused')
+ ])));
+ }).toList());
+ }
+ Widget _tile(AttendanceRecord r,ThemeData t)=>Card(child:ListTile(leading:Icon(Icons.event,color:Colors.red),title:Text(r.dateKey),subtitle:Text('${r.courseId} • ${r.className}/${r.section}'),trailing:const Text('Absent')));
+ Widget _empty(ThemeData t)=>Center(child:Padding(padding:const EdgeInsets.all(24),child:Column(mainAxisSize:MainAxisSize.min,children:[Icon(Icons.event_available,size:56,color:t.colorScheme.primary),const SizedBox(height:12),Text('No attendance records yet',style:t.textTheme.titleLarge),const SizedBox(height:8),const Text('Records will appear after your teachers mark attendance.',textAlign:TextAlign.center)])));
+ Widget _error(String uid)=>Center(child:Padding(padding:const EdgeInsets.all(24),child:Column(mainAxisSize:MainAxisSize.min,children:[const Icon(Icons.cloud_off,size:48),const SizedBox(height:12),const Text('Unable to load attendance. Check your connection and try again.',textAlign:TextAlign.center),const SizedBox(height:12),ElevatedButton(onPressed:()=>setState(()=>_future=_repository.studentHistory(uid)),child:const Text('Retry'))])));
+ String _month(int m)=>const['January','February','March','April','May','June','July','August','September','October','November','December'][m-1];
 }
