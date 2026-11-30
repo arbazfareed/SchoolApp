@@ -182,6 +182,13 @@ class AdminManageSection extends StatelessWidget {
         'route': AppRoutes.manageClasses,
       },
       {
+        'title': 'Enrollment & Teacher Assignments',
+        'subtitle': 'Enroll students and assign teachers to courses',
+        'icon': Icons.assignment_ind,
+        'bgColor': Colors.teal,
+        'route': AppRoutes.manageEnrollments,
+      },
+      {
         'title': 'Subjects',
         'subtitle': 'Create courses, edit details and enable or disable them',
         'icon': Icons.book,
