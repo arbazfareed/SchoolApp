@@ -27,7 +27,14 @@ jobs:
         continue-on-error: true
       - name: Tests
         run: flutter test
-      - name: Build Android APK
-        run: flutter build apk --debug
+      - name: Build Android APK (retry transient repository failures)
+        shell: bash
+        run: |
+          for attempt in 1 2 3; do
+            echo "Debug APK build attempt $attempt of 3"
+            if flutter build apk --debug; then exit 0; fi
+            if [ "$attempt" -lt 3 ]; then sleep 20; fi
+          done
+          exit 1
       - name: Build Web
         run: flutter build web

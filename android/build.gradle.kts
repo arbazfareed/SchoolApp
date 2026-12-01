@@ -1,6 +1,8 @@
 allprojects {
     repositories {
         google()
+        // Mirror Maven Central to reduce CI failures from Central HTTP 429 rate limits.
+        maven { url = uri("https://maven-central.storage-download.googleapis.com/maven2") }
         mavenCentral()
     }
 }
