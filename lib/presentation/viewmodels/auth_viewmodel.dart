@@ -41,15 +41,12 @@ class AuthViewModel extends ChangeNotifier {
   }
 
   Future<void> _handleAuthState(User? user) async {
+    // Explicit login/signup owns the profile read. Ignore the auth stream event
+    // entirely before touching revision tokens, which would cancel that read.
+    if (_explicitAuthOperation) return;
     final revision = ++_authRevision;
     ++_profileRevision;
     _currentUser = user;
-    // Explicit sign-in/sign-up owns profile verification; avoid competing
-    // listener reads that invalidate the operation's revision tokens.
-    if (_explicitAuthOperation) {
-      _notify();
-      return;
-    }
     _userData = null;
     _error = null;
     _isLoading = true;
