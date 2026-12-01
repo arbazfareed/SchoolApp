@@ -52,6 +52,10 @@ class AuthWrapper extends StatelessWidget {
                       'We could not verify your account profile. Please sign out and contact your school administrator if the problem continues.',
                       textAlign: TextAlign.center,
                     ),
+                    if (authVM.authenticatedUid != null) ...[
+                      const SizedBox(height: 12),
+                      SelectableText('Authenticated UID: ${authVM.authenticatedUid}\\nEmail: ${authVM.authenticatedEmail ?? '(none)'}\\nExpected Firestore document: users/${authVM.authenticatedUid}', textAlign: TextAlign.center, style: const TextStyle(fontSize: 12)),
+                    ],
                     if (authVM.profileFailureDetail != null) ...[
                       const SizedBox(height: 12),
                       Text(
