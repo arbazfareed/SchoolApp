@@ -24,6 +24,8 @@ class AuthViewModel extends ChangeNotifier {
   String? get profileFailureDetail => _profileFailureDetail;
   UserDataModel? get userData => _userData;
   bool get isAuthenticated => _currentUser != null;
+  String? get authenticatedUid => _currentUser?.uid;
+  String? get authenticatedEmail => _currentUser?.email;
   String? get userRole => _userData?.role;
 
   AuthViewModel() { _initializeAuth(); }
