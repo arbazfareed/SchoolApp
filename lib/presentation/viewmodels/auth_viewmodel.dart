@@ -60,9 +60,25 @@ class AuthViewModel extends ChangeNotifier {
       final result = await _repository.signInUser(email: email.trim(), password: password);
       if (!result.isSuccess || result.user == null) {
         _setError(result.error ?? 'Login failed');
-        if (_repository.currentUser == null) _setLoading(false);
+        _setLoading(false);
         return false;
       }
+      // Do not report success until the Firestore profile has loaded and been
+      // validated. Firebase's auth stream can fire before profile reads finish.
+      final user = result.user!;
+      _currentUser = user;
+      final revision = ++_authRevision;
+      ++_profileRevision;
+      await _loadProfileWithRetry(user, revision);
+      if (_disposed || revision != _authRevision) return false;
+      if (_userData == null) {
+        await _repository.signOutUser();
+        _currentUser = null;
+        _setError('Signed in, but the account profile could not be loaded. Please contact your administrator.');
+        _setLoading(false);
+        return false;
+      }
+      _setLoading(false);
       return true;
     } catch (_) {
       _setError('An unexpected error occurred during sign in.');
@@ -92,14 +108,40 @@ class AuthViewModel extends ChangeNotifier {
       final result = await _repository.createUser(email: normalizedEmail, password: password, fullName: normalizedName, role: normalizedRole);
       if (!result.isSuccess || result.user == null) {
         _setError(result.error ?? 'Sign up failed');
-        if (_repository.currentUser == null) _setLoading(false);
+        _setLoading(false);
         return false;
       }
+      // Explicitly load the profile written during account creation instead of
+      // relying on a potentially earlier auth-stream profile read.
+      final user = result.user!;
+      _currentUser = user;
+      final revision = ++_authRevision;
+      ++_profileRevision;
+      await _loadProfileWithRetry(user, revision);
+      if (_disposed || revision != _authRevision) return false;
+      if (_userData == null) {
+        await _repository.signOutUser();
+        _currentUser = null;
+        _setError('Account was created, but its profile could not be verified. Please try signing in.');
+        _setLoading(false);
+        return false;
+      }
+      _setLoading(false);
       return true;
     } catch (_) {
       _setError('An unexpected error occurred during sign up.');
       if (_repository.currentUser == null) _setLoading(false);
       return false;
+    }
+  }
+
+  Future<void> _loadProfileWithRetry(User user, int authRevision) async {
+    // Allow Firestore a short window to expose a newly written signup profile.
+    for (var attempt = 0; attempt < 3; attempt++) {
+      if (_disposed || authRevision != _authRevision) return;
+      await _loadProfileFor(user, authRevision);
+      if (_userData != null) return;
+      if (attempt < 2) await Future<void>.delayed(const Duration(milliseconds: 400));
     }
   }
 
