@@ -1,8 +1,6 @@
 import 'dart:async';
 import 'package:flutter/material.dart';
-import 'package:provider/provider.dart';
 import '../../../routes/app_routes.dart';
-import '../../viewmodels/auth_viewmodel.dart';
 
 class SplashScreen extends StatefulWidget {
   final Function(ThemeMode) onThemeChanged;
@@ -26,14 +24,9 @@ class _SplashScreenState extends State<SplashScreen> {
 
     if (!mounted) return;
 
-    // Check authentication status
-    final authVM = context.read<AuthViewModel>();
-
-    if (authVM.isAuthenticated) {
-      Navigator.pushReplacementNamed(context, AppRoutes.dashboard);
-    } else {
-      Navigator.pushReplacementNamed(context, AppRoutes.login);
-    }
+    // AuthWrapper is the single routing authority. It waits for Firebase auth
+    // and profile verification, then routes to the role-specific dashboard.
+    Navigator.pushReplacementNamed(context, AppRoutes.authWrapper);
   }
 
   @override
