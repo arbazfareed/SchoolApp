@@ -1,10 +1,10 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
-import '../../../../data/models/attendance_record.dart';
-import '../../../../data/models/attendance_report_summary.dart';
-import '../../../../data/models/student_data_model.dart';
-import '../../../../data/repositories/attendance_repository.dart';
-import '../../../../data/repositories/student_repository.dart';
+import '../../../../../data/models/attendance_record.dart';
+import '../../../../../data/models/attendance_report_summary.dart';
+import '../../../../../data/models/student_data_model.dart';
+import '../../../../../data/repositories/attendance_repository.dart';
+import '../../../../../data/repositories/student_repository.dart';
 
 class StudentReportScreen extends StatefulWidget {
   const StudentReportScreen({super.key});
