@@ -5,6 +5,7 @@ import 'package:firebase_auth/firebase_auth.dart';
 import '../../data/repositories/firebase_repository.dart';
 import '../../data/models/user_data_model.dart';
 import 'auth_input_validator.dart';
+import 'admin_profile_validator.dart';
 
 class AuthViewModel extends ChangeNotifier {
   final FirebaseRepository _repository = FirebaseRepository();
@@ -190,20 +191,16 @@ class AuthViewModel extends ChangeNotifier {
       final data = await _repository.fetchUserProfile(user.uid);
       if (_disposed || authRevision != _authRevision || profileRevision != _profileRevision ||
           _repository.currentUser?.uid != user.uid) return;
-      if (data == null) {
+      final validationError = AdminProfileValidator.validate(
+        uid: user.uid,
+        profileEmail: data?.email,
+        profileRole: data?.role,
+        authenticatedEmail: user.email ?? '',
+        profileExists: data != null,
+      );
+      if (validationError != null) {
         _userData = null;
-        _profileFailureDetail = 'Profile document for this UID does not exist in Firestore.';
-        return;
-      }
-      final role = data.role.trim().toLowerCase();
-      if (!['admin', 'teacher', 'student'].contains(role)) {
-        _userData = null;
-        _profileFailureDetail = 'The Firestore profile has an unsupported role.';
-        return;
-      }
-      if (data.email.trim().toLowerCase() != (user.email ?? '').trim().toLowerCase()) {
-        _userData = null;
-        _profileFailureDetail = 'The email in the Firestore profile does not match the authenticated account.';
+        _profileFailureDetail = validationError;
         return;
       }
       _userData = data;
