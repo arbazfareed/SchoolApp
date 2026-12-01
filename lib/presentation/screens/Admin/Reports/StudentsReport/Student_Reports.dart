@@ -1,260 +1,117 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import '../../../../data/models/attendance_record.dart';
+import '../../../../data/models/attendance_report_summary.dart';
+import '../../../../data/models/student_data_model.dart';
+import '../../../../data/repositories/attendance_repository.dart';
+import '../../../../data/repositories/student_repository.dart';
 
 class StudentReportScreen extends StatefulWidget {
   const StudentReportScreen({super.key});
-
   @override
   State<StudentReportScreen> createState() => _StudentReportScreenState();
 }
 
 class _StudentReportScreenState extends State<StudentReportScreen> {
-  String? selectedClass;
-  String? selectedSection;
-  DateTimeRange? dateRange;
+  final _studentsRepo = StudentRepository();
+  final _attendanceRepo = AttendanceRepository();
+  List<StudentDataModel> _students = [];
+  String? _className, _section, _studentId;
+  DateTimeRange? _range;
+  List<AttendanceRecord> _records = [];
+  bool _loadingStudents = false, _loadingReport = false;
+  String? _error;
+  int _generation = 0;
 
-  // Roll number / student selection
-  String? selectedStudent;
-  String? rollNumber;
-
-  // Sample data
-  final List<String> classes = ["Class 10A", "Class 10B"];
-  final List<String> sections = ["Section A", "Section B"];
-  final List<Map<String, String>> students = [
-    {"name": "Aarav Sharma", "roll": "101", "class": "Class 10A"},
-    {"name": "Diya Patel", "roll": "102", "class": "Class 10A"},
-    {"name": "Rohan Mehta", "roll": "201", "class": "Class 10B"},
-    {"name": "Priya Singh", "roll": "202", "class": "Class 10B"},
-  ];
-
-  // Filter students by selected class
-  List<Map<String, String>> get filteredStudents {
-    if (selectedClass == null) return [];
-    return students.where((s) => s["class"] == selectedClass).toList();
-  }
-
-  // Sync student by roll number
-  void syncStudentByRoll(String roll) {
-    final student = filteredStudents.firstWhere(
-          (s) => s["roll"] == roll,
-      orElse: () => {},
-    );
-    setState(() {
-      selectedStudent = student.isNotEmpty ? student["name"] : null;
-    });
-  }
-
-  // Sync roll number by student
-  void syncRollByStudent(String name) {
-    final student = filteredStudents.firstWhere(
-          (s) => s["name"] == name,
-      orElse: () => {},
-    );
-    setState(() {
-      rollNumber = student.isNotEmpty ? student["roll"] : null;
-    });
-  }
-
-  // Generate PDF filename
-  String generatePDFName({String? studentName}) {
-    if (studentName != null) {
-      return "${selectedClass!.replaceAll(' ', '_')}_${studentName.replaceAll(' ', '_')}.pdf";
-    } else {
-      return "${selectedClass!.replaceAll(' ', '_')}_All_Reports.pdf";
-    }
+  List<String> get _classes => _students.map((s) => s.studentClass).toSet().toList()..sort();
+  List<String> get _sections => _students.where((s) => s.studentClass == _className).map((s) => s.section).toSet().toList()..sort();
+  List<StudentDataModel> get _filtered => _students.where((s) => s.studentClass == _className && s.section == _section).toList()..sort((a,b) => a.rollNumber.compareTo(b.rollNumber));
+  StudentDataModel? get _selectedStudent {
+    for (final s in _filtered) { if (s.uid == _studentId) return s; }
+    return null;
   }
 
   @override
+  void initState() { super.initState(); _loadStudents(); }
+  Future<void> _loadStudents() async {
+    setState(() => _loadingStudents = true);
+    try {
+      final list = await _studentsRepo.getAllStudents(forceRefresh: true);
+      if (mounted) setState(() => _students = list);
+    } catch (e) {
+      if (mounted) setState(() => _error = 'Student registry load failed: $e');
+    } finally { if (mounted) setState(() => _loadingStudents = false); }
+  }
+  Future<void> _pickRange() async {
+    final now = DateTime.now();
+    final picked = await showDateRangePicker(context: context, firstDate: DateTime(2000), lastDate: DateTime(now.year + 1), initialDateRange: _range);
+    if (picked != null && mounted) setState(() => _range = picked);
+  }
+  Future<void> _generate() async {
+    if (_studentId == null || _range == null) { setState(() => _error = 'Select a student and date range.'); return; }
+    final generation = ++_generation;
+    final id = _studentId!, range = _range!;
+    setState(() { _loadingReport = true; _error = null; _records = []; });
+    try {
+      final history = await _attendanceRepo.studentHistory(id);
+      final start = AttendanceRecord.dateKeyFor(range.start), end = AttendanceRecord.dateKeyFor(range.end);
+      final rows = history.where((r) => r.dateKey.compareTo(start) >= 0 && r.dateKey.compareTo(end) <= 0).toList();
+      if (mounted && generation == _generation) setState(() => _records = rows);
+    } catch (e) {
+      if (mounted && generation == _generation) setState(() => _error = 'Attendance report failed: $e');
+    } finally {
+      if (mounted && generation == _generation) setState(() => _loadingReport = false);
+    }
+  }
+  String _csv() {
+    final s = _selectedStudent;
+    final rows = <String>['Student,Roll,Class,Section,Course,Date,Status,Note'];
+    for (final r in _records) {
+      final values = [s?.fullName ?? '', s?.rollNumber ?? '', r.className, r.section, r.courseId, r.dateKey, r.status.name, r.note ?? ''];
+      rows.add(values.map((v) => '"' + v.replaceAll('"', '""') + '"').join(','));
+    }
+    return rows.join('\n');
+  }
+  Future<void> _copyCsv() async {
+    await Clipboard.setData(ClipboardData(text: _csv()));
+    if (mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('CSV copied. Paste into Excel or Sheets.')));
+  }
+  @override
   Widget build(BuildContext context) {
+    final student = _selectedStudent;
+    final summary = AttendanceReportSummary(_records);
     return Scaffold(
-      appBar: AppBar(
-        title: const Text("Student Report"),
-        centerTitle: true,
-        leading: IconButton(
-          icon: const Icon(Icons.arrow_back_ios_new),
-          onPressed: () => Navigator.pop(context),
-        ),
-      ),
-      body: SafeArea(
-        child: SingleChildScrollView(
-          padding: const EdgeInsets.all(16),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              // Class & Section
-              const Text(
-                "Select Class & Section",
-                style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
-              ),
-              const SizedBox(height: 12),
-              DropdownButtonFormField<String>(
-                decoration: const InputDecoration(
-                  labelText: "Select Class",
-                  border: OutlineInputBorder(),
-                ),
-                value: selectedClass,
-                items: classes
-                    .map((c) => DropdownMenuItem(value: c, child: Text(c)))
-                    .toList(),
-                onChanged: (val) {
-                  setState(() {
-                    selectedClass = val;
-                    selectedStudent = null;
-                    rollNumber = null;
-                  });
-                },
-              ),
-              const SizedBox(height: 16),
-              DropdownButtonFormField<String>(
-                decoration: const InputDecoration(
-                  labelText: "Select Section",
-                  border: OutlineInputBorder(),
-                ),
-                value: selectedSection,
-                items: sections
-                    .map((s) => DropdownMenuItem(value: s, child: Text(s)))
-                    .toList(),
-                onChanged: (val) => setState(() => selectedSection = val),
-              ),
-              const SizedBox(height: 16),
-
-              // Date Range
-              OutlinedButton.icon(
-                icon: const Icon(Icons.calendar_today),
-                label: Text(
-                  dateRange == null
-                      ? "Select Date Range"
-                      : "${dateRange!.start.toString().split(' ')[0]} - ${dateRange!.end.toString().split(' ')[0]}",
-                ),
-                onPressed: () async {
-                  final picked = await showDateRangePicker(
-                    context: context,
-                    firstDate: DateTime(2020),
-                    lastDate: DateTime(2030),
-                  );
-                  if (picked != null) setState(() => dateRange = picked);
-                },
-              ),
-              const SizedBox(height: 16),
-
-              // Roll Number Input
-              TextFormField(
-                decoration: const InputDecoration(
-                    labelText: "Roll Number",
-                    border: OutlineInputBorder(),
-                    prefixIcon: Icon(Icons.numbers)),
-                keyboardType: TextInputType.number,
-                controller: TextEditingController(text: rollNumber),
-                onChanged: (val) {
-                  rollNumber = val;
-                  syncStudentByRoll(val);
-                },
-              ),
-              const SizedBox(height: 16),
-
-              // Student Dropdown
-              DropdownButtonFormField<String>(
-                decoration: const InputDecoration(
-                  labelText: "Select Student",
-                  border: OutlineInputBorder(),
-                ),
-                value: selectedStudent != null && rollNumber != null
-                    ? "$selectedStudent ($rollNumber)"
-                    : null,
-                items: filteredStudents
-                    .map((s) => DropdownMenuItem(
-                  value: "${s['name']} (${s['roll']})",
-                  child: Text("${s['name']} (${s['roll']})"),
-                ))
-                    .toList(),
-                onChanged: (val) {
-                  if (val != null) {
-                    final split = val.split(' (');
-                    final name = split[0];
-                    final roll = split[1].replaceAll(')', '');
-                    setState(() {
-                      selectedStudent = name;
-                      rollNumber = roll;
-                    });
-                  }
-                },
-              ),
-              const SizedBox(height: 24),
-
-              // Buttons
-              Row(
-                children: [
-                  Expanded(
-                    child: OutlinedButton(
-                      onPressed: () {
-                        if (selectedStudent != null) {
-                          final pdfName =
-                          generatePDFName(studentName: selectedStudent);
-                          ScaffoldMessenger.of(context).showSnackBar(
-                            SnackBar(
-                                content: Text(
-                                    "Generated report for $selectedStudent: $pdfName")),
-                          );
-                        } else {
-                          ScaffoldMessenger.of(context).showSnackBar(
-                            const SnackBar(
-                                content: Text("Select a student first")),
-                          );
-                        }
-                      },
-                      child: const Text("Generate Report"),
-                    ),
-                  ),
-                  const SizedBox(width: 12),
-                  Expanded(
-                    child: ElevatedButton(
-                      onPressed: () {
-                        if (selectedStudent != null) {
-                          final pdfName =
-                          generatePDFName(studentName: selectedStudent);
-                          ScaffoldMessenger.of(context).showSnackBar(
-                            SnackBar(
-                                content: Text("Downloaded PDF: $pdfName")),
-                          );
-                        } else {
-                          ScaffoldMessenger.of(context).showSnackBar(
-                            const SnackBar(
-                                content: Text("Select a student first")),
-                          );
-                        }
-                      },
-                      child: const Text("Download PDF"),
-                    ),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 12),
-
-              // Bulk generate for class
-              ElevatedButton.icon(
-                onPressed: () {
-                  if (selectedClass != null) {
-                    final pdfName = generatePDFName();
-                    ScaffoldMessenger.of(context).showSnackBar(
-                      SnackBar(
-                          content: Text(
-                              "Downloaded all reports for $selectedClass as $pdfName")),
-                    );
-                  } else {
-                    ScaffoldMessenger.of(context).showSnackBar(
-                      const SnackBar(content: Text("Select a class first")),
-                    );
-                  }
-                },
-                icon: const Icon(Icons.picture_as_pdf),
-                label: const Text("Download All Reports (PDF)"),
-                style: ElevatedButton.styleFrom(
-                    minimumSize: const Size.fromHeight(50)),
-              ),
-              const SizedBox(height: 24),
-            ],
-          ),
-        ),
-      ),
+      appBar: AppBar(title: const Text('Student Attendance Report'), actions: [
+        IconButton(tooltip: 'Copy CSV', icon: const Icon(Icons.download), onPressed: _records.isEmpty ? null : _copyCsv),
+      ]),
+      body: ListView(padding: const EdgeInsets.all(16), children: [
+        if (_loadingStudents) const LinearProgressIndicator(),
+        DropdownButtonFormField<String>(value: _className, decoration: const InputDecoration(labelText: 'Class', border: OutlineInputBorder()), items: _classes.map((x) => DropdownMenuItem(value: x, child: Text(x))).toList(), onChanged: (v) => setState(() { _className = v; _section = null; _studentId = null; _records = []; })),
+        const SizedBox(height: 12),
+        DropdownButtonFormField<String>(value: _sections.contains(_section) ? _section : null, decoration: const InputDecoration(labelText: 'Section', border: OutlineInputBorder()), items: _sections.map((x) => DropdownMenuItem(value: x, child: Text(x))).toList(), onChanged: (v) => setState(() { _section = v; _studentId = null; _records = []; })),
+        const SizedBox(height: 12),
+        DropdownButtonFormField<String>(value: _filtered.any((x) => x.uid == _studentId) ? _studentId : null, decoration: const InputDecoration(labelText: 'Student', border: OutlineInputBorder()), items: _filtered.map((x) => DropdownMenuItem(value: x.uid, child: Text('${x.fullName} • Roll ${x.rollNumber}'))).toList(), onChanged: (v) => setState(() { _studentId = v; _records = []; })),
+        const SizedBox(height: 12),
+        OutlinedButton.icon(onPressed: _pickRange, icon: const Icon(Icons.date_range), label: Text(_range == null ? 'Select date range' : '${AttendanceRecord.dateKeyFor(_range!.start)} — ${AttendanceRecord.dateKeyFor(_range!.end)}')),
+        const SizedBox(height: 12),
+        FilledButton.icon(onPressed: _loadingReport ? null : _generate, icon: const Icon(Icons.analytics), label: const Text('Generate report')),
+        if (_loadingReport) const Padding(padding: EdgeInsets.all(16), child: Center(child: CircularProgressIndicator())),
+        if (_error != null) Text(_error!, style: TextStyle(color: Theme.of(context).colorScheme.error)),
+        if (_records.isEmpty && !_loadingReport && _error == null) const Padding(padding: EdgeInsets.only(top: 12), child: Text('Select a student and date range to generate a report.')),
+        if (_records.isNotEmpty) ...[
+          Card(child: Padding(padding: const EdgeInsets.all(16), child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Text(student?.fullName ?? 'Student', style: Theme.of(context).textTheme.titleLarge),
+            Text('Roll: ${student?.rollNumber ?? '—'} • ${student?.studentClass ?? ''} / ${student?.section ?? ''}'),
+            const Divider(),
+            Text('Records: ${summary.total}'),
+            Text(summary.percentage == null ? 'Attendance rate: N/A' : 'Attendance rate: ${summary.percentage!.toStringAsFixed(1)}%'),
+            Text('Present: ${summary.present} • Late: ${summary.late} • Absent: ${summary.absent} • Excused: ${summary.excused}'),
+            Text('Eligible: ${summary.eligible} • Attended: ${summary.attended}'),
+          ]))),
+          ListTile(title: const Text('Export CSV'), subtitle: const Text('Copy report into spreadsheet software'), trailing: IconButton(onPressed: _copyCsv, icon: const Icon(Icons.copy))),
+          ..._records.map((r) => Card(child: ListTile(title: Text('${r.dateKey} • ${r.status.name.toUpperCase()}'), subtitle: Text('Course: ${r.courseId}${r.note == null ? '' : '\nNote: ${r.note}'}')))),
+        ],
+      ]),
     );
   }
 }
