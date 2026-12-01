@@ -108,6 +108,10 @@ class AuthViewModel extends ChangeNotifier {
       return false;
     } finally {
       _explicitAuthOperation = false;
+      // Ensure interrupted verification and unexpected failures cannot leave
+      // the login UI permanently stuck in its loading state.
+      if (!_disposed) _isLoading = false;
+      _notify();
     }
   }
 
