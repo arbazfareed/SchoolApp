@@ -1,7 +1,7 @@
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {
-  test('CI smoke test executes', () {
-    expect(true, isTrue);
+  test('test suite is configured and executes', () {
+    expect(1 + 1, 2);
   });
 }
