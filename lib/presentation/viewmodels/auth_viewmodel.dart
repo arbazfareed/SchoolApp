@@ -10,6 +10,7 @@ class AuthViewModel extends ChangeNotifier {
   final FirebaseRepository _repository = FirebaseRepository();
   bool _isLoading = true;
   String? _error;
+  String? _profileFailureDetail;
   UserDataModel? _userData;
   User? _currentUser;
   StreamSubscription<User?>? _authSubscription;
@@ -19,6 +20,7 @@ class AuthViewModel extends ChangeNotifier {
 
   bool get isLoading => _isLoading;
   String? get error => _error;
+  String? get profileFailureDetail => _profileFailureDetail;
   UserDataModel? get userData => _userData;
   bool get isAuthenticated => _currentUser != null;
   String? get userRole => _userData?.role;
@@ -74,7 +76,7 @@ class AuthViewModel extends ChangeNotifier {
       if (_userData == null) {
         await _repository.signOutUser();
         _currentUser = null;
-        _setError('Signed in, but the account profile could not be loaded. Please contact your administrator.');
+        _setError(_profileFailureDetail ?? 'Signed in, but the account profile could not be loaded. Please contact your administrator.');
         _setLoading(false);
         return false;
       }
@@ -122,7 +124,7 @@ class AuthViewModel extends ChangeNotifier {
       if (_userData == null) {
         await _repository.signOutUser();
         _currentUser = null;
-        _setError('Account was created, but its profile could not be verified. Please try signing in.');
+        _setError(_profileFailureDetail ?? 'Account was created, but its profile could not be verified. Please try signing in.');
         _setLoading(false);
         return false;
       }
@@ -140,26 +142,46 @@ class AuthViewModel extends ChangeNotifier {
     for (var attempt = 0; attempt < 3; attempt++) {
       if (_disposed || authRevision != _authRevision) return;
       await _loadProfileFor(user, authRevision);
-      if (_userData != null) return;
+      if (_userData?.uid == user.uid) return;
       if (attempt < 2) await Future<void>.delayed(const Duration(milliseconds: 400));
     }
   }
 
   Future<void> _loadProfileFor(User user, int authRevision) async {
     final profileRevision = ++_profileRevision;
+    _profileFailureDetail = null;
     try {
-      final data = await _repository.getUserData();
+      // Use UID-specific, server-only read: do not rely on the repository cache.
+      final data = await _repository.fetchUserProfile(user.uid);
       if (_disposed || authRevision != _authRevision || profileRevision != _profileRevision ||
           _repository.currentUser?.uid != user.uid) return;
-      if (data == null || data.uid != user.uid ||
-          !['admin', 'teacher', 'student'].contains(data.role.trim().toLowerCase()) ||
-          data.email.trim().toLowerCase() != (user.email ?? '').trim().toLowerCase()) {
+      if (data == null) {
         _userData = null;
+        _profileFailureDetail = 'Profile document for this UID does not exist in Firestore.';
+        return;
+      }
+      final role = data.role.trim().toLowerCase();
+      if (!['admin', 'teacher', 'student'].contains(role)) {
+        _userData = null;
+        _profileFailureDetail = 'The Firestore profile has an unsupported role.';
+        return;
+      }
+      if (data.email.trim().toLowerCase() != (user.email ?? '').trim().toLowerCase()) {
+        _userData = null;
+        _profileFailureDetail = 'The email in the Firestore profile does not match the authenticated account.';
         return;
       }
       _userData = data;
-    } catch (_) {
-      if (authRevision == _authRevision && profileRevision == _profileRevision) _userData = null;
+    } on FirebaseException catch (e) {
+      if (authRevision == _authRevision && profileRevision == _profileRevision) {
+        _userData = null;
+        _profileFailureDetail = 'Firestore profile read failed (${e.code}): ${e.message ?? 'no details'}';
+      }
+    } catch (e) {
+      if (authRevision == _authRevision && profileRevision == _profileRevision) {
+        _userData = null;
+        _profileFailureDetail = 'Profile verification error: $e';
+      }
     }
   }
 

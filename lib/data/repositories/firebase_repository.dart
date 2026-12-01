@@ -118,6 +118,19 @@ class FirebaseRepository {
     return await _loadAndCacheUserData();
   }
 
+  /// Force a fresh server-side profile read for a specific authenticated UID.
+  /// Avoids stale cache and makes Firestore errors available to auth diagnostics.
+  Future<UserDataModel?> fetchUserProfile(String uid) async {
+    final doc = await _firestore.collection('users').doc(uid).get(
+      const GetOptions(source: Source.server),
+    );
+    if (!doc.exists) return null;
+    final data = UserDataModel.fromFirestore(doc);
+    if (data.uid != uid) return null;
+    _cacheUserData(data);
+    return data;
+  }
+
   /// Get user role (with caching)
   Future<String?> getUserRole() async {
     // Return cached role if still valid
