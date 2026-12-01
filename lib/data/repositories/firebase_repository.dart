@@ -1,4 +1,5 @@
 // lib/data/repositories/firebase_repository.dart
+import 'dart:async';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:school_system/data/models/user_data_model.dart';
@@ -120,8 +121,15 @@ class FirebaseRepository {
   /// Force a fresh server-side profile read for a specific authenticated UID.
   /// Avoids stale cache and makes Firestore errors available to auth diagnostics.
   Future<UserDataModel?> fetchUserProfile(String uid) async {
+    // Bound server reads so login cannot remain on a spinner indefinitely.
+    // A timeout is surfaced to AuthViewModel as a profile verification failure.
     final doc = await _firestore.collection('users').doc(uid).get(
       const GetOptions(source: Source.server),
+    ).timeout(
+      const Duration(seconds: 8),
+      onTimeout: () => throw TimeoutException(
+        'Timed out after 8 seconds reading Firestore users/$uid.',
+      ),
     );
     if (!doc.exists) return null;
     final data = UserDataModel.fromFirestore(doc);
