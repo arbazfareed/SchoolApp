@@ -73,7 +73,8 @@ class RouteGenerator {
 
     // Dashboards
       case AppRoutes.adminDashboard:
-        return MaterialPageRoute(builder: (_) => const AdminDashboard());
+        // Guard direct dashboard-route requests with the auth/profile role check.
+        return MaterialPageRoute(builder: (_) => const AuthWrapper());
       case AppRoutes.studentDashboard:
         return MaterialPageRoute(builder: (_) => const StudentDashboard());
       case AppRoutes.teacherDashboard:
