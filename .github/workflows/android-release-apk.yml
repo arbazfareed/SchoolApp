@@ -5,8 +5,7 @@ on:
   pull_request:
     branches: [main]
   push:
-    branches:
-      - phase-2-task-3-apk-build-size
+    branches: [main]
 
 jobs:
   android-release:
@@ -22,26 +21,26 @@ jobs:
           flutter-version: '3.32.8'
       - name: Resolve packages
         run: flutter pub get
-      - name: Build split release APKs with obfuscation (retry transient dependency failures)
+      - name: Build release APKs (retry transient failures)
         shell: bash
         run: |
           for attempt in 1 2 3; do
             echo "Release build attempt $attempt of 3"
-            if flutter build apk --release --split-per-abi --obfuscate --split-debug-info=build/symbols; then
-              exit 0
-            fi
-            if [ "$attempt" -lt 3 ]; then
-              echo "Build failed; retrying after a short delay to recover from transient repository resolution failures."
-              sleep 20
-            fi
+            if flutter build apk --release --split-per-abi --obfuscate --split-debug-info=build/symbols; then exit 0; fi
+            if [ "$attempt" -lt 3 ]; then sleep 20; fi
           done
           exit 1
-      - name: Upload APKs and symbols
+      - name: Upload installable APKs
         uses: actions/upload-artifact@v4
         with:
           name: school-system-release-apks
-          path: |
-            build/app/outputs/flutter-apk/*.apk
-            build/symbols/**
+          path: build/app/outputs/flutter-apk/*.apk
           if-no-files-found: error
-          retention-days: 14
+          retention-days: 30
+      - name: Upload obfuscation symbols separately
+        uses: actions/upload-artifact@v4
+        with:
+          name: school-system-symbols
+          path: build/symbols/**
+          if-no-files-found: error
+          retention-days: 30
