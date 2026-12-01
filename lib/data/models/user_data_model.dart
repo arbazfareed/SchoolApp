@@ -24,16 +24,45 @@ class UserDataModel {
 
   /// Create UserDataModel from Firestore document
   factory UserDataModel.fromFirestore(DocumentSnapshot doc) {
-    final data = doc.data() as Map<String, dynamic>;
+    final raw = doc.data();
+    if (raw is! Map<String, dynamic>) {
+      throw const FormatException('User profile document is not a valid map.');
+    }
+
+    String requiredString(String field) {
+      final value = raw[field];
+      if (value is String) return value;
+      throw FormatException('User profile field "$field" is missing or not a string.');
+    }
+
+    DateTime parseCreatedAt() {
+      final value = raw['createdAt'];
+      if (value is Timestamp) return value.toDate();
+      if (value is DateTime) return value;
+      throw const FormatException('User profile createdAt is missing or invalid.');
+    }
+
+    DateTime? parseLastLoginAt() {
+      final value = raw['lastLoginAt'];
+      if (value == null) return null;
+      if (value is Timestamp) return value.toDate();
+      if (value is DateTime) return value;
+      throw const FormatException('User profile lastLoginAt is invalid.');
+    }
+
+    final extra = raw['additionalData'];
+    if (extra != null && extra is! Map<String, dynamic>) {
+      throw const FormatException('User profile additionalData must be a map.');
+    }
 
     return UserDataModel(
       uid: doc.id,
-      fullName: data['fullName'] ?? '',
-      email: data['email'] ?? '',
-      role: data['role'] ?? 'student',
-      createdAt: (data['createdAt'] as Timestamp?)?.toDate() ?? DateTime.now(),
-      lastLoginAt: (data['lastLoginAt'] as Timestamp?)?.toDate(),
-      additionalData: data['additionalData'] as Map<String, dynamic>?,
+      fullName: requiredString('fullName'),
+      email: requiredString('email'),
+      role: requiredString('role'),
+      createdAt: parseCreatedAt(),
+      lastLoginAt: parseLastLoginAt(),
+      additionalData: extra as Map<String, dynamic>?,
     );
   }
 

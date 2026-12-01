@@ -64,7 +64,7 @@ class FirebaseRepository {
     } on FirebaseAuthException catch (e) {
       return AuthResult.error(_getAuthErrorMessage(e.code));
     } catch (e) {
-      return AuthResult.error('An unexpected error occurred');
+      return AuthResult.error('Account creation failed unexpectedly: $e');
     }
   }
 
@@ -85,7 +85,7 @@ class FirebaseRepository {
     } on FirebaseAuthException catch (e) {
       return AuthResult.error(_getAuthErrorMessage(e.code));
     } catch (e) {
-      return AuthResult.error('An unexpected error occurred');
+      return AuthResult.error('Sign-in operation failed unexpectedly: $e');
     }
   }
 
@@ -212,7 +212,7 @@ class FirebaseRepository {
       case 'too-many-requests':
         return 'Too many attempts. Please try again later';
       default:
-        return 'Authentication failed';
+        return 'Authentication failed ($code). Check Firebase Authentication settings and account status.';
     }
   }
 }
