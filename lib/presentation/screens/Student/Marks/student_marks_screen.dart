@@ -2,4 +2,73 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:school_system/data/repositories/marks_repository.dart';
 import 'package:school_system/presentation/viewmodels/auth_viewmodel.dart';
-class StudentMarksScreen extends StatelessWidget { const StudentMarksScreen({super.key}); @override Widget build(BuildContext context){final uid=context.watch<AuthViewModel>().userData?.uid;return Scaffold(appBar:AppBar(title:const Text('Marks & Performance')),body:uid==null?const Center(child:CircularProgressIndicator()):StreamBuilder(stream:MarksRepository().watchStudentMarks(uid),builder:(context,snap){if(snap.hasError)return Center(child:Text('Unable to load marks: ${snap.error}'));if(!snap.hasData)return const Center(child:CircularProgressIndicator());final records=snap.data!;if(records.isEmpty)return const Center(child:Text('No marks published yet.'));final earned=records.fold<double>(0,(a,b)=>a+b.score);final total=records.fold<double>(0,(a,b)=>a+b.maxScore);return Column(children:[Card(child:ListTile(title:const Text('Overall score'),subtitle:Text('${records.length} assessments'),trailing:Text(total>0?'${(earned/total*100).toStringAsFixed(1)}%':'—',style:Theme.of(context).textTheme.headlineSmall))),Expanded(child:ListView.builder(itemCount:records.length,itemBuilder:(context,i){final m=records[i];return Card(margin:const EdgeInsets.symmetric(horizontal:12,vertical:5),child:ListTile(title:Text(m.assessmentTitle),subtitle:Text('${m.assessmentType} • ${m.className} ${m.section} • ${m.date.toLocal().toString().split(' ')[0]}'),trailing:Column(mainAxisAlignment:MainAxisAlignment.center,children:[Text('${m.score.toStringAsFixed(1)} / ${m.maxScore.toStringAsFixed(1)}'),Text('${m.percentage.toStringAsFixed(1)}%')])) ;}))]);}));}}
+
+class StudentMarksScreen extends StatelessWidget {
+  const StudentMarksScreen({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    final uid = context.watch<AuthViewModel>().userData?.uid;
+    return Scaffold(
+      appBar: AppBar(title: const Text('Marks & Performance')),
+      body: uid == null
+          ? const Center(child: CircularProgressIndicator())
+          : StreamBuilder(
+              stream: MarksRepository().watchStudentMarks(uid),
+              builder: (context, snapshot) {
+                if (snapshot.hasError) {
+                  return Center(child: Text('Unable to load marks: ${snapshot.error}'));
+                }
+                if (!snapshot.hasData) {
+                  return const Center(child: CircularProgressIndicator());
+                }
+                final records = snapshot.data!;
+                if (records.isEmpty) {
+                  return const Center(child: Text('No marks published yet.'));
+                }
+                final earned = records.fold<double>(0, (sum, record) => sum + record.score);
+                final possible = records.fold<double>(0, (sum, record) => sum + record.maxScore);
+                final percent = possible > 0 ? earned / possible * 100 : null;
+                return Column(
+                  children: [
+                    Card(
+                      child: ListTile(
+                        title: const Text('Overall score'),
+                        subtitle: Text('${records.length} assessments'),
+                        trailing: Text(
+                          percent == null ? '—' : '${percent.toStringAsFixed(1)}%',
+                          style: Theme.of(context).textTheme.headlineSmall,
+                        ),
+                      ),
+                    ),
+                    Expanded(
+                      child: ListView.builder(
+                        itemCount: records.length,
+                        itemBuilder: (context, index) {
+                          final record = records[index];
+                          return Card(
+                            margin: const EdgeInsets.symmetric(horizontal: 12, vertical: 5),
+                            child: ListTile(
+                              title: Text(record.assessmentTitle),
+                              subtitle: Text(
+                                '${record.assessmentType} • ${record.className} ${record.section} • ${record.date.toLocal().toString().split(' ')[0]}',
+                              ),
+                              trailing: Column(
+                                mainAxisAlignment: MainAxisAlignment.center,
+                                children: [
+                                  Text('${record.score.toStringAsFixed(1)} / ${record.maxScore.toStringAsFixed(1)}'),
+                                  Text('${record.percentage.toStringAsFixed(1)}%'),
+                                ],
+                              ),
+                            ),
+                          );
+                        },
+                      ),
+                    ),
+                  ],
+                );
+              },
+            ),
+    );
+  }
+}
