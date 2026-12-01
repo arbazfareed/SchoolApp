@@ -15,7 +15,6 @@ import 'package:school_system/presentation/widgets/common/Setting/settings_scree
 import 'package:school_system/presentation/widgets/common/auth_wrapper.dart';
 
 // Dashboards
-import 'package:school_system/presentation/screens/Admin/Dashboard/admin_dashboard.dart';
 import 'package:school_system/presentation/screens/Student/Dashboard/student_dashboard_loading.dart';
 import 'package:school_system/presentation/screens/Teacher/Dashboard/teacher_dashboard_loading.dart';
 
