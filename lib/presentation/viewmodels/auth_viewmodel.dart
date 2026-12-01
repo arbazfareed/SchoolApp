@@ -192,18 +192,18 @@ class AuthViewModel extends ChangeNotifier {
           _repository.currentUser?.uid != user.uid) return;
       if (data == null) {
         _userData = null;
-        _profileFailureDetail = 'Profile document for this UID does not exist in Firestore.';
+        _profileFailureDetail = 'Profile document users/${user.uid} does not exist in Firestore. Create/verify this document using the authenticated UID shown here.';
         return;
       }
       final role = data.role.trim().toLowerCase();
       if (!['admin', 'teacher', 'student'].contains(role)) {
         _userData = null;
-        _profileFailureDetail = 'The Firestore profile has an unsupported role.';
+        _profileFailureDetail = 'Unsupported role "${data.role}" in users/${user.uid}. Expected admin, teacher, or student.';
         return;
       }
       if (data.email.trim().toLowerCase() != (user.email ?? '').trim().toLowerCase()) {
         _userData = null;
-        _profileFailureDetail = 'The email in the Firestore profile does not match the authenticated account.';
+        _profileFailureDetail = 'Email mismatch in users/${user.uid}: profile email "${data.email}" differs from authenticated email "${user.email}".';
         return;
       }
       _userData = data;
