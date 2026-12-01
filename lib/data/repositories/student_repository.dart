@@ -38,10 +38,12 @@ class StudentRepository {
   Future<StudentResult> addStudent(StudentDataModel student) async {
     final error = _validate(student); if (error.isNotEmpty) return StudentResult.error(error);
     try {
-      if (await _isRollNumberExists(student.rollNumber.trim(), student.studentClass.trim()))
-        return StudentResult.error('Roll number already exists in this class.');
-      await _firestore.collection('students').add(student.toFirestore());
-      _clearCache(); return StudentResult.success(student, 'Student added successfully.');
+      if (await _isRollNumberExists(student.rollNumber.trim(), student.studentClass.trim(), student.section.trim()))
+        return StudentResult.error('Roll number already exists in this class and section.');
+      final ref = _firestore.collection('students').doc();
+      await ref.set(student.toFirestore());
+      final saved = StudentDataModel(uid: ref.id, fullName: student.fullName, email: student.email, rollNumber: student.rollNumber, studentClass: student.studentClass, section: student.section, attendancePercent: student.attendancePercent, additionalData: student.additionalData, createdAt: student.createdAt, lastUpdated: student.lastUpdated);
+      _clearCache(); return StudentResult.success(saved, 'Student added successfully.');
     } catch (e) { return StudentResult.error(_friendlyError(e)); }
   }
 
@@ -53,9 +55,10 @@ class StudentRepository {
       final doc = await ref.get(); if (!doc.exists) return StudentResult.error('Student not found.');
       final old = StudentDataModel.fromFirestore(doc);
       if (old.rollNumber.trim().toLowerCase() != student.rollNumber.trim().toLowerCase() ||
-          old.studentClass.trim().toLowerCase() != student.studentClass.trim().toLowerCase()) {
-        if (await _isRollNumberExists(student.rollNumber.trim(), student.studentClass.trim(), excludeId: id))
-          return StudentResult.error('Roll number already exists in this class.');
+          old.studentClass.trim().toLowerCase() != student.studentClass.trim().toLowerCase() ||
+          old.section.trim().toLowerCase() != student.section.trim().toLowerCase()) {
+        if (await _isRollNumberExists(student.rollNumber.trim(), student.studentClass.trim(), student.section.trim(), excludeId: id))
+          return StudentResult.error('Roll number already exists in this class and section.');
       }
       final updated = student.copyWith(lastUpdated: DateTime.now());
       final data = updated.toFirestore(); data['createdAt'] = doc.data()!['createdAt'];
@@ -80,9 +83,9 @@ class StudentRepository {
     return snap.docs.map((d) => StudentDataModel.fromFirestore(d)).toList();
   }
 
-  Future<bool> _isRollNumberExists(String roll, String className, {String? excludeId}) async {
+  Future<bool> _isRollNumberExists(String roll, String className, String section, {String? excludeId}) async {
     final snap = await _firestore.collection('students').where('rollNumber', isEqualTo: roll)
-        .where('class', isEqualTo: className).get();
+        .where('class', isEqualTo: className).where('section', isEqualTo: section).get();
     return snap.docs.any((d) => d.id != excludeId);
   }
 
