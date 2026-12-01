@@ -17,6 +17,7 @@ class AuthViewModel extends ChangeNotifier {
   bool _disposed = false;
   int _authRevision = 0;
   int _profileRevision = 0;
+  bool _explicitAuthOperation = false;
 
   bool get isLoading => _isLoading;
   String? get error => _error;
@@ -43,11 +44,17 @@ class AuthViewModel extends ChangeNotifier {
     final revision = ++_authRevision;
     ++_profileRevision;
     _currentUser = user;
+    // Explicit sign-in/sign-up owns profile verification; avoid competing
+    // listener reads that invalidate the operation's revision tokens.
+    if (_explicitAuthOperation) {
+      _notify();
+      return;
+    }
     _userData = null;
     _error = null;
     _isLoading = true;
     _notify();
-    if (user != null) await _loadProfileFor(user, revision);
+    if (user != null) await _loadProfileWithRetry(user, revision);
     if (_disposed || revision != _authRevision) return;
     _isLoading = false;
     _notify();
@@ -57,6 +64,7 @@ class AuthViewModel extends ChangeNotifier {
   // start a second competing profile fetch after Firebase emits the auth event.
   Future<bool> signIn({required String email, required String password}) async {
     _clearError();
+    _explicitAuthOperation = true;
     _setLoading(true);
     try {
       final result = await _repository.signInUser(email: email.trim(), password: password);
@@ -86,11 +94,14 @@ class AuthViewModel extends ChangeNotifier {
       _setError('An unexpected error occurred during sign in.');
       if (_repository.currentUser == null) _setLoading(false);
       return false;
+    } finally {
+      _explicitAuthOperation = false;
     }
   }
 
   Future<bool> signUp({required String email, required String password, required String fullName, required String role}) async {
     _clearError();
+    _explicitAuthOperation = true;
     _setLoading(true);
     try {
       final normalizedRole = role.trim().toLowerCase();
@@ -134,6 +145,8 @@ class AuthViewModel extends ChangeNotifier {
       _setError('An unexpected error occurred during sign up.');
       if (_repository.currentUser == null) _setLoading(false);
       return false;
+    } finally {
+      _explicitAuthOperation = false;
     }
   }
 
