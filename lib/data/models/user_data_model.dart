@@ -39,7 +39,9 @@ class UserDataModel {
       final value = raw['createdAt'];
       if (value is Timestamp) return value.toDate();
       if (value is DateTime) return value;
-      // Older/admin-provisioned profiles may omit createdAt. Keep profile\n      // authentication usable and use a neutral fallback for this optional metadata.\n      return DateTime.fromMillisecondsSinceEpoch(0, isUtc: true);
+      // Older/admin-provisioned profiles may omit createdAt. Keep profile
+      // authentication usable and use a neutral fallback for this optional metadata.
+      return DateTime.fromMillisecondsSinceEpoch(0, isUtc: true);
     }
 
     DateTime? parseLastLoginAt() {
