@@ -102,8 +102,8 @@ class AuthViewModel extends ChangeNotifier {
       }
       _setLoading(false);
       return true;
-    } catch (_) {
-      _setError('An unexpected error occurred during sign in.');
+    } catch (e) {
+      _setError('Sign-in failed unexpectedly: $e');
       if (_repository.currentUser == null) _setLoading(false);
       return false;
     } finally {
@@ -161,8 +161,8 @@ class AuthViewModel extends ChangeNotifier {
       }
       _setLoading(false);
       return true;
-    } catch (_) {
-      _setError('An unexpected error occurred during sign up.');
+    } catch (e) {
+      _setError('Sign-up failed unexpectedly: $e');
       if (_repository.currentUser == null) _setLoading(false);
       return false;
     } finally {
