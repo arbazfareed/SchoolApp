@@ -79,9 +79,8 @@ class FirebaseRepository {
         password: password,
       );
 
-      // Preload user data for better performance
-      await _loadAndCacheUserData();
-
+      // Profile loading/verification is owned by AuthViewModel. Do not perform
+      // a second cache-backed read here; it can race with the server read.
       return AuthResult.success(userCredential.user);
     } on FirebaseAuthException catch (e) {
       return AuthResult.error(_getAuthErrorMessage(e.code));
