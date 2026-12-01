@@ -44,6 +44,17 @@ class AuthViewModel extends ChangeNotifier {
     // Explicit login/signup owns the profile read. Ignore the auth stream event
     // entirely before touching revision tokens, which would cancel that read.
     if (_explicitAuthOperation) return;
+    if (user == null) {
+      // A sign-out event can arrive after a failed explicit login. Preserve the
+      // login/profile error so the login screen can display its actual cause.
+      ++_authRevision;
+      ++_profileRevision;
+      _currentUser = null;
+      _userData = null;
+      _isLoading = false;
+      _notify();
+      return;
+    }
     final revision = ++_authRevision;
     ++_profileRevision;
     _currentUser = user;
@@ -51,7 +62,7 @@ class AuthViewModel extends ChangeNotifier {
     _error = null;
     _isLoading = true;
     _notify();
-    if (user != null) await _loadProfileWithRetry(user, revision);
+    await _loadProfileWithRetry(user, revision);
     if (_disposed || revision != _authRevision) return;
     _isLoading = false;
     _notify();
@@ -77,7 +88,11 @@ class AuthViewModel extends ChangeNotifier {
       final revision = ++_authRevision;
       ++_profileRevision;
       await _loadProfileWithRetry(user, revision);
-      if (_disposed || revision != _authRevision) return false;
+      if (_disposed) return false;
+      if (revision != _authRevision) {
+        _setError('Sign-in verification was interrupted. Please try again.');
+        return false;
+      }
       if (_userData == null) {
         await _repository.signOutUser();
         _currentUser = null;
@@ -87,12 +102,16 @@ class AuthViewModel extends ChangeNotifier {
       }
       _setLoading(false);
       return true;
-    } catch (_) {
-      _setError('An unexpected error occurred during sign in.');
+    } catch (e) {
+      _setError('Sign-in failed unexpectedly: $e');
       if (_repository.currentUser == null) _setLoading(false);
       return false;
     } finally {
       _explicitAuthOperation = false;
+      // Ensure interrupted verification and unexpected failures cannot leave
+      // the login UI permanently stuck in its loading state.
+      if (!_disposed) _isLoading = false;
+      _notify();
     }
   }
 
@@ -128,7 +147,11 @@ class AuthViewModel extends ChangeNotifier {
       final revision = ++_authRevision;
       ++_profileRevision;
       await _loadProfileWithRetry(user, revision);
-      if (_disposed || revision != _authRevision) return false;
+      if (_disposed) return false;
+      if (revision != _authRevision) {
+        _setError('Account verification was interrupted. Please try again.');
+        return false;
+      }
       if (_userData == null) {
         await _repository.signOutUser();
         _currentUser = null;
@@ -138,12 +161,14 @@ class AuthViewModel extends ChangeNotifier {
       }
       _setLoading(false);
       return true;
-    } catch (_) {
-      _setError('An unexpected error occurred during sign up.');
+    } catch (e) {
+      _setError('Sign-up failed unexpectedly: $e');
       if (_repository.currentUser == null) _setLoading(false);
       return false;
     } finally {
       _explicitAuthOperation = false;
+      if (!_disposed) _isLoading = false;
+      _notify();
     }
   }
 

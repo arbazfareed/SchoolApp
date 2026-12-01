@@ -209,8 +209,6 @@ class FirebaseRepository {
         return 'Email/password sign-in is disabled for this Firebase project.';
       case 'network-request-failed':
         return 'Network connection failed. Check your internet connection and try again.';
-      case 'invalid-email':
-        return 'Please enter a valid email address.';
       case 'too-many-requests':
         return 'Too many attempts. Please try again later';
       default:
