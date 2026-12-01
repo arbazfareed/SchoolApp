@@ -1,7 +1,8 @@
 allprojects {
     repositories {
         google()
-        // Mirror Maven Central to reduce CI failures from Central HTTP 429 rate limits.
+        // Prefer mirrors to avoid rate-limited Maven Central.
+        maven { url = uri("https://maven.aliyun.com/repository/public") }
         maven { url = uri("https://maven.aliyun.com/repository/central") }
         maven { url = uri("https://maven-central.storage-download.googleapis.com/maven2") }
         mavenCentral()
