@@ -52,6 +52,14 @@ class AuthWrapper extends StatelessWidget {
                       'We could not verify your account profile. Please sign out and contact your school administrator if the problem continues.',
                       textAlign: TextAlign.center,
                     ),
+                    if (authVM.profileFailureDetail != null) ...[
+                      const SizedBox(height: 12),
+                      Text(
+                        authVM.profileFailureDetail!,
+                        textAlign: TextAlign.center,
+                        style: const TextStyle(color: Colors.red, fontSize: 12),
+                      ),
+                    ],
                     const SizedBox(height: 24),
                     ElevatedButton(
                       onPressed: authVM.isLoading ? null : () => authVM.signOut(),
