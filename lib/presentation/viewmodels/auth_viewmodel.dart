@@ -198,12 +198,12 @@ class AuthViewModel extends ChangeNotifier {
       final role = data.role.trim().toLowerCase();
       if (!['admin', 'teacher', 'student'].contains(role)) {
         _userData = null;
-        _profileFailureDetail = 'Invalid role in users/${user.uid}: '${data.role}'. Expected admin, teacher, or student.';
+        _profileFailureDetail = "Invalid role in users/${user.uid}: '${data.role}'. Expected admin, teacher, or student.";
         return;
       }
       if (data.email.trim().toLowerCase() != (user.email ?? '').trim().toLowerCase()) {
         _userData = null;
-        _profileFailureDetail = 'Email mismatch in users/${user.uid}: profile email '${data.email}' differs from authenticated email '${user.email ?? ''}'.';
+        _profileFailureDetail = "Email mismatch in users/${user.uid}: profile email '${data.email}' differs from authenticated email '${user.email ?? ''}'.";
         return;
       }
       _userData = data;
