@@ -22,8 +22,20 @@ jobs:
           flutter-version: '3.32.8'
       - name: Resolve packages
         run: flutter pub get
-      - name: Build split release APKs with obfuscation
-        run: flutter build apk --release --split-per-abi --obfuscate --split-debug-info=build/symbols
+      - name: Build split release APKs with obfuscation (retry transient dependency failures)
+        shell: bash
+        run: |
+          for attempt in 1 2 3; do
+            echo "Release build attempt $attempt of 3"
+            if flutter build apk --release --split-per-abi --obfuscate --split-debug-info=build/symbols; then
+              exit 0
+            fi
+            if [ "$attempt" -lt 3 ]; then
+              echo "Build failed; retrying after a short delay to recover from transient repository resolution failures."
+              sleep 20
+            fi
+          done
+          exit 1
       - name: Upload APKs and symbols
         uses: actions/upload-artifact@v4
         with:
