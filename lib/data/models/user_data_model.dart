@@ -57,8 +57,17 @@ class UserDataModel {
       throw const FormatException('User profile additionalData must be a map.');
     }
 
+    final storedUid = raw['uid'];
+    if (storedUid != null && storedUid is! String) {
+      throw const FormatException('User profile field "uid" must be a string.');
+    }
+
     return UserDataModel(
-      uid: doc.id,
+      // Legacy/admin-created profiles may use an auto-generated document ID.
+      // Prefer their explicit Firebase Auth UID field when it is present.
+      uid: (storedUid as String?)?.trim().isNotEmpty == true
+          ? (storedUid as String).trim()
+          : doc.id,
       fullName: requiredString('fullName'),
       email: requiredString('email'),
       role: requiredString('role'),
