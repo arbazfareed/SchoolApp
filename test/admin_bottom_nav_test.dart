@@ -6,14 +6,6 @@ import 'package:school_system/routes/app_routes.dart';
 void main() {
   testWidgets('admin bottom navigation stays visible and Back restores prior tab',
       (tester) async {
-    final routes = <String>[
-      AppRoutes.adminDashboard,
-      AppRoutes.manageStudents,
-      AppRoutes.assignTeacher,
-      AppRoutes.manageClasses,
-      AppRoutes.reports,
-    ];
-
     await tester.pumpWidget(MaterialApp(
       initialRoute: AppRoutes.manageStudents,
       onGenerateRoute: (settings) {
