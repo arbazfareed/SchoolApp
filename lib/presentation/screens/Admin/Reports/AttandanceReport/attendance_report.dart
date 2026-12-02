@@ -44,7 +44,7 @@ class _AttendanceReportScreenState extends State<AttendanceReportScreen> {
   Future<void> _load() async {
     final request = _requestGuard.begin();
     if (_classController.text.trim().isEmpty || _sectionController.text.trim().isEmpty) {
-      setState(() { _error = 'Enter class and section.'; _records = []; _reportScope = null; });
+      setState(() { _error = 'Enter class and section.'; _records = []; _reportScope = null; _loading = false; });
       return;
     }
     final className = _classController.text.trim();
