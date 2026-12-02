@@ -6,12 +6,15 @@ import 'package:school_system/data/models/user_data_model.dart';
 import 'package:school_system/data/repositories/auth_repository.dart';
 import 'package:school_system/presentation/viewmodels/auth_viewmodel.dart';
 
-class _FakeUser extends Fake implements User {
+class _FakeUser implements User {
   @override
   String get uid => 'test-uid';
 
   @override
   String? get email => 'admin@example.com';
+
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
 }
 
 class _FakeAuthRepository implements AuthRepository {
