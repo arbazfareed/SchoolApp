@@ -60,3 +60,9 @@ Track verified dashboard integration gaps after the admin identity and navigatio
 - Class attendance range queries now reject missing class/section values and reversed calendar-date ranges before constructing a Firestore query.
 - Existing attendance summary tests cover all statuses, empty and excused-only reports, zero/full rates, and mixed rates. Existing date-range tests cover daily, Monday-to-Sunday weekly, leap-year monthly, December rollover and yearly boundaries.
 - Flutter tests and CI are required for this branch. Share-sheet behavior and live Firestore index deployment still require platform/project verification.
+
+
+## Attendance report stale-response protection — implementation in progress
+- Changing class, section, course, reporting period or anchor date invalidates any in-flight report request and clears results belonging to the previous filter selection.
+- A monotonically increasing request token prevents a delayed Firestore response from overwriting a newer report or a cleared filter state.
+- Pure unit tests cover invalidation and latest-request-wins behavior. This is client-side race protection; live Firestore/device behavior still requires runtime verification.

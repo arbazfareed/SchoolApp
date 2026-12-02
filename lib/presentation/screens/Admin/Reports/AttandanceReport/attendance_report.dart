@@ -7,6 +7,7 @@ import '../../../../../data/models/attendance_record.dart';
 import '../../../../../data/models/attendance_report_summary.dart';
 import '../../../../../data/models/attendance_report_range.dart';
 import '../../../../../data/repositories/attendance_repository.dart';
+import '../../../../../data/utils/report_request_guard.dart';
 
 class AttendanceReportScreen extends StatefulWidget {
   const AttendanceReportScreen({super.key});
@@ -23,19 +24,29 @@ class _AttendanceReportScreenState extends State<AttendanceReportScreen> {
   bool _loading = false;
   List<AttendanceRecord> _records = [];
   String? _error;
-  int _loadGeneration = 0;
+  final _requestGuard = ReportRequestGuard();
   String? _reportScope;
 
   AttendanceReportRange get _range => AttendanceReportRange(period: _period, anchor: _anchor);
   DateTime get _start => _range.start;
   DateTime get _end => _range.end;
 
+  void _invalidateReport() {
+    _requestGuard.invalidate();
+    setState(() {
+      _records = [];
+      _reportScope = null;
+      _error = null;
+      _loading = false;
+    });
+  }
+
   Future<void> _load() async {
+    final request = _requestGuard.begin();
     if (_classController.text.trim().isEmpty || _sectionController.text.trim().isEmpty) {
-      setState(() => _error = 'Enter class and section.');
+      setState(() { _error = 'Enter class and section.'; _records = []; _reportScope = null; _loading = false; });
       return;
     }
-    final generation = ++_loadGeneration;
     final className = _classController.text.trim();
     final section = _sectionController.text.trim();
     final courseId = _courseController.text.trim().isEmpty ? null : _courseController.text.trim();
@@ -44,14 +55,14 @@ class _AttendanceReportScreenState extends State<AttendanceReportScreen> {
     setState(() { _loading = true; _error = null; _records = []; _reportScope = null; });
     try {
       final rows = await _repo.classRange(className: className, section: section, start: start, end: end, courseId: courseId);
-      if (mounted && generation == _loadGeneration) setState(() {
+      if (mounted && _requestGuard.isCurrent(request)) setState(() {
         _records = rows;
         _reportScope = '$className / $section${courseId == null ? '' : ' / $courseId'} • ${AttendanceRecord.dateKeyFor(start)} — ${AttendanceRecord.dateKeyFor(end)}';
       });
     } catch (error) {
-      if (mounted && generation == _loadGeneration) setState(() { _error = 'Could not load report: $error'; _records = []; });
+      if (mounted && _requestGuard.isCurrent(request)) setState(() { _error = 'Could not load report: $error'; _records = []; });
     } finally {
-      if (mounted && generation == _loadGeneration) setState(() => _loading = false);
+      if (mounted && _requestGuard.isCurrent(request)) setState(() => _loading = false);
     }
   }
   int _count(AttendanceStatus status) => _records.where((r) => r.status == status).length;
@@ -84,7 +95,7 @@ class _AttendanceReportScreenState extends State<AttendanceReportScreen> {
   }
   Future<void> _selectDate() async {
     final selected = await showDatePicker(context: context, initialDate: _anchor, firstDate: DateTime(2000), lastDate: DateTime(2100));
-    if (selected != null && mounted) setState(() => _anchor = selected);
+    if (selected != null && mounted) setState(() { _anchor = selected; _requestGuard.invalidate(); _records = []; _reportScope = null; _error = null; _loading = false; });
   }
   @override
   void dispose() {
@@ -100,13 +111,13 @@ class _AttendanceReportScreenState extends State<AttendanceReportScreen> {
         IconButton(tooltip: 'Share CSV', icon: const Icon(Icons.share), onPressed: total == 0 ? null : _shareCsv),
       ]),
       body: ListView(padding: const EdgeInsets.all(16), children: [
-        TextField(controller: _classController, decoration: const InputDecoration(labelText: 'Class name', border: OutlineInputBorder())),
+        TextField(controller: _classController, onChanged: (_) => _invalidateReport(), decoration: const InputDecoration(labelText: 'Class name', border: OutlineInputBorder())),
         const SizedBox(height: 10),
-        TextField(controller: _sectionController, decoration: const InputDecoration(labelText: 'Section', border: OutlineInputBorder())),
+        TextField(controller: _sectionController, onChanged: (_) => _invalidateReport(), decoration: const InputDecoration(labelText: 'Section', border: OutlineInputBorder())),
         const SizedBox(height: 10),
-        TextField(controller: _courseController, decoration: const InputDecoration(labelText: 'Course ID (optional)', border: OutlineInputBorder())),
+        TextField(controller: _courseController, onChanged: (_) => _invalidateReport(), decoration: const InputDecoration(labelText: 'Course ID (optional)', border: OutlineInputBorder())),
         const SizedBox(height: 12),
-        Wrap(spacing: 8, children: ['Daily','Weekly','Monthly','Yearly'].map((period) => ChoiceChip(label: Text(period), selected: _period == period, onSelected: (selected) { if (selected) setState(() => _period = period); })).toList()),
+        Wrap(spacing: 8, children: ['Daily','Weekly','Monthly','Yearly'].map((period) => ChoiceChip(label: Text(period), selected: _period == period, onSelected: (selected) { if (selected) setState(() { _period = period; _requestGuard.invalidate(); _records = []; _reportScope = null; _error = null; _loading = false; }); })).toList()),
         const SizedBox(height: 12),
         OutlinedButton.icon(onPressed: _selectDate, icon: const Icon(Icons.calendar_month), label: Text('Anchor: ${AttendanceRecord.dateKeyFor(_anchor)}')),
         const SizedBox(height: 8),
