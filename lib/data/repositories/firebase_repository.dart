@@ -120,11 +120,28 @@ class FirebaseRepository {
   /// Force a fresh server-side profile read for a specific authenticated UID.
   /// Avoids stale cache and makes Firestore errors available to auth diagnostics.
   Future<UserDataModel?> fetchUserProfile(String uid) async {
-    final doc = await _firestore.collection('users').doc(uid).get(
+    final users = _firestore.collection('users');
+    final doc = await users.doc(uid).get(
       const GetOptions(source: Source.server),
     );
-    if (!doc.exists) return null;
-    final data = UserDataModel.fromFirestore(doc);
+
+    // Preferred schema: users/{authUid}. Keep this direct lookup first.
+    if (doc.exists) {
+      final data = UserDataModel.fromFirestore(doc);
+      if (data.uid != uid) return null;
+      _cacheUserData(data);
+      return data;
+    }
+
+    // Backward compatibility for admin-provisioned profiles whose document
+    // ID was auto-generated but whose data contains the Firebase Auth UID.
+    final matchingProfiles = await users
+        .where('uid', isEqualTo: uid)
+        .limit(1)
+        .get(const GetOptions(source: Source.server));
+    if (matchingProfiles.docs.isEmpty) return null;
+
+    final data = UserDataModel.fromFirestore(matchingProfiles.docs.first);
     if (data.uid != uid) return null;
     _cacheUserData(data);
     return data;
