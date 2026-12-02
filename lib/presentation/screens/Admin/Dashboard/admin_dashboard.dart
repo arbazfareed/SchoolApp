@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:school_system/presentation/viewmodels/auth_viewmodel.dart';
+import 'package:school_system/presentation/screens/Admin/Dashboard/admin_dashboard_identity.dart';
 import 'package:school_system/presentation/screens/Admin/Dashboard/Widget/admin_announcements_section.dart';
 import 'package:school_system/presentation/screens/Admin/Dashboard/Widget/admin_manage_section.dart';
 import 'package:school_system/presentation/screens/Admin/Dashboard/Widget/admin_quick_actions.dart';
@@ -51,9 +52,16 @@ class _DashboardWelcomeCard extends StatelessWidget {
     final dark = theme.brightness == Brightness.dark;
     return Consumer<AuthViewModel>(builder: (context, vm, _) {
       final user = vm.userData;
-      final uid = user?.uid ?? 'Unavailable';
-      final admin = user?.role.trim().toLowerCase() == 'admin';
-      final target = uid == '1GLOW8AgiUMU0Vp6TTV70aAMdoS2';
+      final uid = vm.authenticatedUid;
+      final email = vm.authenticatedEmail;
+      final identityVerified = user != null && AdminDashboardIdentity.isVerifiedAdmin(
+        authenticatedUid: uid,
+        authenticatedEmail: email,
+        profileUid: user.uid,
+        profileEmail: user.email,
+        profileRole: user.role,
+      );
+      final admin = identityVerified;
       final name = user?.fullName.trim().isNotEmpty == true ? user!.fullName : 'Admin';
       final foreground = dark ? theme.colorScheme.onSurface : Colors.white;
       return Container(width: double.infinity, padding: const EdgeInsets.all(20),
@@ -66,8 +74,11 @@ class _DashboardWelcomeCard extends StatelessWidget {
           Container(padding: const EdgeInsets.all(12), decoration: BoxDecoration(color: foreground.withOpacity(.12), borderRadius: BorderRadius.circular(12)),
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
               Text('Admin account identity', style: theme.textTheme.labelLarge?.copyWith(color: foreground, fontWeight: FontWeight.w700)),
-              const SizedBox(height: 6), SelectableText('UID: $uid', style: theme.textTheme.bodySmall?.copyWith(color: foreground, fontFamily: 'monospace')),
-              const SizedBox(height: 4), Text(admin ? (target ? 'Target UID confirmed in signed-in profile' : 'Signed-in admin profile') : 'Current profile is not marked as admin', style: theme.textTheme.bodySmall?.copyWith(color: foreground)),
+              const SizedBox(height: 6), SelectableText('UID: ${identityVerified ? uid : 'Unverified'}', style: theme.textTheme.bodySmall?.copyWith(color: foreground, fontFamily: 'monospace')),
+              const SizedBox(height: 4),
+              Text('Email: ${identityVerified ? email : 'Unverified'}', style: theme.textTheme.bodySmall?.copyWith(color: foreground)),
+              const SizedBox(height: 4),
+              Text(identityVerified ? 'Authenticated admin profile verified' : 'Admin profile identity could not be verified', style: theme.textTheme.bodySmall?.copyWith(color: foreground)),
             ])),
         ]));
     });
