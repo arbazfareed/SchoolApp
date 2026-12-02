@@ -6,8 +6,23 @@ import 'package:school_system/routes/app_routes.dart';
 import 'package:school_system/presentation/widgets/common/shimmer_loader.dart';
 
 /// Shows the latest active announcements from the shared Firestore-backed view model.
-class AdminAnnouncementsSection extends StatelessWidget {
+class AdminAnnouncementsSection extends StatefulWidget {
   const AdminAnnouncementsSection({super.key});
+
+  @override
+  State<AdminAnnouncementsSection> createState() => _AdminAnnouncementsSectionState();
+}
+
+class _AdminAnnouncementsSectionState extends State<AdminAnnouncementsSection> {
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) {
+        context.read<AnnouncementViewModel>().loadRecentAnnouncements();
+      }
+    });
+  }
 
   @override
   Widget build(BuildContext context) {
