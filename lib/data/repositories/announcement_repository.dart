@@ -98,7 +98,7 @@ class AnnouncementRepository {
       final ref = await _firestore.collection('announcements').add(announcement.toFirestore());
       _clearCache();
       return AnnouncementResult.success(
-        announcement.copyWith(id: ref.id),
+        announcement,
         'Announcement created successfully',
       );
     } catch (e) {
