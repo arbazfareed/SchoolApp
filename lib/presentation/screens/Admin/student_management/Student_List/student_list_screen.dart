@@ -1,4 +1,6 @@
 // lib/presentation/screens/Admin/student_management/student_list_screen.dart
+import 'package:school_system/presentation/widgets/Admin/Common/admin_bottom_nav.dart';
+import 'package:school_system/routes/app_routes.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:school_system/data/models/student_data_model.dart';
@@ -73,6 +75,7 @@ class _StudentListScreenState extends State<StudentListScreen> {
           );
         },
       ),
+      bottomNavigationBar: const AdminBottomNav(currentRoute: AppRoutes.manageStudents),
     );
   }
 
