@@ -1,4 +1,6 @@
 import 'package:flutter/material.dart';
+import 'package:school_system/presentation/widgets/Admin/Common/admin_bottom_nav.dart';
+import 'package:school_system/routes/app_routes.dart';
 import 'package:flutter/services.dart';
 import '../../../../../data/models/attendance_record.dart';
 import '../../../../../data/models/attendance_report_summary.dart';
@@ -112,6 +114,7 @@ class _StudentReportScreenState extends State<StudentReportScreen> {
           ..._records.map((r) => Card(child: ListTile(title: Text('${r.dateKey} • ${r.status.name.toUpperCase()}'), subtitle: Text('Course: ${r.courseId}${r.note == null ? '' : '\nNote: ${r.note}'}')))),
         ],
       ]),
+      bottomNavigationBar: const AdminBottomNav(currentRoute: AppRoutes.reports),
     );
   }
 }

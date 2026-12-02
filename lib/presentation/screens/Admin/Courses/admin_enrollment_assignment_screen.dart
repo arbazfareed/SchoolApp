@@ -1,5 +1,7 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/material.dart';
+import 'package:school_system/presentation/widgets/Admin/Common/admin_bottom_nav.dart';
+import 'package:school_system/routes/app_routes.dart';
 
 /// Admin enrollment and teacher assignment backed by the school class registry.
 class AdminEnrollmentAssignmentScreen extends StatefulWidget {
@@ -129,6 +131,7 @@ class _AdminEnrollmentAssignmentScreenState extends State<AdminEnrollmentAssignm
         });
       });
     }),
+    bottomNavigationBar: const AdminBottomNav(currentRoute: AppRoutes.assignTeacher),
   );
   Widget _error(String message)=>Center(child:Padding(padding:const EdgeInsets.all(20),child:Text(message)));
 }
