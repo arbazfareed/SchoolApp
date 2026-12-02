@@ -33,7 +33,7 @@ void main() {
     expect(find.text('Students'), findsOneWidget);
     expect(find.text('Classes'), findsOneWidget);
 
-    await tester.pageBack();
+    Navigator.of(tester.element(find.text('Screen: ${AppRoutes.manageClasses}'))).pop();
     await tester.pumpAndSettle();
 
     expect(find.text('Screen: ${AppRoutes.manageStudents}'), findsOneWidget);
