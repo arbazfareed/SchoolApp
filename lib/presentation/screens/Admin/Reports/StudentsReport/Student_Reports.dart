@@ -83,7 +83,7 @@ class _StudentReportScreenState extends State<StudentReportScreen> {
     try {
       await shareCsvFile(
         csv: _csv(),
-        fileName: 'student_attendance_$studentPart_${AttendanceRecord.dateKeyFor(_range!.start)}_${AttendanceRecord.dateKeyFor(_range!.end)}.csv',
+        fileName: 'student_attendance_${studentPart}_${AttendanceRecord.dateKeyFor(_range!.start)}_${AttendanceRecord.dateKeyFor(_range!.end)}.csv',
         subject: 'Student attendance report',
       );
     } catch (error) {
