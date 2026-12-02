@@ -46,3 +46,9 @@ Track verified dashboard integration gaps after the admin identity and navigatio
 - Added the `attendance_records(studentId ASC, dateKey DESC)` composite index and registered it in `firebase.json`.
 - Added Firestore Rules emulator coverage asserting that the admin report query includes both boundary dates and excludes dates outside the range and other students.
 - Deploy the index with the project's Firebase deployment process before relying on the optimized query in production. No live Firebase data or device test is claimed.
+
+## Report CSV export — implementation in progress
+- Both attendance report screens now pass their generated CSV content to a shared export helper and share it as a named `.csv` file through the platform share sheet.
+- The action labels/icons now say “Share CSV” rather than presenting clipboard copy as a download.
+- Export failures are surfaced to the user instead of silently appearing successful.
+- The helper uses UTF-8 bytes and the `text/csv` MIME type. Verify the share/save behavior on Android and web separately; CI cannot establish device-level share-sheet behavior.
