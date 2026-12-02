@@ -8,6 +8,7 @@ import 'config/theme.dart';
 import 'core/theme_service.dart';
 import 'presentation/viewmodels/auth_viewmodel.dart';
 import 'presentation/viewmodels/student_viewmodel.dart'; // Add Student ViewModel
+import 'presentation/viewmodels/announcement_viewmodel.dart';
 import 'routes/app_routes.dart';
 import 'routes/route_generator.dart';
 import 'firebase_options.dart';
@@ -75,6 +76,11 @@ void main() async {
               print("🔐 App: Creating AuthViewModel");
               return AuthViewModel();
             },
+          ),
+
+          // Announcement management
+          ChangeNotifierProvider(
+            create: (_) => AnnouncementViewModel(),
           ),
 
           // Student management - NEW

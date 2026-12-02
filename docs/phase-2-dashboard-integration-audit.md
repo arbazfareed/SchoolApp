@@ -26,3 +26,16 @@ Track verified dashboard integration gaps after the admin identity and navigatio
 ## Safety and verification limits
 - Do not deploy Rules or mutate production records as part of this audit.
 - Passing unit/widget tests and CI do not prove live Firebase data or physical-device behavior.
+
+## Admin announcements — implementation in progress
+- The admin dashboard now reads its recent active announcements from the shared `AnnouncementViewModel` instead of rendering hard-coded examples.
+- The app registers `AnnouncementViewModel` at the application provider level, so the dashboard and management screen share the same state.
+- The management screen creates announcements with the authenticated admin UID/profile name; it no longer writes the placeholder author ID.
+- Repository updates now write only mutable announcement fields. The existing `authorId` and `createdAt` values are preserved to satisfy the immutable-field Firestore Rules.
+- Soft-delete remains an `isActive: false` update and is covered by an authorization rules test.
+- The existing management screen provides create, edit, and soft-delete UI; live behavior still depends on the deployed Firebase Rules matching the checked-in rules.
+
+## Verification boundary
+- These changes have not yet been verified against a live Firebase project or physical device.
+- CI for the new branch must pass before merge. In particular, verify the announcement rules tests and Flutter analysis/build.
+- The current repository catches Firestore read errors and may show an empty state when access is denied; this should not be mistaken for proof that the collection contains no announcements.

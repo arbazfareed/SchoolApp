@@ -1,244 +1,168 @@
-// lib/presentation/widgets/Admin/Dashboard/admin_announcements_section.dart
 import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
+import 'package:school_system/data/models/announcement_model.dart';
+import 'package:school_system/presentation/viewmodels/announcement_viewmodel.dart';
+import 'package:school_system/routes/app_routes.dart';
 import 'package:school_system/presentation/widgets/common/shimmer_loader.dart';
 
-class AdminAnnouncementsSection extends StatelessWidget {
-  final bool isLoading;
+/// Shows the latest active announcements from the shared Firestore-backed view model.
+class AdminAnnouncementsSection extends StatefulWidget {
+  const AdminAnnouncementsSection({super.key});
 
-  const AdminAnnouncementsSection({
-    super.key,
-    this.isLoading = false,
-  });
+  @override
+  State<AdminAnnouncementsSection> createState() => _AdminAnnouncementsSectionState();
+}
+
+class _AdminAnnouncementsSectionState extends State<AdminAnnouncementsSection> {
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) {
+        context.read<AnnouncementViewModel>().loadRecentAnnouncements();
+      }
+    });
+  }
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        // Section Header
-        Row(
-          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+    return Consumer<AnnouncementViewModel>(
+      builder: (context, viewModel, _) {
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            if (isLoading)
-              const ShimmerLoader(width: 150, height: 24)
+            Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              children: [
+                Text(
+                  'Recent Announcements',
+                  style: theme.textTheme.titleMedium?.copyWith(
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+                TextButton.icon(
+                  onPressed: () => Navigator.pushNamed(
+                    context,
+                    AppRoutes.manageAnnouncements,
+                  ),
+                  icon: const Icon(Icons.visibility_outlined, size: 18),
+                  label: const Text('View All'),
+                ),
+              ],
+            ),
+            const SizedBox(height: 12),
+            if (viewModel.isLoading && viewModel.recentAnnouncements.isEmpty)
+              _buildLoading()
+            else if (viewModel.recentAnnouncements.isEmpty)
+              _buildEmpty(context, viewModel)
             else
-              Text(
-                'Recent Announcements',
-                style: TextStyle(
-                  fontSize: 18,
-                  fontWeight: FontWeight.w600,
-                  color: theme.colorScheme.onBackground,
-                ),
-              ),
-            if (!isLoading)
-              TextButton.icon(
-                onPressed: () => _showAllAnnouncements(context),
-                icon: const Icon(Icons.visibility, size: 18),
-                label: const Text('View All'),
-                style: TextButton.styleFrom(
-                  foregroundColor: theme.primaryColor,
-                ),
+              ...viewModel.recentAnnouncements.map(
+                (announcement) => _announcementCard(context, theme, announcement),
               ),
           ],
-        ),
-        const SizedBox(height: 12),
-
-        // Announcements List
-        if (isLoading)
-          _buildShimmerList()
-        else
-          _buildAnnouncementsList(context, theme),
-      ],
+        );
+      },
     );
   }
 
-  Widget _buildShimmerList() {
+  Widget _buildLoading() {
     return Column(
-      children: List.generate(2, (index) {
-        return Container(
-          margin: const EdgeInsets.only(bottom: 12),
-          child: const ShimmerLoader(
+      children: List.generate(
+        2,
+        (_) => const Padding(
+          padding: EdgeInsets.only(bottom: 12),
+          child: ShimmerLoader(
             width: double.infinity,
             height: 80,
             borderRadius: BorderRadius.all(Radius.circular(12)),
           ),
-        );
-      }),
-    );
-  }
-
-  Widget _buildAnnouncementsList(BuildContext context, ThemeData theme) {
-    final announcements = _getDummyAnnouncements();
-
-    return Column(
-      children: announcements.map((announcement) {
-        return _announcementCard(
-          context: context,
-          theme: theme,
-          title: announcement['title']!,
-          audience: announcement['audience']!,
-          time: announcement['time']!,
-          message: announcement['message']!,
-          isUrgent: announcement['isUrgent'] as bool,
-        );
-      }).toList(),
-    );
-  }
-
-  Widget _announcementCard({
-    required BuildContext context,
-    required ThemeData theme,
-    required String title,
-    required String audience,
-    required String time,
-    required String message,
-    required bool isUrgent,
-  }) {
-    final isDark = theme.brightness == Brightness.dark;
-
-    return Container(
-      margin: const EdgeInsets.only(bottom: 12),
-      child: InkWell(
-        onTap: () => _showAnnouncementDetails(
-          context,
-          title,
-          audience,
-          time,
-          message,
-          isUrgent,
         ),
+      ),
+    );
+  }
+
+  Widget _buildEmpty(BuildContext context, AnnouncementViewModel viewModel) {
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.symmetric(vertical: 24, horizontal: 16),
+      decoration: BoxDecoration(
+        color: Theme.of(context).colorScheme.surface.withOpacity(.45),
         borderRadius: BorderRadius.circular(12),
-        child: Container(
-          padding: const EdgeInsets.all(16),
-          decoration: BoxDecoration(
-            color: theme.cardColor,
-            borderRadius: BorderRadius.circular(12),
-            border: Border.all(
-              color: isUrgent ? Colors.red.withOpacity(0.3) : theme.dividerColor,
-              width: isUrgent ? 1.5 : 0.5,
-            ),
-            boxShadow: [
-              BoxShadow(
-                color: isDark ? Colors.black45 : Colors.black12,
-                blurRadius: 2,
-                offset: const Offset(0, 1),
-              ),
-            ],
+      ),
+      child: Column(
+        children: [
+          const Icon(Icons.campaign_outlined, size: 32),
+          const SizedBox(height: 8),
+          const Text('No active announcements yet'),
+          const SizedBox(height: 8),
+          TextButton(
+            onPressed: () => viewModel.loadRecentAnnouncements(),
+            child: const Text('Refresh'),
           ),
+        ],
+      ),
+    );
+  }
+
+  Widget _announcementCard(
+    BuildContext context,
+    ThemeData theme,
+    AnnouncementModel announcement,
+  ) {
+    final accent = announcement.isUrgent ? Colors.red : theme.colorScheme.primary;
+    return Card(
+      margin: const EdgeInsets.only(bottom: 10),
+      elevation: 0,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(12),
+        side: BorderSide(
+          color: announcement.isUrgent
+              ? Colors.red.withOpacity(.35)
+              : theme.dividerColor.withOpacity(.5),
+        ),
+      ),
+      child: InkWell(
+        borderRadius: BorderRadius.circular(12),
+        onTap: () => _showDetails(context, announcement),
+        child: Padding(
+          padding: const EdgeInsets.all(14),
           child: Row(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              // Icon
-              Container(
-                width: 40,
-                height: 40,
-                decoration: BoxDecoration(
-                  color: isUrgent
-                      ? Colors.red.withOpacity(0.1)
-                      : theme.primaryColor.withOpacity(0.1),
-                  shape: BoxShape.circle,
-                ),
-                child: Icon(
-                  isUrgent ? Icons.priority_high : Icons.campaign_outlined,
-                  color: isUrgent ? Colors.red : theme.primaryColor,
-                  size: 20,
-                ),
+              Icon(
+                announcement.isUrgent ? Icons.priority_high : Icons.campaign_outlined,
+                color: accent,
               ),
               const SizedBox(width: 12),
-
-              // Content
               Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Row(
-                      children: [
-                        Expanded(
-                          child: Text(
-                            title,
-                            style: theme.textTheme.titleSmall?.copyWith(
-                              fontWeight: FontWeight.bold,
-                              color: isUrgent ? Colors.red : null,
-                            ),
-                          ),
-                        ),
-                        Container(
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 8,
-                            vertical: 4,
-                          ),
-                          decoration: BoxDecoration(
-                            color: _getAudienceColor(audience).withOpacity(0.1),
-                            borderRadius: BorderRadius.circular(12),
-                          ),
-                          child: Text(
-                            audience,
-                            style: TextStyle(
-                              fontSize: 10,
-                              fontWeight: FontWeight.bold,
-                              color: _getAudienceColor(audience),
-                            ),
-                          ),
-                        ),
-                      ],
+                    Text(
+                      announcement.title,
+                      style: theme.textTheme.titleSmall?.copyWith(
+                        fontWeight: FontWeight.w700,
+                        color: announcement.isUrgent ? Colors.red : null,
+                      ),
                     ),
                     const SizedBox(height: 4),
                     Text(
-                      message,
-                      style: theme.textTheme.bodySmall?.copyWith(
-                        color: theme.textTheme.bodySmall?.color?.withOpacity(0.7),
-                      ),
+                      announcement.message,
                       maxLines: 2,
                       overflow: TextOverflow.ellipsis,
+                      style: theme.textTheme.bodySmall,
                     ),
                     const SizedBox(height: 8),
                     Text(
-                      time,
-                      style: theme.textTheme.bodySmall?.copyWith(
-                        color: theme.textTheme.bodySmall?.color?.withOpacity(0.5),
-                        fontSize: 12,
+                      '${announcement.audience.toUpperCase()} • ${announcement.timeAgo}',
+                      style: theme.textTheme.labelSmall?.copyWith(
+                        color: theme.colorScheme.onSurfaceVariant,
                       ),
                     ),
                   ],
                 ),
               ),
-
-              // Action Menu
-              PopupMenuButton(
-                icon: Icon(
-                  Icons.more_vert,
-                  color: theme.textTheme.bodySmall?.color?.withOpacity(0.5),
-                ),
-                itemBuilder: (context) => [
-                  PopupMenuItem(
-                    value: 'edit',
-                    child: Row(
-                      children: [
-                        Icon(Icons.edit, size: 18, color: theme.primaryColor),
-                        const SizedBox(width: 8),
-                        const Text('Edit'),
-                      ],
-                    ),
-                  ),
-                  PopupMenuItem(
-                    value: 'delete',
-                    child: Row(
-                      children: [
-                        const Icon(Icons.delete, size: 18, color: Colors.red),
-                        const SizedBox(width: 8),
-                        const Text('Delete'),
-                      ],
-                    ),
-                  ),
-                ],
-                onSelected: (value) => _handleAnnouncementAction(
-                  context,
-                  value.toString(),
-                  title,
-                ),
-              ),
             ],
           ),
         ),
@@ -246,192 +170,40 @@ class AdminAnnouncementsSection extends StatelessWidget {
     );
   }
 
-  Color _getAudienceColor(String audience) {
-    switch (audience.toLowerCase()) {
-      case 'students':
-        return Colors.blue;
-      case 'teachers':
-        return Colors.green;
-      case 'parents':
-        return Colors.orange;
-      default:
-        return Colors.purple;
-    }
-  }
-
-  void _showAllAnnouncements(BuildContext context) {
-    Navigator.push(
-      context,
-      MaterialPageRoute(
-        builder: (context) => const _AllAnnouncementsScreen(),
-      ),
-    );
-  }
-
-  void _showAnnouncementDetails(
-      BuildContext context,
-      String title,
-      String audience,
-      String time,
-      String message,
-      bool isUrgent,
-      ) {
-    showDialog(
+  void _showDetails(BuildContext context, AnnouncementModel announcement) {
+    showDialog<void>(
       context: context,
-      builder: (BuildContext context) {
-        final theme = Theme.of(context);
-        return AlertDialog(
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(16),
-          ),
-          title: Row(
-            children: [
-              Icon(
-                isUrgent ? Icons.priority_high : Icons.campaign_outlined,
-                color: isUrgent ? Colors.red : theme.primaryColor,
-              ),
-              const SizedBox(width: 8),
-              Expanded(child: Text(title)),
-            ],
-          ),
-          content: Column(
+      builder: (dialogContext) => AlertDialog(
+        title: Text(announcement.title),
+        content: SingleChildScrollView(
+          child: Column(
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Row(
-                children: [
-                  Container(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 8,
-                      vertical: 4,
-                    ),
-                    decoration: BoxDecoration(
-                      color: _getAudienceColor(audience).withOpacity(0.1),
-                      borderRadius: BorderRadius.circular(12),
-                    ),
-                    child: Text(
-                      'For: $audience',
-                      style: TextStyle(
-                        fontSize: 12,
-                        fontWeight: FontWeight.bold,
-                        color: _getAudienceColor(audience),
-                      ),
-                    ),
-                  ),
-                  const Spacer(),
-                  Text(
-                    time,
-                    style: TextStyle(
-                      fontSize: 12,
-                      color: Colors.grey[600],
-                    ),
-                  ),
-                ],
-              ),
+              Text('Audience: ${announcement.audience}'),
+              if (announcement.isUrgent) ...[
+                const SizedBox(height: 6),
+                const Text(
+                  'URGENT',
+                  style: TextStyle(color: Colors.red, fontWeight: FontWeight.bold),
+                ),
+              ],
+              const SizedBox(height: 16),
+              Text(announcement.message),
               const SizedBox(height: 16),
               Text(
-                message,
-                style: const TextStyle(fontSize: 14),
+                'By ${announcement.authorName} • ${announcement.timeAgo}',
+                style: Theme.of(context).textTheme.bodySmall,
               ),
             ],
           ),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.of(context).pop(),
-              child: const Text('Close'),
-            ),
-          ],
-        );
-      },
-    );
-  }
-
-  void _handleAnnouncementAction(
-      BuildContext context,
-      String action,
-      String title,
-      ) {
-    switch (action) {
-      case 'edit':
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text('Edit "$title" announcement'),
-            duration: const Duration(seconds: 2),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext),
+            child: const Text('Close'),
           ),
-        );
-        break;
-      case 'delete':
-        _showDeleteConfirmation(context, title);
-        break;
-    }
-  }
-
-  void _showDeleteConfirmation(BuildContext context, String title) {
-    showDialog(
-      context: context,
-      builder: (BuildContext context) {
-        return AlertDialog(
-          title: const Text('Delete Announcement'),
-          content: Text('Are you sure you want to delete "$title"?'),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.of(context).pop(),
-              child: const Text('Cancel'),
-            ),
-            ElevatedButton(
-              onPressed: () {
-                Navigator.of(context).pop();
-                ScaffoldMessenger.of(context).showSnackBar(
-                  SnackBar(
-                    content: Text('Deleted "$title"'),
-                    backgroundColor: Colors.red,
-                  ),
-                );
-              },
-              style: ElevatedButton.styleFrom(backgroundColor: Colors.red),
-              child: const Text('Delete'),
-            ),
-          ],
-        );
-      },
-    );
-  }
-
-  List<Map<String, dynamic>> _getDummyAnnouncements() {
-    return [
-      {
-        'title': 'School Holiday Notice',
-        'audience': 'All',
-        'time': '2 hours ago',
-        'message': 'School will remain closed tomorrow due to weather conditions. Online classes will be conducted as scheduled.',
-        'isUrgent': true,
-      },
-      {
-        'title': 'Parent-Teacher Meeting',
-        'audience': 'Parents',
-        'time': '1 day ago',
-        'message': 'Annual parent-teacher meeting scheduled for next week. Please check your email for detailed schedule.',
-        'isUrgent': false,
-      },
-    ];
-  }
-}
-
-// Simple All Announcements Screen
-class _AllAnnouncementsScreen extends StatelessWidget {
-  const _AllAnnouncementsScreen();
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-
-    return Scaffold(
-      appBar: AppBar(
-        title: const Text('All Announcements'),
-        backgroundColor: theme.scaffoldBackgroundColor,
-      ),
-      body: const Center(
-        child: Text('All announcements will be displayed here'),
+        ],
       ),
     );
   }

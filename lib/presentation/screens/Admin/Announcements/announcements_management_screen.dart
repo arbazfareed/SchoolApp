@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:school_system/data/models/announcement_model.dart';
 import 'package:school_system/presentation/viewmodels/announcement_viewmodel.dart';
+import 'package:school_system/presentation/viewmodels/auth_viewmodel.dart';
 import 'package:school_system/presentation/widgets/common/error_display.dart';
 import 'package:school_system/presentation/widgets/common/shimmer_loader.dart';
 
@@ -473,11 +474,25 @@ class _AnnouncementsManagementScreenState extends State<AnnouncementsManagementS
           title: 'Create Announcement',
           announcementVM: announcementVM,
           onSave: () async {
+            final authViewModel = context.read<AuthViewModel>();
+            final authorId = authViewModel.authenticatedUid;
+            final profile = authViewModel.userData;
+            if (authorId == null || authorId.trim().isEmpty || profile == null) {
+              ScaffoldMessenger.of(context).showSnackBar(
+                const SnackBar(
+                  content: Text('Your admin identity could not be verified. Please sign in again.'),
+                ),
+              );
+              return;
+            }
+
             final success = await announcementVM.saveAnnouncement(
-              authorId: 'admin_user', // TODO: Get from auth
-              authorName: 'Administrator', // TODO: Get from auth
+              authorId: authorId,
+              authorName: profile.fullName.trim().isEmpty
+                  ? 'Administrator'
+                  : profile.fullName.trim(),
             );
-            if (success) {
+            if (success && dialogContext.mounted) {
               Navigator.of(dialogContext).pop();
             }
           },
@@ -716,6 +731,7 @@ class _AnnouncementDialog extends StatelessWidget {
                 // Title Field
                 TextField(
                   controller: vm.titleController,
+                  onChanged: (_) => vm.notifyFormChanged(),
                   decoration: const InputDecoration(
                     labelText: 'Announcement Title',
                     border: OutlineInputBorder(),
@@ -726,6 +742,7 @@ class _AnnouncementDialog extends StatelessWidget {
                 // Message Field
                 TextField(
                   controller: vm.messageController,
+                  onChanged: (_) => vm.notifyFormChanged(),
                   maxLines: 4,
                   decoration: const InputDecoration(
                     labelText: 'Message',

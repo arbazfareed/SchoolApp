@@ -303,6 +303,11 @@ class AnnouncementViewModel extends ChangeNotifier {
         selectedAudience.isNotEmpty;
   }
 
+  /// Notify listeners when text-controller values change so form validity updates.
+  void notifyFormChanged() {
+    notifyListeners();
+  }
+
   /// Update audience selection
   void updateAudienceSelection(String? value) {
     selectedAudience = value ?? 'All';
