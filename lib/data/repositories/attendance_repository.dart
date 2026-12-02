@@ -89,12 +89,35 @@ class AttendanceRepository {
     return snapshot.docs.map(AttendanceRecord.fromFirestore).toList();
   }
 
-  Future<List<AttendanceRecord>> studentHistory(String studentId,
-      {String? courseId}) async {
+  /// Loads a student's attendance history, optionally constrained to an
+  /// inclusive calendar-date range. Supplying only one boundary is invalid.
+  Future<List<AttendanceRecord>> studentHistory(
+    String studentId, {
+    String? courseId,
+    DateTime? start,
+    DateTime? end,
+  }) async {
+    if (studentId.trim().isEmpty) {
+      throw ArgumentError('Student ID is required.');
+    }
+    if ((start == null) != (end == null)) {
+      throw ArgumentError('Both start and end dates are required for a range query.');
+    }
+    if (start != null && end != null && start.isAfter(end)) {
+      throw ArgumentError('Start date cannot be after end date.');
+    }
+
     Query<Map<String, dynamic>> query =
-        _records.where('studentId', isEqualTo: studentId);
+        _records.where('studentId', isEqualTo: studentId.trim());
     if (courseId != null && courseId.trim().isNotEmpty) {
       query = query.where('courseId', isEqualTo: courseId.trim());
+    }
+    if (start != null && end != null) {
+      query = query
+          .where('dateKey',
+              isGreaterThanOrEqualTo: AttendanceRecord.dateKeyFor(start))
+          .where('dateKey',
+              isLessThanOrEqualTo: AttendanceRecord.dateKeyFor(end));
     }
     final snapshot = await query.orderBy('dateKey', descending: true).get();
     return snapshot.docs.map(AttendanceRecord.fromFirestore).toList();
