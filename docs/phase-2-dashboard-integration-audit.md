@@ -11,8 +11,8 @@ Track verified dashboard integration gaps after the admin identity and navigatio
 - This PR extends the existing identity test suite for missing/blank profile UID, email and role, and strengthens the helper to reject incomplete profile data.
 
 ## Confirmed integration gaps (separate follow-up work)
-- **Announcements:** `AdminAnnouncementsSection` currently renders hard-coded dummy announcements. Its Edit/Delete actions are also presentation-only; they do not persist changes.
-- **Reports:** `AdminReportsSection` is a navigation card, not a report data integration. Report queries, aggregates, date boundaries and loading/empty/error states need dedicated work in the report screens/repositories.
+- **Announcements:** dashboard announcements now use the shared Firestore-backed view model; creation uses the authenticated admin identity and updates preserve immutable author/creation metadata (merged in PR #105).
+- **Reports:** attendance and student report screens already query Firestore and calculate summaries. This follow-up optimizes student reports to constrain Firestore reads to the selected inclusive date range, with a matching composite index and emulator query coverage.
 - **Authentication lifecycle:** `AuthViewModel` now accepts an `AuthRepository` contract, while `FirebaseRepository` remains the production implementation and the default constructor behavior is unchanged. A fake repository drives isolated tests for successful profile verification, missing profile fail-closed behavior, invalid role, credential failure, sign-out, auth events emitted during explicit sign-in, and stale profile reads during account switching. Live Firebase/device verification remains a separate requirement.
 - **Authorization:** dashboard visibility is not an authorization boundary. Firestore Security Rules and server-side data access must enforce roles and scope.
 
@@ -20,7 +20,7 @@ Track verified dashboard integration gaps after the admin identity and navigatio
 1. Keep one authoritative pure identity test suite; extend it rather than adding overlapping smoke tests.
 2. Keep AuthViewModel lifecycle tests on the injected fake repository; cover explicit-login stream events and account-switch races without connecting unit tests to a real Firebase project.
 3. Implement announcements persistence only after confirming the existing Firestore collection/schema and security rules.
-4. Implement report integration against existing repository contracts and test date-range boundaries, empty data and failures.
+4. Keep reports on existing repository contracts; test inclusive date-range queries, report boundaries, empty data and failures.
 5. Never loosen production Firestore Rules to make tests pass.
 
 ## Safety and verification limits
@@ -39,3 +39,10 @@ Track verified dashboard integration gaps after the admin identity and navigatio
 - These changes have not yet been verified against a live Firebase project or physical device.
 - CI for the new branch must pass before merge. In particular, verify the announcement rules tests and Flutter analysis/build.
 - The current repository catches Firestore read errors and may show an empty state when access is denied; this should not be mistaken for proof that the collection contains no announcements.
+
+## Student attendance report query optimization — implementation in progress
+- Student attendance reports now pass the selected start/end dates into `AttendanceRepository.studentHistory`, so Firestore filters by student UID and inclusive `dateKey` boundaries rather than downloading the full history and filtering locally.
+- The repository validates non-empty student IDs, requires both date boundaries together, and rejects reversed ranges.
+- Added the `attendance_records(studentId ASC, dateKey DESC)` composite index and registered it in `firebase.json`.
+- Added Firestore Rules emulator coverage asserting that the admin report query includes both boundary dates and excludes dates outside the range and other students.
+- Deploy the index with the project's Firebase deployment process before relying on the optimized query in production. No live Firebase data or device test is claimed.
