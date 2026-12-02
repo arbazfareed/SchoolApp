@@ -87,7 +87,7 @@ class _AdminAnnouncementsSectionState extends State<AdminAnnouncementsSection> {
       width: double.infinity,
       padding: const EdgeInsets.symmetric(vertical: 24, horizontal: 16),
       decoration: BoxDecoration(
-        color: Theme.of(context).colorScheme.surfaceContainerHighest.withOpacity(.35),
+        color: Theme.of(context).colorScheme.surface.withOpacity(.45),
         borderRadius: BorderRadius.circular(12),
       ),
       child: Column(
@@ -97,7 +97,7 @@ class _AdminAnnouncementsSectionState extends State<AdminAnnouncementsSection> {
           const Text('No active announcements yet'),
           const SizedBox(height: 8),
           TextButton(
-            onPressed: viewModel.loadRecentAnnouncements,
+            onPressed: () => viewModel.loadRecentAnnouncements(),
             child: const Text('Refresh'),
           ),
         ],
