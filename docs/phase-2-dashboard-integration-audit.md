@@ -1,33 +1,28 @@
-# Phase 2 — Dashboard Integration Audit (Task #70)
+# Phase 2 — Dashboard Integration Audit
 
 ## Scope
-Review the integration surfaces following the admin dashboard identity update (PR #69). This is a code/CI audit, not a live Firebase inspection.
+Track verified dashboard integration gaps after the admin identity and navigation work. This is a source-code and CI audit, not a live Firebase inspection.
 
-## Baseline
-- Main commit: `a13c534f7fd0de57460bbc045290f62fd00c9567` (PR #69 merged).
-- PR #69 Flutter CI, Firestore Rules tests, and Android APK build were reported successful on its head.
-- CI for the merged main commit is running at audit start; results must be confirmed before calling the baseline green.
-- No Firebase production data was accessed and no Rules were deployed.
+## Admin identity — current coverage
+- The dashboard uses the authenticated Firebase UID/email and the loaded Firestore profile to verify its welcome-card identity.
+- `AdminDashboardIdentity` is a pure helper, allowing identity checks to run without a live Firebase project.
+- `test/admin_dashboard_identity_test.dart` already covered matching identity, UID mismatch, email mismatch, role mismatch, and missing authenticated identity.
+- The generic `test/widget_test.dart` was only an arithmetic smoke test and provided no dashboard coverage; it has been removed rather than retained as misleading duplicate coverage.
+- This PR extends the existing identity test suite for missing/blank profile UID, email and role, and strengthens the helper to reject incomplete profile data.
 
-## Findings and checks
-- **Identity/profile:** Admin dashboard now displays the authenticated profile UID and profile name; profile validation remains in AuthViewModel and FirebaseRepository. Verify mismatch, null profile, and sign-out states via automated tests.
-- **Role handling:** dashboard uses profile role, but UI visibility is not an authorization boundary. Rules must remain the enforcement layer.
-- **Reports:** reports section is present, but integration with real report query/aggregates needs a dedicated test against repository behavior and date-range boundaries.
-- **Announcements:** widget exists; its loading/error/empty states and read permissions require testing.
-- **Manage/quick actions/navigation:** widgets are composed into the dashboard; route correctness and permission gating need widget tests.
-- **Test coverage gap:** the current generic widget smoke test only asserts `true`; it does not exercise dashboard integration. Existing tests are focused on report-range/summary and validators.
+## Confirmed integration gaps (separate follow-up work)
+- **Announcements:** `AdminAnnouncementsSection` currently renders hard-coded dummy announcements. Its Edit/Delete actions are also presentation-only; they do not persist changes.
+- **Reports:** `AdminReportsSection` is a navigation card, not a report data integration. Report queries, aggregates, date boundaries and loading/empty/error states need dedicated work in the report screens/repositories.
+- **Authentication lifecycle tests:** `AuthViewModel` constructs its Firebase repository internally. Isolated sign-out/account-switch tests require a deliberate repository abstraction or injectable interface. This PR does not pretend those lifecycle scenarios are covered.
+- **Authorization:** dashboard visibility is not an authorization boundary. Firestore Security Rules and server-side data access must enforce roles and scope.
 
-## Recommended test matrix
-1. Admin profile with matching UID and role: welcome/profile state.
-2. Admin profile with a different UID: no false target-UID confirmation.
-3. Missing or invalid profile: safe UI fallback; no privileged data access.
-4. Auth transition/sign-out: stale profile must not persist across users.
-5. Report filters: daily, weekly, monthly and year/date boundaries; empty data and loading/error states.
-6. Announcements and manage sections: empty/loading/error states and route navigation.
-7. Firestore Rules: role and class/section scope remain server-enforced; no test may loosen production Rules.
+## Test strategy
+1. Keep one authoritative pure identity test suite; extend it rather than adding overlapping smoke tests.
+2. Add a repository abstraction before writing AuthViewModel lifecycle tests; do not connect unit tests to a real Firebase project.
+3. Implement announcements persistence only after confirming the existing Firestore collection/schema and security rules.
+4. Implement report integration against existing repository contracts and test date-range boundaries, empty data and failures.
+5. Never loosen production Firestore Rules to make tests pass.
 
-## Next implementation target
-Build isolated dashboard/auth widget tests with test seams (injectable repository/auth dependencies), then integration tests for report and announcement data. Avoid coupling widget tests to a real Firebase project or live accounts.
-
-## Safety
-Do not deploy Rules or mutate production records as part of this audit.
+## Safety and verification limits
+- Do not deploy Rules or mutate production records as part of this audit.
+- Passing unit/widget tests and CI do not prove live Firebase data or physical-device behavior.

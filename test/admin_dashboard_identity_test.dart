@@ -6,15 +6,20 @@ void main() {
   const email = 'admin@school.test';
 
   group('Admin dashboard identity verification', () {
-    bool verify({String? authUid = uid, String? authEmail = email,
-      String profileUid = uid, String profileEmail = email,
-      String role = 'admin'}) => AdminDashboardIdentity.isVerifiedAdmin(
-        authenticatedUid: authUid,
-        authenticatedEmail: authEmail,
-        profileUid: profileUid,
-        profileEmail: profileEmail,
-        profileRole: role,
-      );
+    bool verify({
+      String? authUid = uid,
+      String? authEmail = email,
+      String? profileUid = uid,
+      String? profileEmail = email,
+      String? role = 'admin',
+    }) =>
+        AdminDashboardIdentity.isVerifiedAdmin(
+          authenticatedUid: authUid,
+          authenticatedEmail: authEmail,
+          profileUid: profileUid,
+          profileEmail: profileEmail,
+          profileRole: role,
+        );
 
     test('accepts matching authenticated UID, email and admin role', () {
       expect(verify(), isTrue);
@@ -28,20 +33,35 @@ void main() {
       expect(verify(profileEmail: 'someone-else@school.test'), isFalse);
     });
 
-    test('email comparison is case and whitespace insensitive', () {
-      expect(verify(authEmail: ' ADMIN@SCHOOL.TEST ',
-        profileEmail: 'admin@school.test '), isTrue);
+    test('normalizes email case and surrounding whitespace', () {
+      expect(
+        verify(
+          authEmail: ' ADMIN@SCHOOL.TEST ',
+          profileEmail: 'admin@school.test ',
+        ),
+        isTrue,
+      );
     });
 
-    test('rejects teacher or student profiles', () {
+    test('rejects non-admin roles', () {
       expect(verify(role: 'teacher'), isFalse);
       expect(verify(role: 'student'), isFalse);
     });
 
-    test('rejects missing authenticated identity', () {
+    test('rejects missing or blank authenticated identity', () {
       expect(verify(authUid: null), isFalse);
-      expect(verify(authEmail: null), isFalse);
       expect(verify(authUid: '  '), isFalse);
+      expect(verify(authEmail: null), isFalse);
+      expect(verify(authEmail: '  '), isFalse);
+    });
+
+    test('rejects missing or blank profile identity fields', () {
+      expect(verify(profileUid: null), isFalse);
+      expect(verify(profileUid: '  '), isFalse);
+      expect(verify(profileEmail: null), isFalse);
+      expect(verify(profileEmail: '  '), isFalse);
+      expect(verify(role: null), isFalse);
+      expect(verify(role: '  '), isFalse);
     });
   });
 }
