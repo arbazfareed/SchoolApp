@@ -92,6 +92,29 @@ test("announcements: admin writes, audience-scoped reads, inactive blocked", asy
   await assertFails(setDoc(doc(studentDb, "announcements/unauthorized"), { title: "X", message: "Y", audience: "all", isActive: true }));
 });
 
+test("announcements: admin can soft-delete without changing immutable author metadata", async () => {
+  await seedAdmin();
+  await testEnv.withSecurityRulesDisabled(async context => {
+    await setDoc(doc(context.firestore(), "announcements/soft-delete"), {
+      title: "Notice", message: "Hello", audience: "all", isUrgent: false,
+      authorId: "admin", authorName: "Admin", createdAt: new Date(),
+      isActive: true, updatedAt: null, additionalData: null
+    });
+  });
+
+  const adminDb = testEnv.authenticatedContext("admin", { email: "admin@example.com" }).firestore();
+  const studentDb = testEnv.authenticatedContext("student1", { email: "student1@example.com" }).firestore();
+
+  await assertSucceeds(updateDoc(doc(adminDb, "announcements/soft-delete"), {
+    isActive: false,
+    updatedAt: new Date()
+  }));
+  await assertFails(updateDoc(doc(studentDb, "announcements/soft-delete"), {
+    isActive: false,
+    updatedAt: new Date()
+  }));
+});
+
 test("unknown collection access is denied", async () => {
   const db = testEnv.authenticatedContext("anyuser").firestore();
   await assertFails(getDoc(doc(db, "unlisted/x")));
