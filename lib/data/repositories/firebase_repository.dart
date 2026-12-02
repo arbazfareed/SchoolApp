@@ -2,10 +2,13 @@
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:school_system/data/models/user_data_model.dart';
+import 'package:school_system/data/repositories/auth_repository.dart';
+
+export 'package:school_system/data/repositories/auth_repository.dart' show AuthResult;
 
 /// Firebase repository with singleton pattern
 /// Separates data fetching from data display for better performance
-class FirebaseRepository {
+class FirebaseRepository implements AuthRepository {
   static final FirebaseRepository _instance = FirebaseRepository._internal();
   factory FirebaseRepository() => _instance;
   FirebaseRepository._internal();
@@ -232,16 +235,4 @@ class FirebaseRepository {
         return 'Authentication failed ($code). Check Firebase Authentication settings and account status.';
     }
   }
-}
-
-/// Result wrapper for auth operations
-class AuthResult {
-  final bool isSuccess;
-  final User? user;
-  final String? error;
-
-  AuthResult._(this.isSuccess, this.user, this.error);
-
-  factory AuthResult.success(User? user) => AuthResult._(true, user, null);
-  factory AuthResult.error(String error) => AuthResult._(false, null, error);
 }

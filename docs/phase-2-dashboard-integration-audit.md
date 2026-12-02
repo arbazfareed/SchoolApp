@@ -13,12 +13,12 @@ Track verified dashboard integration gaps after the admin identity and navigatio
 ## Confirmed integration gaps (separate follow-up work)
 - **Announcements:** `AdminAnnouncementsSection` currently renders hard-coded dummy announcements. Its Edit/Delete actions are also presentation-only; they do not persist changes.
 - **Reports:** `AdminReportsSection` is a navigation card, not a report data integration. Report queries, aggregates, date boundaries and loading/empty/error states need dedicated work in the report screens/repositories.
-- **Authentication lifecycle tests:** `AuthViewModel` constructs its Firebase repository internally. Isolated sign-out/account-switch tests require a deliberate repository abstraction or injectable interface. This PR does not pretend those lifecycle scenarios are covered.
+- **Authentication lifecycle:** `AuthViewModel` now accepts an `AuthRepository` contract, while `FirebaseRepository` remains the production implementation and the default constructor behavior is unchanged. A fake repository drives isolated tests for successful profile verification, missing profile fail-closed behavior, invalid role, credential failure, sign-out, auth events emitted during explicit sign-in, and stale profile reads during account switching. Live Firebase/device verification remains a separate requirement.
 - **Authorization:** dashboard visibility is not an authorization boundary. Firestore Security Rules and server-side data access must enforce roles and scope.
 
 ## Test strategy
 1. Keep one authoritative pure identity test suite; extend it rather than adding overlapping smoke tests.
-2. Add a repository abstraction before writing AuthViewModel lifecycle tests; do not connect unit tests to a real Firebase project.
+2. Keep AuthViewModel lifecycle tests on the injected fake repository; cover explicit-login stream events and account-switch races without connecting unit tests to a real Firebase project.
 3. Implement announcements persistence only after confirming the existing Firestore collection/schema and security rules.
 4. Implement report integration against existing repository contracts and test date-range boundaries, empty data and failures.
 5. Never loosen production Firestore Rules to make tests pass.
