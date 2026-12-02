@@ -1,4 +1,6 @@
 import 'package:flutter/material.dart';
+import 'package:school_system/presentation/widgets/Admin/Common/admin_bottom_nav.dart';
+import 'package:school_system/routes/app_routes.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import 'package:school_system/data/services/google_docs_export_service.dart';
@@ -175,6 +177,7 @@ class _GoogleDocsExportScreenState extends State<GoogleDocsExportScreen> {
           ],
         ],
       ),
+      bottomNavigationBar: const AdminBottomNav(currentRoute: AppRoutes.reports),
     );
   }
 }
