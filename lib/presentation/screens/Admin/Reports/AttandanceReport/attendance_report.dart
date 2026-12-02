@@ -1,4 +1,6 @@
 import 'package:flutter/material.dart';
+import 'package:school_system/presentation/widgets/Admin/Common/admin_bottom_nav.dart';
+import 'package:school_system/routes/app_routes.dart';
 import 'package:flutter/services.dart';
 import '../../../../../data/models/attendance_record.dart';
 import '../../../../../data/models/attendance_report_summary.dart';
@@ -109,6 +111,7 @@ class _AttendanceReportScreenState extends State<AttendanceReportScreen> {
         if (_records.isNotEmpty) ListTile(title: const Text('Export CSV'), subtitle: const Text('Copy for Excel or Google Sheets'), trailing: IconButton(icon: const Icon(Icons.copy), onPressed: _copyCsv)),
         ..._records.map((r) => ListTile(title: Text(r.studentId), subtitle: Text('${r.dateKey} • ${r.courseId} • ${r.status.name}'))),
       ]),
+      bottomNavigationBar: const AdminBottomNav(currentRoute: AppRoutes.reports),
     );
   }
 }
