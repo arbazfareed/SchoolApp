@@ -1,4 +1,6 @@
 import 'package:flutter/material.dart';
+import 'package:school_system/presentation/widgets/Admin/Common/admin_bottom_nav.dart';
+import 'package:school_system/routes/app_routes.dart';
 import '../../../../data/models/course_model.dart';
 import '../../../../data/repositories/course_repository.dart';
 
@@ -103,6 +105,7 @@ class _AdminCoursesScreenState extends State<AdminCoursesScreen> {
           );
         },
       ),
+      bottomNavigationBar: const AdminBottomNav(currentRoute: AppRoutes.manageClasses),
     );
   }
 }
