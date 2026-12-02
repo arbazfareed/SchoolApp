@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:school_system/presentation/widgets/Admin/Common/admin_bottom_nav.dart';
 import 'package:school_system/routes/app_routes.dart';
-import 'package:flutter/services.dart';
+import '../../../../../data/utils/csv_exporter.dart';
 import '../../../../../data/models/attendance_record.dart';
 import '../../../../../data/models/attendance_report_summary.dart';
 import '../../../../../data/models/student_data_model.dart';
@@ -76,9 +76,22 @@ class _StudentReportScreenState extends State<StudentReportScreen> {
     }
     return rows.join('\n');
   }
-  Future<void> _copyCsv() async {
-    await Clipboard.setData(ClipboardData(text: _csv()));
-    if (mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('CSV copied. Paste into Excel or Sheets.')));
+  Future<void> _shareCsv() async {
+    final studentPart = (_selectedStudent?.rollNumber ?? 'student')
+        .toString()
+        .replaceAll(RegExp(r'[^A-Za-z0-9_-]'), '_');
+    try {
+      await shareCsvFile(
+        csv: _csv(),
+        fileName: 'student_attendance_$studentPart_${AttendanceRecord.dateKeyFor(_range!.start)}_${AttendanceRecord.dateKeyFor(_range!.end)}.csv',
+        subject: 'Student attendance report',
+      );
+    } catch (error) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Could not export CSV: $error')),
+      );
+    }
   }
   @override
   Widget build(BuildContext context) {
@@ -86,7 +99,7 @@ class _StudentReportScreenState extends State<StudentReportScreen> {
     final summary = AttendanceReportSummary(_records);
     return Scaffold(
       appBar: AppBar(title: const Text('Student Attendance Report'), actions: [
-        IconButton(tooltip: 'Copy CSV', icon: const Icon(Icons.download), onPressed: _records.isEmpty ? null : _copyCsv),
+        IconButton(tooltip: 'Share CSV', icon: const Icon(Icons.share), onPressed: _records.isEmpty ? null : _shareCsv),
       ]),
       body: ListView(padding: const EdgeInsets.all(16), children: [
         if (_loadingStudents) const LinearProgressIndicator(),
@@ -112,7 +125,7 @@ class _StudentReportScreenState extends State<StudentReportScreen> {
             Text('Present: ${summary.present} • Late: ${summary.late} • Absent: ${summary.absent} • Excused: ${summary.excused}'),
             Text('Eligible: ${summary.eligible} • Attended: ${summary.attended}'),
           ]))),
-          ListTile(title: const Text('Export CSV'), subtitle: const Text('Copy report into spreadsheet software'), trailing: IconButton(onPressed: _copyCsv, icon: const Icon(Icons.copy))),
+          ListTile(title: const Text('Share CSV'), subtitle: const Text('Send or save the report as a CSV file'), trailing: IconButton(tooltip: 'Share CSV', onPressed: _shareCsv, icon: const Icon(Icons.share))),
           ..._records.map((r) => Card(child: ListTile(title: Text('${r.dateKey} • ${r.status.name.toUpperCase()}'), subtitle: Text('Course: ${r.courseId}${r.note == null ? '' : '\nNote: ${r.note}'}')))),
         ],
       ]),
