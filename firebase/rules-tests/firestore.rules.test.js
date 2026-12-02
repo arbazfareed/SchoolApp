@@ -94,6 +94,7 @@ test("announcements: admin writes, audience-scoped reads, inactive blocked", asy
 
 test("announcements: admin can soft-delete without changing immutable author metadata", async () => {
   await seedAdmin();
+  await seedUser("student1");
   await testEnv.withSecurityRulesDisabled(async context => {
     await setDoc(doc(context.firestore(), "announcements/soft-delete"), {
       title: "Notice", message: "Hello", audience: "all", isUrgent: false,
