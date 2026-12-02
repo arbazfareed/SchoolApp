@@ -76,12 +76,21 @@ class AttendanceRepository {
     required DateTime end,
     String? courseId,
   }) async {
+    final normalizedClass = className.trim();
+    final normalizedSection = section.trim();
+    if (normalizedClass.isEmpty || normalizedSection.isEmpty) {
+      throw ArgumentError('Class and section are required.');
+    }
+    final startKey = AttendanceRecord.dateKeyFor(start);
+    final endKey = AttendanceRecord.dateKeyFor(end);
+    if (startKey.compareTo(endKey) > 0) {
+      throw ArgumentError('Start date cannot be after end date.');
+    }
     Query<Map<String, dynamic>> query = _records
-        .where('class', isEqualTo: className)
-        .where('section', isEqualTo: section)
-        .where('dateKey',
-            isGreaterThanOrEqualTo: AttendanceRecord.dateKeyFor(start))
-        .where('dateKey', isLessThanOrEqualTo: AttendanceRecord.dateKeyFor(end));
+        .where('class', isEqualTo: normalizedClass)
+        .where('section', isEqualTo: normalizedSection)
+        .where('dateKey', isGreaterThanOrEqualTo: startKey)
+        .where('dateKey', isLessThanOrEqualTo: endKey);
     if (courseId != null && courseId.trim().isNotEmpty) {
       query = query.where('courseId', isEqualTo: courseId.trim());
     }

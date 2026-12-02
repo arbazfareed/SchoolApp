@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:school_system/presentation/widgets/Admin/Common/admin_bottom_nav.dart';
 import 'package:school_system/routes/app_routes.dart';
 import '../../../../../data/utils/csv_exporter.dart';
+import '../../../../../data/utils/csv_encoder.dart';
 import '../../../../../data/models/attendance_record.dart';
 import '../../../../../data/models/attendance_report_summary.dart';
 import '../../../../../data/models/student_data_model.dart';
@@ -68,13 +69,20 @@ class _StudentReportScreenState extends State<StudentReportScreen> {
     }
   }
   String _csv() {
-    final s = _selectedStudent;
-    final rows = <String>['Student,Roll,Class,Section,Course,Date,Status,Note'];
-    for (final r in _records) {
-      final values = [s?.fullName ?? '', s?.rollNumber ?? '', r.className, r.section, r.courseId, r.dateKey, r.status.name, r.note ?? ''];
-      rows.add(values.map((v) => '"' + v.replaceAll('"', '""') + '"').join(','));
-    }
-    return rows.join('\n');
+    final student = _selectedStudent;
+    return encodeCsvRows([
+      ['Student', 'Roll', 'Class', 'Section', 'Course', 'Date', 'Status', 'Note'],
+      ..._records.map((record) => [
+            student?.fullName ?? '',
+            student?.rollNumber ?? '',
+            record.className,
+            record.section,
+            record.courseId,
+            record.dateKey,
+            record.status.name,
+            record.note,
+          ]),
+    ]);
   }
   Future<void> _shareCsv() async {
     final studentPart = (_selectedStudent?.rollNumber ?? 'student')

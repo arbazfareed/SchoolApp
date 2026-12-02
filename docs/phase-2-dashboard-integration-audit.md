@@ -52,3 +52,11 @@ Track verified dashboard integration gaps after the admin identity and navigatio
 - The action labels/icons now say “Share CSV” rather than presenting clipboard copy as a download.
 - Export failures are surfaced to the user instead of silently appearing successful.
 - The helper uses UTF-8 bytes and the `text/csv` MIME type. Verify the share/save behavior on Android and web separately; CI cannot establish device-level share-sheet behavior.
+
+
+## Report reliability and CSV serialization — implementation in progress
+- Both report screens now use one tested CSV encoder so escaping, commas, embedded quotes, multiline notes, Unicode names and empty cells are handled consistently.
+- CSV records use CRLF separators and quote every field; the share helper continues to deliver UTF-8 CSV bytes.
+- Class attendance range queries now reject missing class/section values and reversed calendar-date ranges before constructing a Firestore query.
+- Existing attendance summary tests cover all statuses, empty and excused-only reports, zero/full rates, and mixed rates. Existing date-range tests cover daily, Monday-to-Sunday weekly, leap-year monthly, December rollover and yearly boundaries.
+- Flutter tests and CI are required for this branch. Share-sheet behavior and live Firestore index deployment still require platform/project verification.
