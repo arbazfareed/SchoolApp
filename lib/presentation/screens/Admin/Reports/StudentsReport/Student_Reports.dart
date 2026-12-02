@@ -47,7 +47,7 @@ class _StudentReportScreenState extends State<StudentReportScreen> {
   Future<void> _pickRange() async {
     final now = DateTime.now();
     final picked = await showDateRangePicker(context: context, firstDate: DateTime(2000), lastDate: DateTime(now.year + 1), initialDateRange: _range);
-    if (picked != null && mounted) setState(() => _range = picked);
+    if (picked != null && mounted) setState(() { _generation++; _range = picked; _records = []; _error = null; });
   }
   Future<void> _generate() async {
     if (_studentId == null || _range == null) { setState(() => _error = 'Select a student and date range.'); return; }
@@ -55,9 +55,11 @@ class _StudentReportScreenState extends State<StudentReportScreen> {
     final id = _studentId!, range = _range!;
     setState(() { _loadingReport = true; _error = null; _records = []; });
     try {
-      final history = await _attendanceRepo.studentHistory(id);
-      final start = AttendanceRecord.dateKeyFor(range.start), end = AttendanceRecord.dateKeyFor(range.end);
-      final rows = history.where((r) => r.dateKey.compareTo(start) >= 0 && r.dateKey.compareTo(end) <= 0).toList();
+      final rows = await _attendanceRepo.studentHistory(
+        id,
+        start: range.start,
+        end: range.end,
+      );
       if (mounted && generation == _generation) setState(() => _records = rows);
     } catch (e) {
       if (mounted && generation == _generation) setState(() => _error = 'Attendance report failed: $e');
@@ -88,11 +90,11 @@ class _StudentReportScreenState extends State<StudentReportScreen> {
       ]),
       body: ListView(padding: const EdgeInsets.all(16), children: [
         if (_loadingStudents) const LinearProgressIndicator(),
-        DropdownButtonFormField<String>(value: _className, decoration: const InputDecoration(labelText: 'Class', border: OutlineInputBorder()), items: _classes.map((x) => DropdownMenuItem(value: x, child: Text(x))).toList(), onChanged: (v) => setState(() { _className = v; _section = null; _studentId = null; _records = []; })),
+        DropdownButtonFormField<String>(value: _className, decoration: const InputDecoration(labelText: 'Class', border: OutlineInputBorder()), items: _classes.map((x) => DropdownMenuItem(value: x, child: Text(x))).toList(), onChanged: (v) => setState(() { _generation++; _className = v; _section = null; _studentId = null; _records = []; _error = null; })),
         const SizedBox(height: 12),
-        DropdownButtonFormField<String>(value: _sections.contains(_section) ? _section : null, decoration: const InputDecoration(labelText: 'Section', border: OutlineInputBorder()), items: _sections.map((x) => DropdownMenuItem(value: x, child: Text(x))).toList(), onChanged: (v) => setState(() { _section = v; _studentId = null; _records = []; })),
+        DropdownButtonFormField<String>(value: _sections.contains(_section) ? _section : null, decoration: const InputDecoration(labelText: 'Section', border: OutlineInputBorder()), items: _sections.map((x) => DropdownMenuItem(value: x, child: Text(x))).toList(), onChanged: (v) => setState(() { _generation++; _section = v; _studentId = null; _records = []; _error = null; })),
         const SizedBox(height: 12),
-        DropdownButtonFormField<String>(value: _filtered.any((x) => x.uid == _studentId) ? _studentId : null, decoration: const InputDecoration(labelText: 'Student', border: OutlineInputBorder()), items: _filtered.map((x) => DropdownMenuItem(value: x.uid, child: Text('${x.fullName} • Roll ${x.rollNumber}'))).toList(), onChanged: (v) => setState(() { _studentId = v; _records = []; })),
+        DropdownButtonFormField<String>(value: _filtered.any((x) => x.uid == _studentId) ? _studentId : null, decoration: const InputDecoration(labelText: 'Student', border: OutlineInputBorder()), items: _filtered.map((x) => DropdownMenuItem(value: x.uid, child: Text('${x.fullName} • Roll ${x.rollNumber}'))).toList(), onChanged: (v) => setState(() { _generation++; _studentId = v; _records = []; _error = null; })),
         const SizedBox(height: 12),
         OutlinedButton.icon(onPressed: _pickRange, icon: const Icon(Icons.date_range), label: Text(_range == null ? 'Select date range' : '${AttendanceRecord.dateKeyFor(_range!.start)} — ${AttendanceRecord.dateKeyFor(_range!.end)}')),
         const SizedBox(height: 12),
