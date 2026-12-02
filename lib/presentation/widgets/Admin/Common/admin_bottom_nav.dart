@@ -28,11 +28,9 @@ class AdminBottomNav extends StatelessWidget {
           return InkWell(
             onTap: () {
               if (!isActive) {
-                Navigator.pushNamedAndRemoveUntil(
-                  context,
-                  item["route"] as String,
-                      (route) => false,
-                );
+                // Keep the previous admin screen on the route stack so
+                // Android/system Back returns to the screen the admin left.
+                Navigator.pushNamed(context, item["route"] as String);
               }
             },
             child: Column(
