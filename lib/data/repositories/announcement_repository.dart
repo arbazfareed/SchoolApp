@@ -2,7 +2,7 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:school_system/data/models/announcement_model.dart';
 
-/// Announcement repository with bounded query caching to reduce repeated reads.
+/// Firestore access for the announcements collection.
 class AnnouncementRepository {
   static final AnnouncementRepository _instance = AnnouncementRepository._internal();
   factory AnnouncementRepository() => _instance;
@@ -22,7 +22,6 @@ class AnnouncementRepository {
   bool _isFresh(DateTime? updated) =>
       updated != null && DateTime.now().difference(updated) < _cacheExpiration;
 
-  /// Returns active announcements; repeated calls within the cache window avoid reads.
   Future<List<AnnouncementModel>> getAllAnnouncements() async {
     if (_cachedAnnouncements != null && _isFresh(_allCacheUpdated)) {
       return _cachedAnnouncements!;
@@ -31,7 +30,7 @@ class AnnouncementRepository {
       final snapshot = await _firestore.collection('announcements')
           .where('isActive', isEqualTo: true)
           .orderBy('createdAt', descending: true).get();
-      final items = snapshot.docs.map((doc) => AnnouncementModel.fromFirestore(doc)).toList();
+      final items = snapshot.docs.map(AnnouncementModel.fromFirestore).toList();
       _cachedAnnouncements = items;
       _allCacheUpdated = DateTime.now();
       return items;
@@ -41,7 +40,6 @@ class AnnouncementRepository {
     }
   }
 
-  /// Bounded dashboard query with cache per limit.
   Future<List<AnnouncementModel>> getRecentAnnouncements({int limit = 5}) async {
     final safeLimit = limit.clamp(1, 50).toInt();
     if (_recentCache.containsKey(safeLimit) && _isFresh(_recentCacheUpdated[safeLimit])) {
@@ -52,7 +50,7 @@ class AnnouncementRepository {
           .where('isActive', isEqualTo: true)
           .orderBy('createdAt', descending: true)
           .limit(safeLimit).get();
-      final items = snapshot.docs.map((doc) => AnnouncementModel.fromFirestore(doc)).toList();
+      final items = snapshot.docs.map(AnnouncementModel.fromFirestore).toList();
       _recentCache[safeLimit] = items;
       _recentCacheUpdated[safeLimit] = DateTime.now();
       return items;
@@ -75,7 +73,7 @@ class AnnouncementRepository {
         query = query.where('audience', whereIn: [normalized, 'all']);
       }
       final snapshot = await query.get();
-      final items = snapshot.docs.map((doc) => AnnouncementModel.fromFirestore(doc)).toList();
+      final items = snapshot.docs.map(AnnouncementModel.fromFirestore).toList();
       _audienceCache[normalized] = items;
       _audienceCacheUpdated[normalized] = DateTime.now();
       return items;
@@ -97,23 +95,43 @@ class AnnouncementRepository {
 
   Future<AnnouncementResult> addAnnouncement(AnnouncementModel announcement) async {
     try {
-      await _firestore.collection('announcements').add(announcement.toFirestore());
+      final ref = await _firestore.collection('announcements').add(announcement.toFirestore());
       _clearCache();
-      return AnnouncementResult.success(announcement, 'Announcement created successfully');
+      return AnnouncementResult.success(
+        announcement.copyWith(id: ref.id),
+        'Announcement created successfully',
+      );
     } catch (e) {
       return AnnouncementResult.error('Failed to create announcement: $e');
     }
   }
 
-  Future<AnnouncementResult> updateAnnouncement(String announcementId, AnnouncementModel announcement) async {
+  Future<AnnouncementResult> updateAnnouncement(
+    String announcementId,
+    AnnouncementModel announcement,
+  ) async {
     try {
       final ref = _firestore.collection('announcements').doc(announcementId);
       final existing = await ref.get();
       if (!existing.exists) return AnnouncementResult.error('Announcement not found');
-      final updated = announcement.copyWith(updatedAt: DateTime.now());
-      await ref.update(updated.toFirestore());
+
+      // Keep authorId and createdAt immutable; Firestore Rules explicitly enforce this.
+      final updatedAt = DateTime.now();
+      await ref.update({
+        'title': announcement.title,
+        'message': announcement.message,
+        'audience': announcement.audience,
+        'isUrgent': announcement.isUrgent,
+        'authorName': announcement.authorName,
+        'updatedAt': Timestamp.fromDate(updatedAt),
+        'isActive': announcement.isActive,
+        'additionalData': announcement.additionalData,
+      });
       _clearCache();
-      return AnnouncementResult.success(updated, 'Announcement updated successfully');
+      return AnnouncementResult.success(
+        announcement.copyWith(updatedAt: updatedAt),
+        'Announcement updated successfully',
+      );
     } catch (e) {
       return AnnouncementResult.error('Failed to update announcement: $e');
     }
@@ -124,7 +142,10 @@ class AnnouncementRepository {
       final ref = _firestore.collection('announcements').doc(announcementId);
       final doc = await ref.get();
       if (!doc.exists) return AnnouncementResult.error('Announcement not found');
-      await ref.update({'isActive': false, 'updatedAt': FieldValue.serverTimestamp()});
+      await ref.update({
+        'isActive': false,
+        'updatedAt': FieldValue.serverTimestamp(),
+      });
       _clearCache();
       return AnnouncementResult.success(null, 'Announcement deleted successfully');
     } catch (e) {
@@ -138,7 +159,7 @@ class AnnouncementRepository {
           .where('isActive', isEqualTo: true)
           .where('isUrgent', isEqualTo: true)
           .orderBy('createdAt', descending: true).get();
-      return snapshot.docs.map((doc) => AnnouncementModel.fromFirestore(doc)).toList();
+      return snapshot.docs.map(AnnouncementModel.fromFirestore).toList();
     } catch (e) {
       print('AnnouncementRepository: urgent query failed: $e');
       return [];
@@ -159,7 +180,7 @@ class AnnouncementRepository {
         .where('isActive', isEqualTo: true)
         .orderBy('createdAt', descending: true)
         .snapshots().map((snapshot) {
-      final items = snapshot.docs.map((doc) => AnnouncementModel.fromFirestore(doc)).toList();
+      final items = snapshot.docs.map(AnnouncementModel.fromFirestore).toList();
       _cachedAnnouncements = items;
       _allCacheUpdated = DateTime.now();
       _recentCache.clear();
