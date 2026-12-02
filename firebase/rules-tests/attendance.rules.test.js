@@ -1,5 +1,5 @@
 const {initializeTestEnvironment,assertSucceeds,assertFails}=require("@firebase/rules-unit-testing");
-const {doc,setDoc,getDoc,updateDoc,deleteDoc,getDocs,query,collection,where}=require("firebase/firestore");
+const {doc,setDoc,getDoc,updateDoc,deleteDoc,getDocs,query,collection,where,orderBy}=require("firebase/firestore");
 const fs=require("fs"),path=require("path");
 let env;
 beforeAll(async()=>{env=await initializeTestEnvironment({projectId:"schoolapp-42aa5-attendance",firestore:{rules:fs.readFileSync(path.resolve(__dirname,"../../firestore.rules"),"utf8")}});});
@@ -19,3 +19,28 @@ test("admin only creates canonical teacher assignment IDs",async()=>{await seed(
 test("rejects attendance when enrollment is inactive or class/section does not match",async()=>{await seed();const t=env.authenticatedContext("t1").firestore();await env.withSecurityRulesDisabled(async c=>{await updateDoc(doc(c.firestore(),"enrollments/s1_math"),{active:false});});await assertFails(setDoc(doc(t,"attendance_records/s1_math_2026-11-30"),data()));await env.withSecurityRulesDisabled(async c=>{await updateDoc(doc(c.firestore(),"enrollments/s1_math"),{active:true,section:"B"});});await assertFails(setDoc(doc(t,"attendance_records/s1_math_2026-11-30"),data()));});
 test("rejects forged markedBy and prevents teacher changes to enrollment identity",async()=>{await seed();const t=env.authenticatedContext("t1").firestore();await assertFails(setDoc(doc(t,"attendance_records/s1_math_2026-11-30"),data({markedBy:"t2"})));await env.withSecurityRulesDisabled(async c=>setDoc(doc(c.firestore(),"attendance_records/s1_math_2026-11-30"),data()));await assertFails(updateDoc(doc(t,"attendance_records/s1_math_2026-11-30"),{studentId:"s2",markedBy:"t1",updatedAt:new Date()}));});
 test("admin attendance create is also bound to the signed-in marker UID",async()=>{await seed();const admin=env.authenticatedContext("admin").firestore();await assertSucceeds(setDoc(doc(admin,"attendance_records/s1_math_2026-11-30"),data({markedBy:"admin"})));await assertFails(setDoc(doc(admin,"attendance_records/s1_math_2026-12-01"),data({dateKey:"2026-12-01",markedBy:"t1"})));});
+
+test("admin student report query returns only the selected student's inclusive date range",async()=>{
+  await seed();
+  await env.withSecurityRulesDisabled(async c=>{
+    const db=c.firestore();
+    await setDoc(doc(db,"attendance_records/s1_math_2026-10-31"),data({dateKey:"2026-10-31"}));
+    await setDoc(doc(db,"attendance_records/s1_math_2026-11-01"),data({dateKey:"2026-11-01"}));
+    await setDoc(doc(db,"attendance_records/s1_math_2026-11-30"),data({dateKey:"2026-11-30"}));
+    await setDoc(doc(db,"attendance_records/s1_math_2026-12-01"),data({dateKey:"2026-12-01"}));
+    await setDoc(doc(db,"attendance_records/s2_math_2026-11-15"),data({studentId:"s2",dateKey:"2026-11-15"}));
+  });
+  const admin=env.authenticatedContext("admin").firestore();
+  const reportQuery=query(
+    collection(admin,"attendance_records"),
+    where("studentId","==","s1"),
+    where("dateKey",">=","2026-11-01"),
+    where("dateKey","<=","2026-11-30"),
+    orderBy("dateKey","desc")
+  );
+  const result=await assertSucceeds(getDocs(reportQuery));
+  expect(result.docs.map(d=>d.id)).toEqual([
+    "s1_math_2026-11-30",
+    "s1_math_2026-11-01"
+  ]);
+});
