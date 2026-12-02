@@ -731,6 +731,7 @@ class _AnnouncementDialog extends StatelessWidget {
                 // Title Field
                 TextField(
                   controller: vm.titleController,
+                  onChanged: (_) => vm.notifyFormChanged(),
                   decoration: const InputDecoration(
                     labelText: 'Announcement Title',
                     border: OutlineInputBorder(),
@@ -741,6 +742,7 @@ class _AnnouncementDialog extends StatelessWidget {
                 // Message Field
                 TextField(
                   controller: vm.messageController,
+                  onChanged: (_) => vm.notifyFormChanged(),
                   maxLines: 4,
                   decoration: const InputDecoration(
                     labelText: 'Message',
