@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:school_system/presentation/widgets/Admin/Common/admin_bottom_nav.dart';
 import 'package:school_system/routes/app_routes.dart';
-import 'package:flutter/services.dart';
+import '../../../../../data/utils/csv_exporter.dart';
 import '../../../../../data/models/attendance_record.dart';
 import '../../../../../data/models/attendance_report_summary.dart';
 import '../../../../../data/models/attendance_report_range.dart';
@@ -62,10 +62,19 @@ class _AttendanceReportScreenState extends State<AttendanceReportScreen> {
     }
     return rows.join('\n');
   }
-  Future<void> _copyCsv() async {
-    await Clipboard.setData(ClipboardData(text: _csv));
-    if (!mounted) return;
-    ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('CSV copied. Paste into Excel or Sheets.')));
+  Future<void> _shareCsv() async {
+    try {
+      await shareCsvFile(
+        csv: _csv,
+        fileName: 'attendance_report_${AttendanceRecord.dateKeyFor(_start)}_${AttendanceRecord.dateKeyFor(_end)}.csv',
+        subject: 'Attendance report',
+      );
+    } catch (error) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Could not export CSV: $error')),
+      );
+    }
   }
   Future<void> _selectDate() async {
     final selected = await showDatePicker(context: context, initialDate: _anchor, firstDate: DateTime(2000), lastDate: DateTime(2100));
@@ -82,7 +91,7 @@ class _AttendanceReportScreenState extends State<AttendanceReportScreen> {
     final total = summary.total;
     return Scaffold(
       appBar: AppBar(title: const Text('Attendance Reports'), actions: [
-        IconButton(tooltip: 'Copy CSV', icon: const Icon(Icons.download), onPressed: total == 0 ? null : _copyCsv),
+        IconButton(tooltip: 'Share CSV', icon: const Icon(Icons.share), onPressed: total == 0 ? null : _shareCsv),
       ]),
       body: ListView(padding: const EdgeInsets.all(16), children: [
         TextField(controller: _classController, decoration: const InputDecoration(labelText: 'Class name', border: OutlineInputBorder())),
@@ -108,7 +117,7 @@ class _AttendanceReportScreenState extends State<AttendanceReportScreen> {
             Text('Late: ${summary.late}  Excused: ${summary.excused}'),
             Text('Eligible records: ${summary.eligible} • Attended: ${summary.attended}'),
           ]))),
-        if (_records.isNotEmpty) ListTile(title: const Text('Export CSV'), subtitle: const Text('Copy for Excel or Google Sheets'), trailing: IconButton(icon: const Icon(Icons.copy), onPressed: _copyCsv)),
+        if (_records.isNotEmpty) ListTile(title: const Text('Share CSV'), subtitle: const Text('Send or save the report as a CSV file'), trailing: IconButton(tooltip: 'Share CSV', icon: const Icon(Icons.share), onPressed: _shareCsv)),
         ..._records.map((r) => ListTile(title: Text(r.studentId), subtitle: Text('${r.dateKey} • ${r.courseId} • ${r.status.name}'))),
       ]),
       bottomNavigationBar: const AdminBottomNav(currentRoute: AppRoutes.reports),
