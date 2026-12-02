@@ -95,7 +95,7 @@ class AnnouncementRepository {
 
   Future<AnnouncementResult> addAnnouncement(AnnouncementModel announcement) async {
     try {
-      final ref = await _firestore.collection('announcements').add(announcement.toFirestore());
+      await _firestore.collection('announcements').add(announcement.toFirestore());
       _clearCache();
       return AnnouncementResult.success(
         announcement,
@@ -124,8 +124,6 @@ class AnnouncementRepository {
         'isUrgent': announcement.isUrgent,
         'authorName': announcement.authorName,
         'updatedAt': Timestamp.fromDate(updatedAt),
-        'isActive': announcement.isActive,
-        'additionalData': announcement.additionalData,
       });
       _clearCache();
       return AnnouncementResult.success(
