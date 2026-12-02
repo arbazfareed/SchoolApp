@@ -3,11 +3,12 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import '../../data/repositories/firebase_repository.dart';
+import '../../data/repositories/auth_repository.dart';
 import '../../data/models/user_data_model.dart';
 import 'auth_input_validator.dart';
 
 class AuthViewModel extends ChangeNotifier {
-  final FirebaseRepository _repository = FirebaseRepository();
+  final AuthRepository _repository;
   bool _isLoading = true;
   String? _error;
   String? _profileFailureDetail;
@@ -28,7 +29,10 @@ class AuthViewModel extends ChangeNotifier {
   String? get authenticatedEmail => _currentUser?.email;
   String? get userRole => _userData?.role;
 
-  AuthViewModel() { _initializeAuth(); }
+  AuthViewModel({AuthRepository? repository})
+      : _repository = repository ?? FirebaseRepository() {
+    _initializeAuth();
+  }
 
   void _initializeAuth() {
     _authSubscription = _repository.authStateChanges.listen(_handleAuthState,
