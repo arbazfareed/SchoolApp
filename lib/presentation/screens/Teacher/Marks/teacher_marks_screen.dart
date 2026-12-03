@@ -23,6 +23,7 @@ class _TeacherMarksScreenState extends State<TeacherMarksScreen> {
   bool _saving = false;
   DateTime _date = DateTime.now();
   String? _loadedAssessmentId;
+  bool _lookupRequested = false;
 
   @override
   void dispose() {
@@ -47,6 +48,7 @@ class _TeacherMarksScreenState extends State<TeacherMarksScreen> {
   void _assessmentDetailsChanged() {
     setState(() {
       _loadedAssessmentId = null;
+      _lookupRequested = false;
       for (final controller in _scores.values) {
         controller.clear();
       }
@@ -110,7 +112,7 @@ class _TeacherMarksScreenState extends State<TeacherMarksScreen> {
             }
           }
 
-          final assessmentId = _currentAssessmentId;
+          final assessmentId = _lookupRequested ? _currentAssessmentId : null;
           if (assessmentId == null) {
             return _buildForm(
               teacher: teacher,
@@ -206,6 +208,7 @@ class _TeacherMarksScreenState extends State<TeacherMarksScreen> {
               setState(() {
                 _date = picked;
                 _loadedAssessmentId = null;
+                _lookupRequested = false;
                 for (final controller in _scores.values) {
                   controller.clear();
                 }
@@ -215,13 +218,17 @@ class _TeacherMarksScreenState extends State<TeacherMarksScreen> {
         ),
         const Divider(),
         if (assessmentId == null)
-          const Text('Enter an assessment title and type to check for previously saved marks.')
+          Text(
+            _currentAssessmentId == null
+                ? 'Enter an assessment title and type, then load saved marks.'
+                : 'Load this assessment to check for previously saved scores.',
+          )
         else if (loading)
           const LinearProgressIndicator()
         else if (loadError)
-          const MaterialBanner(
-            content: Text('Could not load existing marks. Saving is disabled to avoid overwriting an assessment without checking its current scores.'),
-            actions: [SizedBox.shrink()],
+          const Text(
+            'Could not load existing marks. Saving is disabled to avoid overwriting an assessment without checking its current scores.',
+            style: TextStyle(color: Colors.red),
           )
         else
           Text(
@@ -230,6 +237,22 @@ class _TeacherMarksScreenState extends State<TeacherMarksScreen> {
                 : 'No saved marks found for this assessment. Enter scores below.',
             style: TextStyle(color: hasExisting ? Colors.green.shade700 : null),
           ),
+        const SizedBox(height: 8),
+        OutlinedButton.icon(
+          onPressed: _currentAssessmentId == null || loading || _saving
+              ? null
+              : () {
+                  setState(() {
+                    _lookupRequested = true;
+                    _loadedAssessmentId = null;
+                    for (final controller in _scores.values) {
+                      controller.clear();
+                    }
+                  });
+                },
+          icon: const Icon(Icons.manage_search),
+          label: const Text('Load existing marks'),
+        ),
         const SizedBox(height: 12),
         Text('Student scores', style: Theme.of(context).textTheme.titleLarge),
         ...students.map((student) {
