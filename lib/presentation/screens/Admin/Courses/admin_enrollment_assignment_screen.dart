@@ -2,6 +2,7 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/material.dart';
 import 'package:school_system/presentation/widgets/Admin/Common/admin_bottom_nav.dart';
 import 'package:school_system/routes/app_routes.dart';
+import 'admin_enrollment_student_picker.dart';
 
 /// Admin enrollment and teacher assignment backed by the school class registry.
 class AdminEnrollmentAssignmentScreen extends StatefulWidget {
@@ -12,11 +13,10 @@ class AdminEnrollmentAssignmentScreen extends StatefulWidget {
 
 class _AdminEnrollmentAssignmentScreenState extends State<AdminEnrollmentAssignmentScreen> {
   final _db = FirebaseFirestore.instance;
-  String? _courseId, _studentId, _teacherId, _className, _section;
+  String? _courseId, _teacherId, _className, _section;
   bool _busy = false;
 
   Stream<QuerySnapshot<Map<String, dynamic>>> get _courses => _db.collection('courses').where('active', isEqualTo: true).snapshots();
-  Stream<QuerySnapshot<Map<String, dynamic>>> get _students => _db.collection('students').orderBy('fullName').snapshots();
   Stream<QuerySnapshot<Map<String, dynamic>>> get _teachers => _db.collection('users').where('role', isEqualTo: 'teacher').snapshots();
   Stream<QuerySnapshot<Map<String, dynamic>>> get _classes => _db.collection('school_classes').where('active', isEqualTo: true).snapshots();
 
@@ -83,51 +83,109 @@ class _AdminEnrollmentAssignmentScreenState extends State<AdminEnrollmentAssignm
         final registryForAssignment = registryDocs.where((d)=>d.id==classSelection).firstOrNull;
         final sectionsForAssignment = registryForAssignment == null ? <String>[] : List<String>.from(registryForAssignment.data()['sections']??[])..sort();
         final selectedAssignmentSection = sectionsForAssignment.contains(_section) ? _section : (sectionsForAssignment.isEmpty ? null : sectionsForAssignment.first);
-        return StreamBuilder<QuerySnapshot<Map<String,dynamic>>>(stream: _students, builder: (context, ss) {
-          if (ss.hasError) return _error('Students: ${ss.error}');
-          if (!ss.hasData) return const Center(child: CircularProgressIndicator());
-          final students = ss.data!.docs;
-          final sectionsForEnrollment = gradeRegistry == null ? <String>[] : List<String>.from(gradeRegistry.data()['sections']??[])..sort();
-          final eligible = students.where((d)=>(d.data()['class']??'').toString().trim()==grade && sectionsForEnrollment.contains((d.data()['section']??'').toString().trim())).toList();
-          final selectedStudent = eligible.where((d)=>d.id==_studentId).firstOrNull ?? (eligible.isEmpty?null:eligible.first);
-          return ListView(padding: const EdgeInsets.all(16), children: [
-            Card(child: Padding(padding: const EdgeInsets.all(16), child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Text('Enroll a student',style:Theme.of(context).textTheme.titleLarge),
-              const SizedBox(height:12),
-              DropdownButtonFormField<String>(value:course.id,decoration:const InputDecoration(labelText:'Course'),items:courses.map((d)=>DropdownMenuItem(value:d.id,child:Text('${d.data()['name']} (${d.data()['gradeLevel']})'))).toList(),onChanged:(v)=>setState(()=>_courseId=v)),
-              const SizedBox(height:12),
-              if(gradeRegistry==null) Text('Class "$grade" is not registered or active. Create/activate it in Class & Section Registry.')
-              else if(sectionsForEnrollment.isEmpty) const Text('No sections configured for this registered class.')
-              else if(eligible.isEmpty) const Text('No students in this class with a registered section.')
-              else DropdownButtonFormField<String>(value:selectedStudent?.id,decoration:const InputDecoration(labelText:'Student'),items:eligible.map((d)=>DropdownMenuItem(value:d.id,child:Text('${d.data()['fullName']??'Unnamed'} • ${d.data()['rollNumber']??''} • Section ${d.data()['section']??''}'))).toList(),onChanged:(v)=>setState(()=>_studentId=v)),
-              const SizedBox(height:12),
-              FilledButton.icon(onPressed:_busy||selectedStudent==null||gradeRegistry==null?null:()=>_enroll(selectedStudent.data(),selectedStudent.id,course.data(),course.id,gradeRegistry.data()),icon:const Icon(Icons.person_add),label:const Text('Enroll student')),
-            ]))),
-            Card(child:Padding(padding:const EdgeInsets.all(16),child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
-              Text('Assign a teacher',style:Theme.of(context).textTheme.titleLarge),
-              const SizedBox(height:12),
-              DropdownButtonFormField<String>(value:course.id,decoration:const InputDecoration(labelText:'Course'),items:courses.map((d)=>DropdownMenuItem(value:d.id,child:Text('${d.data()['name']} (${d.data()['gradeLevel']})'))).toList(),onChanged:(v)=>setState(()=>_courseId=v)),
-              const SizedBox(height:12),
-              StreamBuilder<QuerySnapshot<Map<String,dynamic>>>(stream:_teachers,builder:(context,ts){
-                if(ts.hasError)return Text('Teachers: ${ts.error}');if(!ts.hasData)return const LinearProgressIndicator();final docs=ts.data!.docs;if(docs.isEmpty)return const Text('No teacher profiles found (role=teacher).');final value=docs.any((d)=>d.id==_teacherId)?_teacherId:docs.first.id;
-                return DropdownButtonFormField<String>(value:value,decoration:const InputDecoration(labelText:'Teacher'),items:docs.map((d)=>DropdownMenuItem(value:d.id,child:Text((d.data()['fullName']??d.data()['name']??d.data()['email']??d.id).toString()))).toList(),onChanged:(v)=>setState(()=>_teacherId=v));
-              }),
-              const SizedBox(height:12),
-              if(registeredClasses.isEmpty)const Text('No active classes. Add a class and sections in Class & Section Registry.')
-              else DropdownButtonFormField<String>(value:classSelection,decoration:const InputDecoration(labelText:'Class (from registry)'),items:registeredClasses.map((v)=>DropdownMenuItem(value:v,child:Text(v))).toList(),onChanged:(v)=>setState(()=>_className=v)),
-              const SizedBox(height:12),
-              if(registryForAssignment==null||sectionsForAssignment.isEmpty)const Text('Choose a registered class with at least one section.')
-              else DropdownButtonFormField<String>(value:selectedAssignmentSection,decoration:const InputDecoration(labelText:'Section (from registry)'),items:sectionsForAssignment.map((v)=>DropdownMenuItem(value:v,child:Text('Section $v'))).toList(),onChanged:(v)=>setState(()=>_section=v)),
-              const SizedBox(height:12),
-              FilledButton.icon(onPressed:_busy||_teacherId==null||classSelection.isEmpty||selectedAssignmentSection==null?null:(){_className=classSelection;_section=selectedAssignmentSection;_assign(course.id);},icon:const Icon(Icons.assignment_ind),label:const Text('Save teacher assignment')),
-            ]))),
-            Card(child:Padding(padding:const EdgeInsets.all(16),child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
-              Text('Current records',style:Theme.of(context).textTheme.titleLarge),
-              StreamBuilder<QuerySnapshot<Map<String,dynamic>>>(stream:_db.collection('enrollments').where('active',isEqualTo:true).snapshots(),builder:(context,s)=>s.hasError?Text('Enrollment count error: ${s.error}'):!s.hasData?const LinearProgressIndicator():Text('${s.data!.docs.length} active enrollment(s).')),
-              const SizedBox(height:8),
-              StreamBuilder<QuerySnapshot<Map<String,dynamic>>>(stream:_db.collection('course_assignments').where('active',isEqualTo:true).snapshots(),builder:(context,s)=>s.hasError?Text('Assignment count error: ${s.error}'):!s.hasData?const LinearProgressIndicator():Text('${s.data!.docs.length} active assignment(s).')),
-            ]))),
-          ]);
+        final sectionsForEnrollment = gradeRegistry == null
+            ? <String>[]
+            : List<String>.from(gradeRegistry.data()['sections'] ?? [])..sort();
+        return ListView(padding: const EdgeInsets.all(16), children: [
+          Card(
+            child: Padding(
+              padding: const EdgeInsets.all(16),
+              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Text('Enroll a student', style: Theme.of(context).textTheme.titleLarge),
+                const SizedBox(height: 12),
+                DropdownButtonFormField<String>(
+                  value: course.id,
+                  decoration: const InputDecoration(labelText: 'Course'),
+                  items: courses.map((d) => DropdownMenuItem(
+                    value: d.id,
+                    child: Text('${d.data()['name']} (${d.data()['gradeLevel']})'),
+                  )).toList(),
+                  onChanged: _busy ? null : (v) => setState(() => _courseId = v),
+                ),
+                const SizedBox(height: 12),
+                if (gradeRegistry == null)
+                  Text('Class "$grade" is not registered or active. Create/activate it in Class & Section Registry.')
+                else if (sectionsForEnrollment.isEmpty)
+                  const Text('No sections configured for this registered class.')
+                else
+                  AdminEnrollmentStudentPicker(
+                    key: ValueKey(course.id),
+                    firestore: _db,
+                    className: grade,
+                    registeredSections: sectionsForEnrollment,
+                    busy: _busy,
+                    onEnroll: (student, studentId) => _enroll(
+                      student, studentId, course.data(), course.id, gradeRegistry.data(),
+                    ),
+                  ),
+              ]),
+            ),
+          ),
+          Card(child: Padding(padding: const EdgeInsets.all(16), child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Text('Assign a teacher', style: Theme.of(context).textTheme.titleLarge),
+            const SizedBox(height: 12),
+            DropdownButtonFormField<String>(
+              value: course.id,
+              decoration: const InputDecoration(labelText: 'Course'),
+              items: courses.map((d) => DropdownMenuItem(value: d.id, child: Text('${d.data()['name']} (${d.data()['gradeLevel']})'))).toList(),
+              onChanged: (v) => setState(() => _courseId = v),
+            ),
+            const SizedBox(height: 12),
+            StreamBuilder<QuerySnapshot<Map<String,dynamic>>>(stream: _teachers, builder: (context,ts) {
+              if (ts.hasError) return Text('Teachers: ${ts.error}');
+              if (!ts.hasData) return const LinearProgressIndicator();
+              final docs = ts.data!.docs;
+              if (docs.isEmpty) return const Text('No teacher profiles found (role=teacher).');
+              final value = docs.any((d) => d.id == _teacherId) ? _teacherId : docs.first.id;
+              return DropdownButtonFormField<String>(
+                value: value,
+                decoration: const InputDecoration(labelText: 'Teacher'),
+                items: docs.map((d) => DropdownMenuItem(value: d.id, child: Text((d.data()['fullName'] ?? d.data()['name'] ?? d.data()['email'] ?? d.id).toString()))).toList(),
+                onChanged: (v) => setState(() => _teacherId = v),
+              );
+            }),
+            const SizedBox(height: 12),
+            if (registeredClasses.isEmpty)
+              const Text('No active classes. Add a class and sections in Class & Section Registry.')
+            else
+              DropdownButtonFormField<String>(
+                value: classSelection,
+                decoration: const InputDecoration(labelText: 'Class (from registry)'),
+                items: registeredClasses.map((v) => DropdownMenuItem(value: v, child: Text(v))).toList(),
+                onChanged: (v) => setState(() => _className = v),
+              ),
+            const SizedBox(height: 12),
+            if (registryForAssignment == null || sectionsForAssignment.isEmpty)
+              const Text('Choose a registered class with at least one section.')
+            else
+              DropdownButtonFormField<String>(
+                value: selectedAssignmentSection,
+                decoration: const InputDecoration(labelText: 'Section (from registry)'),
+                items: sectionsForAssignment.map((v) => DropdownMenuItem(value: v, child: Text('Section $v'))).toList(),
+                onChanged: (v) => setState(() => _section = v),
+              ),
+            const SizedBox(height: 12),
+            FilledButton.icon(
+              onPressed: _busy || _teacherId == null || classSelection.isEmpty || selectedAssignmentSection == null
+                  ? null
+                  : () { _className = classSelection; _section = selectedAssignmentSection; _assign(course.id); },
+              icon: const Icon(Icons.assignment_ind),
+              label: const Text('Save teacher assignment'),
+            ),
+          ]))),
+          Card(child: Padding(padding: const EdgeInsets.all(16), child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Text('Current records', style: Theme.of(context).textTheme.titleLarge),
+            StreamBuilder<QuerySnapshot<Map<String,dynamic>>>(
+              stream: _db.collection('enrollments').where('active', isEqualTo: true).snapshots(),
+              builder: (context,s) => s.hasError ? Text('Enrollment count error: ${s.error}') : !s.hasData ? const LinearProgressIndicator() : Text('${s.data!.docs.length} active enrollment(s).'),
+            ),
+            const SizedBox(height: 8),
+            StreamBuilder<QuerySnapshot<Map<String,dynamic>>>(
+              stream: _db.collection('course_assignments').where('active', isEqualTo: true).snapshots(),
+              builder: (context,s) => s.hasError ? Text('Assignment count error: ${s.error}') : !s.hasData ? const LinearProgressIndicator() : Text('${s.data!.docs.length} active assignment(s).'),
+            ),
+          ]))),
+        ]);
         });
       });
     }),
