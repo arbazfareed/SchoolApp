@@ -24,11 +24,11 @@ void main() {
     });
   });
   group('AuthInputValidator signup roles', () {
-    test('allows student and teacher, case-insensitively', () {
+    test('allows only student, case-insensitively', () {
       expect(AuthInputValidator.isAllowedSignupRole('student'), isTrue);
-      expect(AuthInputValidator.isAllowedSignupRole(' TEACHER '), isTrue);
+      expect(AuthInputValidator.isAllowedSignupRole(' TEACHER '), isFalse);
     });
-    test('does not allow admin or unknown roles', () {
+    test('does not allow teacher, admin or unknown roles', () {
       expect(AuthInputValidator.isAllowedSignupRole('admin'), isFalse);
       expect(AuthInputValidator.isAllowedSignupRole('parent'), isFalse);
       expect(AuthInputValidator.isAllowedSignupRole(''), isFalse);
