@@ -24,7 +24,7 @@ class StudentRepository {
     Query<Map<String, dynamic>> query = _firestore
         .collection('students')
         // Document-ID ordering includes legacy records that predate createdAt.
-        .orderBy(FieldPath.documentId())
+        .orderBy(FieldPath.documentId)
         .limit(pageSize + 1);
     if (startAfter != null) query = query.startAfterDocument(startAfter);
     final snapshot = await query.get();
