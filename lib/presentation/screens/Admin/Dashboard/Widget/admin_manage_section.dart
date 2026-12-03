@@ -145,6 +145,13 @@ class AdminManageSection extends StatelessWidget {
         'route': AppRoutes.manageStudents,
       },
       {
+        'title': 'Create Teacher Account',
+        'subtitle': 'Securely create a teacher sign-in and profile',
+        'icon': Icons.person_add_alt_1,
+        'bgColor': Colors.indigo,
+        'route': AppRoutes.createTeacherAccount,
+      },
+      {
         'title': 'Teacher Directory',
         'subtitle': 'View registered teacher accounts and contact details',
         'icon': Icons.people,

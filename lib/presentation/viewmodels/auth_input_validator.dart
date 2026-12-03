@@ -15,5 +15,5 @@ class AuthInputValidator {
   }
 
   static bool isAllowedSignupRole(String role) =>
-      ['student', 'teacher'].contains(role.trim().toLowerCase());
+      role.trim().toLowerCase() == 'student';
 }

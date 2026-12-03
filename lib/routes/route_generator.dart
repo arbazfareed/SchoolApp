@@ -32,6 +32,7 @@ import 'package:school_system/presentation/screens/Admin/student_management/admi
 import 'package:school_system/presentation/screens/Admin/AssignTeacher/assign_teacher_screen.dart';
 import 'package:school_system/presentation/screens/Admin/Teachers/admin_teacher_directory_screen.dart';
 import 'package:school_system/presentation/screens/Admin/Teachers/admin_teacher_profile_details_screen.dart';
+import 'package:school_system/presentation/screens/Admin/Teachers/admin_create_teacher_account_screen.dart';
 
 // Admin: Class Management
 import 'package:school_system/presentation/screens/Admin/Class_Management/admin_manage_classes_screen.dart';
@@ -150,6 +151,8 @@ class RouteGenerator {
             builder: (_) => AdminStudentRecordScreen(studentId: studentId));
 
     // Admin: Teacher Directory and Assignment
+      case AppRoutes.createTeacherAccount:
+        return MaterialPageRoute(builder: (_) => const AdminCreateTeacherAccountScreen());
       case AppRoutes.manageTeachers:
         return MaterialPageRoute(builder: (_) => const AdminTeacherDirectoryScreen());
       case AppRoutes.teacherProfileDetails:

@@ -155,7 +155,7 @@ class _SignupScreenState extends State<SignupScreen> {
                   ),
                   const SizedBox(height: 20),
 
-                  // Role selector (Student and Teacher only)
+                  // Public signup is limited to student accounts.
                   Align(
                     alignment: Alignment.centerLeft,
                     child: Text(
@@ -168,10 +168,10 @@ class _SignupScreenState extends State<SignupScreen> {
                   ),
                   const SizedBox(height: 8),
 
-                  // Updated RoleSelector with only Student and Teacher
+                  // Only Student is offered for public self-registration.
                   RoleSelector(
                     selectedRole: selectedRole,
-                    roles: const ["Student", "Teacher"], // Removed Admin
+                    roles: const ["Student"], // Removed Admin
                   ),
                   const SizedBox(height: 24),
 

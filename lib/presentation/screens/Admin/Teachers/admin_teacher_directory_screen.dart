@@ -35,6 +35,13 @@ class _AdminTeacherDirectoryScreenState extends State<AdminTeacherDirectoryScree
       appBar: AppBar(
         title: const Text('Teacher Directory'),
         centerTitle: true,
+        actions: [
+          IconButton(
+            tooltip: 'Create teacher account',
+            icon: const Icon(Icons.person_add_alt_1),
+            onPressed: () => Navigator.pushNamed(context, AppRoutes.createTeacherAccount),
+          ),
+        ],
       ),
       body: Column(
         children: [

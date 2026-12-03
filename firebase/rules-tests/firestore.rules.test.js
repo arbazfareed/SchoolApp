@@ -45,12 +45,14 @@ test("users can read their own profile but not another profile", async () => {
   await assertFails(getDoc(doc(db, "users/student2")));
 });
 
-test("self-registration allows only student or teacher with matching email and UID", async () => {
+test("self-registration allows only student with matching email and UID", async () => {
   const db = testEnv.authenticatedContext("newstudent", { email: "newstudent@example.com" }).firestore();
   const profile = { fullName: "New Student", email: "newstudent@example.com", role: "student", createdAt: new Date() };
   await assertSucceeds(setDoc(doc(db, "users/newstudent"), profile));
   const badRoleDb = testEnv.authenticatedContext("badrole", { email: "badrole@example.com" }).firestore();
   await assertFails(setDoc(doc(badRoleDb, "users/badrole"), { ...profile, email: "badrole@example.com", role: "admin" }));
+  const teacherDb = testEnv.authenticatedContext("newteacher", { email: "newteacher@example.com" }).firestore();
+  await assertFails(setDoc(doc(teacherDb, "users/newteacher"), { ...profile, email: "newteacher@example.com", role: "teacher" }));
 });
 
 test("student records are admin-only", async () => {
