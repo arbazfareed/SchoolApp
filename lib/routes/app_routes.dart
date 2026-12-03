@@ -34,7 +34,7 @@ class AppRoutes {
   static const String studentDetails = '/student-details'; // Student details
 
   static const String manageTeachers = '/manage-teachers';
-  static const String teacherProfileDetails = '/teacher-profile-details';
+  static const String teacherProfileDetails = '/teacher-profile-details';\n  static const String createTeacherAccount = '/create-teacher-account';
   static const String manageClasses = '/manage-classes';
   static const String manageCourses = '/manage-courses';
   static const String manageEnrollments = '/manage-enrollments';
