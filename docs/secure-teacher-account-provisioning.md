@@ -18,7 +18,7 @@ firebase deploy --only functions:createTeacherAccount
 firebase deploy --only firestore:rules
 ```
 
-Cloud Functions deployment generally requires the Firebase project to be on the Blaze (pay-as-you-go) plan and may require enabling the Cloud Functions, Cloud Build and Artifact Registry APIs. Confirm project billing and deployment permissions before deploying. Do not deploy to production without reviewing the target project.
+The Functions package targets Node.js 22, which is a currently supported runtime. Cloud Functions deployment generally requires the Firebase project to be on the Blaze (pay-as-you-go) plan and may require enabling the Cloud Functions, Cloud Build and Artifact Registry APIs. Confirm project billing and deployment permissions before deploying. Do not deploy to production without reviewing the target project.
 
 ## Operational notes
 - The temporary password is supplied by the administrator and is not returned by the function or written to Firestore. Share it with the teacher through a secure channel and ask them to change it after first sign-in.
