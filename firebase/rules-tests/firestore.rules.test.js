@@ -1,5 +1,5 @@
 const { initializeTestEnvironment, assertSucceeds, assertFails } = require("@firebase/rules-unit-testing");
-const { doc, getDoc, setDoc, updateDoc, deleteDoc, collection, getDocs } = require("firebase/firestore");
+const { doc, getDoc, setDoc, updateDoc, deleteDoc, collection, getDocs, query, where } = require("firebase/firestore");
 const fs = require("fs");
 const path = require("path");
 
@@ -114,6 +114,23 @@ test("announcements: admin can soft-delete without changing immutable author met
     isActive: false,
     updatedAt: new Date()
   }));
+});
+
+
+test("teacher directory queries are admin-only and expose only teacher-role profiles", async () => {
+  await seedAdmin();
+  await seedUser("teacher1", "teacher");
+  await seedUser("teacher2", "teacher");
+  await seedUser("student1", "student");
+
+  const adminDb = testEnv.authenticatedContext("admin", { email: "admin@example.com" }).firestore();
+  const teacherDb = testEnv.authenticatedContext("teacher1", { email: "teacher1@example.com" }).firestore();
+
+  const teacherQuery = query(collection(adminDb, "users"), where("role", "==", "teacher"));
+  const result = await assertSucceeds(getDocs(teacherQuery));
+  expect(result.docs.map((snapshot) => snapshot.id).sort()).toEqual(["teacher1", "teacher2"]);
+
+  await assertFails(getDocs(query(collection(teacherDb, "users"), where("role", "==", "teacher"))));
 });
 
 test("unknown collection access is denied", async () => {
