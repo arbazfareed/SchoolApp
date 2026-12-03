@@ -68,26 +68,26 @@ class StudentRepository {
   /// school record. Administrators explicitly select the intended account.
   Future<List<Map<String, String>>> getAvailableStudentAuthAccounts(
       {required String schoolStudentId}) async {
-    final linked = await _firestore.collection('student_auth_links').get();
-    final linkedToOtherStudent = <String>{};
-    for (final doc in linked.docs) {
-      if (doc.data()['studentId'] != schoolStudentId) {
-        linkedToOtherStudent.add(doc.id);
-      }
-    }
     final accounts = await _firestore
         .collection('users')
         .where('role', isEqualTo: 'student')
         .limit(100)
         .get();
-    return accounts.docs
-        .where((doc) => !linkedToOtherStudent.contains(doc.id))
-        .map((doc) => {
-              'uid': doc.id,
-              'fullName': (doc.data()['fullName'] ?? '').toString(),
-              'email': (doc.data()['email'] ?? '').toString(),
-            })
-        .toList(growable: false);
+    final candidates = await Future.wait(accounts.docs.map((account) async {
+      final mapping = await _firestore
+          .collection('student_auth_links')
+          .doc(account.id)
+          .get();
+      if (mapping.exists && mapping.data()?['studentId'] != schoolStudentId) {
+        return null;
+      }
+      return <String, String>{
+        'uid': account.id,
+        'fullName': (account.data()['fullName'] ?? '').toString(),
+        'email': (account.data()['email'] ?? '').toString(),
+      };
+    }));
+    return candidates.whereType<Map<String, String>>().toList(growable: false);
   }
 
   /// Creates an admin-controlled mapping from Firebase Auth UID to the
