@@ -55,7 +55,7 @@ void main() {
     test('signup workflow rejects invalid email and privileged role', () {
       expect(AuthInputValidator.isValidEmail('student@school.test'), isTrue);
       expect(AuthInputValidator.isValidEmail('broken'), isFalse);
-      expect(AuthInputValidator.isAllowedSignupRole('teacher'), isTrue);
+      expect(AuthInputValidator.isAllowedSignupRole('teacher'), isFalse);
       expect(AuthInputValidator.isAllowedSignupRole('admin'), isFalse);
     });
   });
