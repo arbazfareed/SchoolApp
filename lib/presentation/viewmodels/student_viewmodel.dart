@@ -86,17 +86,32 @@ class StudentViewModel extends ChangeNotifier {
     classOptions
       ..clear()
       ..addAll(registry.keys.toList()..sort());
+    final preserveLegacyClass = _isEditMode &&
+        _currentStudent != null &&
+        selectedClass == _currentStudent!.studentClass;
     if (selectedClass != null && !classOptions.contains(selectedClass)) {
-      selectedClass = null;
-      selectedSection = null;
+      if (preserveLegacyClass) {
+        classOptions.add(selectedClass!);
+      } else {
+        selectedClass = null;
+        selectedSection = null;
+      }
     }
     sectionOptions
       ..clear()
       ..addAll(selectedClass == null
           ? <String>[]
           : List<String>.from(_sectionsByClass[selectedClass] ?? const []));
+    final preserveLegacySection = _isEditMode &&
+        _currentStudent != null &&
+        selectedSection == _currentStudent!.section;
     if (selectedSection != null && !sectionOptions.contains(selectedSection)) {
-      selectedSection = null;
+      if (preserveLegacySection) {
+        sectionOptions.add(selectedSection!);
+        sectionOptions.sort();
+      } else {
+        selectedSection = null;
+      }
     }
     _isLoadingClassRegistry = false;
     _classRegistryError = null;
@@ -173,9 +188,11 @@ class StudentViewModel extends ChangeNotifier {
       _currentStudent = await _repository.getStudentById(studentId);
 
       if (_currentStudent != null) {
-        _populateFormWithStudent(_currentStudent!);
+        // Set edit identity before populating so an early registry snapshot
+        // can preserve this record's legacy class/section values.
         _isEditMode = true;
         _editingStudentId = studentId;
+        _populateFormWithStudent(_currentStudent!);
         print("✅ StudentViewModel: Student loaded for editing: ${_currentStudent!.fullName}");
       } else {
         _setError('Student not found');
