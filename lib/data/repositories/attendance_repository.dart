@@ -1,4 +1,5 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:flutter/foundation.dart';
 import '../models/attendance_record.dart';
 
 class AttendanceRepository {
@@ -21,6 +22,28 @@ class AttendanceRepository {
     return studentId is String && studentId.trim().isNotEmpty
         ? studentId.trim()
         : null;
+  }
+
+  List<AttendanceRecord> _parseRecords(
+    Iterable<QueryDocumentSnapshot<Map<String, dynamic>>> docs,
+  ) {
+    final records = <AttendanceRecord>[];
+    final invalidIds = <String>[];
+    for (final doc in docs) {
+      final record = AttendanceRecord.tryFromFirestore(doc);
+      if (record == null) {
+        invalidIds.add(doc.id);
+      } else {
+        records.add(record);
+      }
+    }
+    if (invalidIds.isNotEmpty) {
+      debugPrint(
+        'AttendanceRepository: skipped ${invalidIds.length} invalid '
+        'attendance record(s): ${invalidIds.join(', ')}',
+      );
+    }
+    return records;
   }
 
   void _validateRecord(AttendanceRecord record) {
@@ -69,7 +92,8 @@ class AttendanceRepository {
   Future<AttendanceRecord?> get(
       String studentId, String courseId, String dateKey) async {
     final snapshot = await _records.doc('${studentId}_${courseId}_${dateKey}').get();
-    return snapshot.exists ? AttendanceRecord.fromFirestore(snapshot) : null;
+    if (!snapshot.exists) return null;
+    return AttendanceRecord.tryFromFirestore(snapshot);
   }
 
   Future<List<AttendanceRecord>> classDate(
@@ -80,7 +104,7 @@ class AttendanceRepository {
         .where('section', isEqualTo: section)
         .where('dateKey', isEqualTo: dateKey)
         .get();
-    return snapshot.docs.map(AttendanceRecord.fromFirestore).toList();
+    return _parseRecords(snapshot.docs);
   }
 
   Future<List<AttendanceRecord>> classRange({
@@ -109,7 +133,7 @@ class AttendanceRepository {
       query = query.where('courseId', isEqualTo: courseId.trim());
     }
     final snapshot = await query.orderBy('dateKey').get();
-    return snapshot.docs.map(AttendanceRecord.fromFirestore).toList();
+    return _parseRecords(snapshot.docs);
   }
 
   /// Loads a student's attendance history, optionally constrained to an
@@ -143,6 +167,6 @@ class AttendanceRepository {
               isLessThanOrEqualTo: AttendanceRecord.dateKeyFor(end));
     }
     final snapshot = await query.orderBy('dateKey', descending: true).get();
-    return snapshot.docs.map(AttendanceRecord.fromFirestore).toList();
+    return _parseRecords(snapshot.docs);
   }
 }
