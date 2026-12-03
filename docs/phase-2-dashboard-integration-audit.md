@@ -134,3 +134,11 @@ Track verified dashboard integration gaps after the admin identity and navigatio
 - Search, class and section filters apply to records loaded so far. If no loaded records match but more pages exist, the screen explains that more records can be loaded instead of claiming the complete registry has no matches.
 - Removed the duplicate eager fetch from `StudentViewModel`; the Student List screen owns the initial load. Request-generation checks prevent older page responses from overwriting a newer refresh.
 - Live Firebase/device behavior still requires separate verification. Documents without the ordered `createdAt` field are not returned by this query and should be migrated or handled separately if they exist.
+
+
+## Admin enrollment student picker pagination — implementation in progress
+- Replaced the unbounded students collection live read in the Enrollment & Teacher Assignments screen with a class-scoped Firestore query.
+- The picker loads 50 student records per page, uses the document ID as a stable cursor, and offers on-demand continuation. It only requests students matching the selected course's grade; registered-section eligibility is checked before a student can be selected.
+- Changing the course resets the picker and its cursor, and stale page responses are ignored.
+- Added Firestore Rules emulator coverage for bounded first-page reads, cursor continuation, and exclusion of other grades.
+- Search is not full-text/server-side; the current picker narrows by grade and registered sections. Live Firebase query/index behavior and device interaction still require runtime verification.
