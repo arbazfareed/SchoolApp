@@ -1,3 +1,136 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:flutter/foundation.dart';
 import '../models/mark_record.dart';
-class MarksRepository { MarksRepository({FirebaseFirestore? firestore}):_db=firestore??FirebaseFirestore.instance; final FirebaseFirestore _db; CollectionReference<Map<String,dynamic>> get _marks=>_db.collection('marks_records'); Stream<List<MarkRecord>> watchStudentMarks(String studentId){if(studentId.trim().isEmpty)throw ArgumentError('Student ID required');return _marks.where('studentId',isEqualTo:studentId).snapshots().map((s)=>s.docs.map(MarkRecord.fromFirestore).toList()..sort((a,b)=>b.date.compareTo(a.date)));} Stream<List<MarkRecord>> watchClassMarks({required String courseId,required String className,required String section,required String assessmentId})=>_marks.where('courseId',isEqualTo:courseId).where('class',isEqualTo:className).where('section',isEqualTo:section).where('assessmentId',isEqualTo:assessmentId).snapshots().map((s)=>s.docs.map(MarkRecord.fromFirestore).toList()); Future<void> saveAssessment({required String teacherId,required String courseId,required String className,required String section,required String assessmentId,required String assessmentTitle,required String assessmentType,required DateTime date,required List<Map<String,dynamic>> studentScores,required double maxScore})async{if([teacherId,courseId,className,section,assessmentId,assessmentTitle,assessmentType].any((v)=>v.trim().isEmpty))throw ArgumentError('Assessment and class details required');if(studentScores.isEmpty)throw ArgumentError('No scores provided');if(maxScore<=0||!maxScore.isFinite)throw ArgumentError('Maximum score must be positive');if(studentScores.length>450)throw ArgumentError('Batch limit is 450 students');final ids=studentScores.map((s)=>s['studentId'] as String).toSet();if(ids.length!=studentScores.length||ids.any((id)=>id.trim().isEmpty))throw ArgumentError('Student IDs must be unique and valid');final now=Timestamp.now(),batch=_db.batch();for(final entry in studentScores){final score=(entry['score'] as num).toDouble();MarkRecord.validateScore(score,maxScore);final studentId=entry['studentId'] as String;final ref=_marks.doc('${studentId}_${courseId}_${assessmentId}');batch.set(ref,{'studentId':studentId,'courseId':courseId,'class':className.trim(),'section':section.trim(),'assessmentId':assessmentId,'assessmentTitle':assessmentTitle.trim(),'assessmentType':assessmentType.trim(),'teacherId':teacherId,'score':score,'maxScore':maxScore,'date':Timestamp.fromDate(date),'createdAt':now,'updatedAt':now},SetOptions(merge:true));}await batch.commit();}}
+
+class MarksRepository {
+  MarksRepository({FirebaseFirestore? firestore})
+      : _db = firestore ?? FirebaseFirestore.instance;
+
+  final FirebaseFirestore _db;
+
+  CollectionReference<Map<String, dynamic>> get _marks =>
+      _db.collection('marks_records');
+
+  List<MarkRecord> _parseRecords(
+    Iterable<QueryDocumentSnapshot<Map<String, dynamic>>> docs,
+  ) {
+    final records = <MarkRecord>[];
+    final invalidIds = <String>[];
+    for (final doc in docs) {
+      final record = MarkRecord.tryFromFirestore(doc);
+      if (record == null) {
+        invalidIds.add(doc.id);
+      } else {
+        records.add(record);
+      }
+    }
+    if (invalidIds.isNotEmpty) {
+      debugPrint(
+        'MarksRepository: skipped ${invalidIds.length} invalid mark '
+        'record(s): ${invalidIds.join(', ')}',
+      );
+    }
+    return records;
+  }
+
+  Stream<List<MarkRecord>> watchStudentMarks(String studentId) {
+    if (studentId.trim().isEmpty) {
+      throw ArgumentError('Student ID is required.');
+    }
+    return _marks
+        .where('studentId', isEqualTo: studentId.trim())
+        .snapshots()
+        .map((snapshot) {
+      final records = _parseRecords(snapshot.docs);
+      records.sort((a, b) => b.date.compareTo(a.date));
+      return records;
+    });
+  }
+
+  Stream<List<MarkRecord>> watchClassMarks({
+    required String courseId,
+    required String className,
+    required String section,
+    required String assessmentId,
+  }) {
+    if ([courseId, className, section, assessmentId]
+        .any((value) => value.trim().isEmpty)) {
+      throw ArgumentError('Course, class, section and assessment are required.');
+    }
+    return _marks
+        .where('courseId', isEqualTo: courseId.trim())
+        .where('class', isEqualTo: className.trim())
+        .where('section', isEqualTo: section.trim())
+        .where('assessmentId', isEqualTo: assessmentId.trim())
+        .snapshots()
+        .map((snapshot) => _parseRecords(snapshot.docs));
+  }
+
+  Future<void> saveAssessment({
+    required String teacherId,
+    required String courseId,
+    required String className,
+    required String section,
+    required String assessmentId,
+    required String assessmentTitle,
+    required String assessmentType,
+    required DateTime date,
+    required List<Map<String, dynamic>> studentScores,
+    required double maxScore,
+  }) async {
+    if ([teacherId, courseId, className, section, assessmentId,
+      assessmentTitle, assessmentType].any((value) => value.trim().isEmpty)) {
+      throw ArgumentError('Assessment and class details are required.');
+    }
+    if (studentScores.isEmpty) {
+      throw ArgumentError('No scores provided.');
+    }
+    if (!maxScore.isFinite || maxScore <= 0) {
+      throw ArgumentError('Maximum score must be positive.');
+    }
+    if (studentScores.length > 450) {
+      throw ArgumentError('Batch limit is 450 students.');
+    }
+
+    final validated = <({String studentId, double score})>[];
+    for (final entry in studentScores) {
+      final rawId = entry['studentId'];
+      final rawScore = entry['score'];
+      if (rawId is! String || rawId.trim().isEmpty || rawScore is! num) {
+        throw ArgumentError('Each score requires a valid student ID and number.');
+      }
+      final score = rawScore.toDouble();
+      MarkRecord.validateScore(score, maxScore);
+      validated.add((studentId: rawId.trim(), score: score));
+    }
+
+    final ids = validated.map((entry) => entry.studentId).toSet();
+    if (ids.length != validated.length) {
+      throw ArgumentError('Student IDs must be unique and valid.');
+    }
+
+    final now = Timestamp.now();
+    final batch = _db.batch();
+    for (final entry in validated) {
+      final ref = _marks.doc(
+        '${entry.studentId}_${courseId.trim()}_${assessmentId.trim()}',
+      );
+      batch.set(ref, {
+        'studentId': entry.studentId,
+        'courseId': courseId.trim(),
+        'class': className.trim(),
+        'section': section.trim(),
+        'assessmentId': assessmentId.trim(),
+        'assessmentTitle': assessmentTitle.trim(),
+        'assessmentType': assessmentType.trim(),
+        'teacherId': teacherId.trim(),
+        'score': entry.score,
+        'maxScore': maxScore,
+        'date': Timestamp.fromDate(date),
+        'createdAt': now,
+        'updatedAt': now,
+      }, SetOptions(merge: true));
+    }
+    await batch.commit();
+  }
+}

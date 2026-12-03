@@ -76,3 +76,12 @@ All work remains in a PR. No production data migration, live audit, or Rules dep
 - Repository list reads now skip malformed documents and log their document IDs; a malformed document no longer blocks valid attendance records from loading. Single-record reads return no record when the stored document is invalid. The model's strict parser remains available and throws a descriptive FormatException for callers that require strict behavior.
 - Unit tests cover valid parsing, legacy timestamp representations, unknown status, missing fields, invalid dates, malformed timestamps/notes, and round-trip serialization.
 - Skipped records are visible only in application debug logs; administrators should review those logs and correct the underlying Firestore documents. No production records are modified automatically.
+
+
+## Assessment mark record parsing resilience
+- Mark records previously force-cast every field and numeric/timestamp value. A malformed or older document could throw while mapping a live student marks stream or an admin/teacher class assessment stream, preventing the entire result set from rendering.
+- Added tolerant parsing for required identifiers and assessment metadata, finite numeric scores, positive maximum scores, score bounds, and date/createdAt/updatedAt values. Firestore Timestamp, DateTime and ISO timestamp representations are accepted.
+- Student and class mark streams now skip invalid documents and log their document IDs instead of failing the whole stream. The model's strict parser remains available and throws a descriptive FormatException for invalid documents.
+- Assessment save input now validates student IDs and numeric scores before creating a Firestore batch, avoiding unchecked casts and partial client-side preparation failures.
+- Tests cover valid and legacy values, missing fields, malformed timestamps, non-finite/out-of-range scores, and serialization round trips. Skipped records remain in Firestore and require administrator review; no production data is rewritten.
+- CI coverage does not replace verification against live Firestore data or a physical device.
