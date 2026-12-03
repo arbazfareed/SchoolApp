@@ -5,11 +5,10 @@
 - PR #43 CI was verified successful: Firestore Rules Tests, Flutter CI, Android APK Build.
 
 ## Findings
-- Existing student attendance screen is a UI mock: simulated delay, hard-coded attendance percentage, weekly values, absent dates, and monthly figures. No attendance Firestore reads are present.
-- Admin attendance report is also a mock: class/section/date filters and totals are hard-coded.
-- Student documents have a legacy attendancePercent field; it is currently admin-only via Rules. This field should not be treated as authoritative for attendance events.
-- Current Firestore Rules deny access to unlisted collections; no attendance collection is defined.
-- Students are stored in students/{studentId}; enrollments are in enrollments/{enrollmentId}, and teacher assignments use canonical course_class_section IDs. The existing Rules currently limit student/enrollment/assignment reads to admins.
+- Historical baseline findings (before the attendance implementation sequence): the student attendance screen and admin report were UI mocks, and attendance records had no dedicated collection or scoped Rules. Those baseline findings are superseded by the implementation sections below.
+- The current implementation uses `attendance_records`, linked student identity through `student_auth_links`, scoped student/teacher/admin Rules, Firestore-backed student attendance history, and real admin date-range reports.
+- Student documents retain a legacy `attendancePercent` field; it is not authoritative for attendance events.
+- Students are stored in `students/{studentId}`; enrollments are in `enrollments/{enrollmentId}`, and teacher assignments use canonical course_class_section IDs.
 - No live Firebase records were inspected, and no Rules were deployed.
 
 ## Proposed record design
@@ -53,3 +52,11 @@ All work remains in a PR. No production data migration, live audit, or Rules dep
 - A student is eligible for the parent-call workflow only when every recorded attendance row for that student/date is `absent`. If any row is `present`, `late`, or `excused`, the entry is flagged for admin review and Call / Mark Called actions are withheld.
 - This prevents a single course's absent mark from being treated automatically as proof that the student did not reach school.
 - Pure policy tests cover all-absent, mixed present/late/excused, and empty record sets.
+
+
+## Student weekly chart mixed-course accuracy
+- Student attendance records are stored per course. The weekly chart previously colored a day green whenever any course was present/late, even if another course on that same day was marked absent or excused.
+- Added a pure day-status aggregation that classifies each date as attended, all-records-absent, excused, mixed, or no records. Mixed records now have a distinct color and tooltip, so one course's presence cannot hide another course's absence.
+- Added a visible legend and unit coverage for present+late, all-absent, present+absent, attended+excused, absent+excused, all-excused, and empty days.
+- The overall and monthly percentages remain course-record based and are labeled as record counts; this change only corrects the per-day visual summary.
+- CI coverage does not replace verification against live Firestore data or a physical device.
