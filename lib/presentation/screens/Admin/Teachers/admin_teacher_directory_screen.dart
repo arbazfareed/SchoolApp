@@ -116,7 +116,12 @@ class _AdminTeacherDirectoryScreenState extends State<AdminTeacherDirectoryScree
                         leading: CircleAvatar(child: Text(initials.isEmpty ? 'T' : initials)),
                         title: Text(name.isEmpty ? 'Unnamed teacher' : name),
                         subtitle: Text(email.isEmpty ? 'No email on profile' : email),
-                        trailing: const Icon(Icons.verified_user_outlined),
+                        trailing: const Icon(Icons.chevron_right),
+                        onTap: () => Navigator.pushNamed(
+                          context,
+                          AppRoutes.teacherProfileDetails,
+                          arguments: filtered[index].id,
+                        ),
                       ),
                     );
                   },
