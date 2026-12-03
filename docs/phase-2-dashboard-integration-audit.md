@@ -118,3 +118,11 @@ Track verified dashboard integration gaps after the admin identity and navigatio
 - Admins can disable and reactivate teacher sign-in using `setTeacherAccountDisabled`. Firebase Authentication is updated server-side and the profile records `accountDisabled` plus a server timestamp. A failed profile write triggers a best-effort Auth-state rollback. Firestore Rules now gate teacher-only announcements, assignments, enrollments, attendance and marks with the profile's `accountDisabled` flag, protecting data even while an existing ID token remains unexpired.
 - Permanent deletion is deliberately excluded until dependent attendance, assignments and historical records have a documented retention/anonymization policy.
 - Node unit tests cover admin authorization, invalid/protected fields, profile update, disable/reactivate, missing/non-teacher profiles and rollback paths. CI must pass before merge; callable deployment and live app behavior remain separate verification steps.
+
+
+## Admin teacher directory pagination — implementation in progress
+- The Teacher Directory now loads its first 50 teacher profiles as a live Firestore query instead of downloading the entire teacher collection.
+- Additional records load on demand in pages of 50 using a document-ID cursor; the UI reports how many records are loaded and makes clear that search applies to loaded records.
+- The first page remains live. Additional pages are fetched when requested, and duplicate IDs are removed when live first-page updates overlap a fetched page.
+- Added Firestore Rules emulator coverage for admin-authorized bounded pagination and cursor continuation.
+- This limits the initial directory read; it does not provide full-text server-side search. Live Firebase performance and device scrolling still require runtime verification.
