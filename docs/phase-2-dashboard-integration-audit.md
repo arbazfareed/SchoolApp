@@ -153,3 +153,11 @@ Track verified dashboard integration gaps after the admin identity and navigatio
 - This is a source/CI integration change. It does not deploy Firestore Rules or verify the live Firebase project/device.
 
 - Follow-up correction: edit mode is established before the class-registry stream can refresh the form, and registry updates preserve a student's existing legacy class/section display values. Such legacy pairs remain non-submittable until replaced with an active registered pair.
+
+
+## Class registry navigation and legacy-record consistency
+- The Classes Management list now reads the full `school_classes` collection without ordering by `className`, so legacy documents missing that field are not silently omitted.
+- Class rows now open the section editor for the exact tapped document instead of opening a generic editor that silently selected the first class.
+- The section editor uses the same unordered read and deterministic client-side sorting, and labels legacy records using their document IDs.
+- Legacy records that do not satisfy the canonical Firestore Rules schema are explicitly read-only in the section editor; the UI does not imply that section updates will succeed.
+- This is source-level behavior; deployed Rules, legacy production data, and physical-device navigation still require runtime verification.
