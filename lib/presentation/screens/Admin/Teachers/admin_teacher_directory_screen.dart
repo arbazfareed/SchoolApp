@@ -110,7 +110,7 @@ class _AdminTeacherDirectoryScreenState extends State<AdminTeacherDirectoryScree
                     final email = (data['email'] ?? '').toString().trim();
                     final initials = name.isEmpty
                         ? 'T'
-                        : name.split(RegExp(r'\\s+')).where((part) => part.isNotEmpty).take(2).map((part) => part[0].toUpperCase()).join();
+                        : name.split(RegExp(r'\s+')).where((part) => part.isNotEmpty).take(2).map((part) => part[0].toUpperCase()).join();
                     return Card(
                       child: ListTile(
                         leading: CircleAvatar(child: Text(initials.isEmpty ? 'T' : initials)),
