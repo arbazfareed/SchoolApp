@@ -345,8 +345,9 @@ class StudentViewModel extends ChangeNotifier {
     return name.isNotEmpty && name.length <= 120 &&
         roll.isNotEmpty && roll.length <= 40 &&
         !_isLoadingClassRegistry && _classRegistryError == null &&
-        selectedClass != null && classOptions.contains(selectedClass) &&
-        selectedSection != null && sectionOptions.contains(selectedSection);
+        selectedClass != null &&
+        selectedSection != null &&
+        (_sectionsByClass[selectedClass]?.contains(selectedSection) ?? false);
   }
 
   /// Update dropdown selections
