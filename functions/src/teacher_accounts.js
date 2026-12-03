@@ -68,10 +68,12 @@ function createTeacherAccountHandler({ auth, firestore, serverTimestamp }) {
       await firestore.doc(`users/${createdUser.uid}`).create(profile);
       return { uid: createdUser.uid, email: input.email, fullName: input.fullName };
     } catch (error) {
+      let rollbackFailed = false;
       if (createdUser) {
         try {
           await auth.deleteUser(createdUser.uid);
         } catch (cleanupError) {
+          rollbackFailed = true;
           console.error("Failed to roll back newly created teacher Auth user", cleanupError);
         }
       }
@@ -79,10 +81,16 @@ function createTeacherAccountHandler({ auth, firestore, serverTimestamp }) {
       if (error.code === "auth/email-already-exists") {
         throw new HttpsError("already-exists", "An account already exists for this email.");
       }
+      if (error.code === "auth/invalid-password") {
+        throw new HttpsError("invalid-argument", "The temporary password does not meet Firebase Authentication password requirements.");
+      }
       console.error("Teacher account provisioning failed", error);
-      throw new HttpsError("internal", rollbackFailed
-        ? "Teacher profile creation failed and the new Auth account could not be removed. Check Firebase Authentication before retrying."
-        : "Teacher account could not be created. The new Auth account was rolled back.");
+      throw new HttpsError(
+        "internal",
+        rollbackFailed
+          ? "Teacher profile creation failed and the new Auth account could not be removed. Check Firebase Authentication before retrying."
+          : "Teacher account could not be created. The new Auth account was rolled back.",
+      );
     }
   };
 }
