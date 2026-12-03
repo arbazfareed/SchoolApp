@@ -21,3 +21,11 @@ Rules constrain marks access to student's own records, admins, or assigned teach
 - Blank score fields are skipped by the existing partial-entry save contract; entering 0 records a zero score.
 - Added unit tests for mapping saved records to student score fields.
 - CI tests validate code and rules only; no live Firebase or physical-device behavior is claimed.
+
+## Student Marks request lifecycle
+- Student identity lookup is cached for the active signed-in UID instead of creating a new Firestore future on every widget rebuild.
+- The student marks stream is cached for the resolved school student ID, avoiding unnecessary resubscriptions when unrelated provider updates rebuild the screen.
+- Changing signed-in UID uses a fresh identity lookup and a keyed identity view so the previous account's marks are not displayed during the switch.
+- Identity lookup and marks-stream failures now show explicit Retry actions that invalidate only the failed request.
+- Added unit tests for future/stream reuse, account switching and explicit retry.
+- This reduces redundant client requests; Firestore security rules remain the authority for access. No live Firebase or physical-device test is claimed.
