@@ -47,3 +47,9 @@ All work remains in a PR. No production data migration, live audit, or Rules dep
 - Class and section filters use the active `school_classes` registry; no fixed class list or upper grade limit is embedded. Sorting places Nursery first, Prep/KG next, then numbered classes, followed by other configured class names.
 - Follow-up documents are admin-only under Firestore Rules. Deploy updated `firestore.rules` to the live Firebase project before using this screen.
 - This screen reports students already marked absent for the selected date. It does not automatically mark students absent, send SMS, or prove that a phone call was connected; the admin records the outcome after speaking with the family.
+
+## Absence follow-up full-day accuracy
+- The call register now distinguishes confirmed full-day absence from mixed course-level attendance records.
+- A student is eligible for the parent-call workflow only when every recorded attendance row for that student/date is `absent`. If any row is `present`, `late`, or `excused`, the entry is flagged for admin review and Call / Mark Called actions are withheld.
+- This prevents a single course's absent mark from being treated automatically as proof that the student did not reach school.
+- Pure policy tests cover all-absent, mixed present/late/excused, and empty record sets.

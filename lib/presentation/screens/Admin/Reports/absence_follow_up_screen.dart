@@ -3,6 +3,7 @@ import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 import 'package:url_launcher/url_launcher.dart';
 import 'package:school_system/data/repositories/class_registry_repository.dart';
+import 'package:school_system/data/utils/daily_absence_policy.dart';
 import 'package:school_system/presentation/widgets/Admin/Common/admin_bottom_nav.dart';
 import 'package:school_system/routes/app_routes.dart';
 
@@ -59,8 +60,10 @@ class _AdminAbsenceFollowUpScreenState extends State<AdminAbsenceFollowUpScreen>
           'class': (data['class'] ?? '').toString(),
           'section': (data['section'] ?? '').toString(),
           'courses': <String>{},
+          'statuses': <String>{},
         });
         (byStudent[id]!['courses'] as Set<String>).add((data['courseId'] ?? '').toString());
+        (byStudent[id]!['statuses'] as Set<String>).add((data['status'] ?? '').toString());
       }
 
       final studentIds = byStudent.keys.toList();
@@ -97,6 +100,8 @@ class _AdminAbsenceFollowUpScreenState extends State<AdminAbsenceFollowUpScreen>
           section: entry['section'] as String,
           phone: (entry['phone'] ?? '').toString(),
           courses: (entry['courses'] as Set<String>).where((e) => e.isNotEmpty).toList()..sort(),
+          needsReview: !isConfirmedFullDayAbsence(entry['statuses'] as Set<String>),
+          statuses: (entry['statuses'] as Set<String>).toList()..sort(),
           called: followUp?['called'] == true,
           reason: (followUp?['reason'] ?? '').toString(),
         ));
@@ -222,7 +227,12 @@ class _AdminAbsenceFollowUpScreenState extends State<AdminAbsenceFollowUpScreen>
                 onChanged: _classFilter == null ? null : (value) => setState(() => _sectionFilter = value),
               ),
               const SizedBox(height: 10),
-              Text('Showing ${filtered.length} absent student(s)', style: Theme.of(context).textTheme.labelLarge),
+              Text('Showing ${filtered.where((e) => !e.needsReview).length} confirmed full-day absence(s)', style: Theme.of(context).textTheme.labelLarge),
+              if (filtered.any((e) => e.needsReview))
+                const Padding(
+                  padding: EdgeInsets.only(top: 8),
+                  child: Text('Some students have mixed attendance statuses (absent plus present, late or excused). Review these records before calling; they are excluded from the confirmed full-day absence count.'),
+                ),
               if (snapshot.hasError) Text('Class registry could not be loaded: ${snapshot.error}'),
               if (_loading) const Padding(padding: EdgeInsets.all(24), child: Center(child: CircularProgressIndicator())),
               if (_error != null) Text(_error!, style: TextStyle(color: Theme.of(context).colorScheme.error)),
@@ -233,16 +243,19 @@ class _AdminAbsenceFollowUpScreenState extends State<AdminAbsenceFollowUpScreen>
                   child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                     Row(children: [
                       Expanded(child: Text(entry.name, style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 16))),
-                      Chip(label: Text(entry.called ? 'Called' : 'Not called'), avatar: Icon(entry.called ? Icons.check_circle : Icons.phone_missed, size: 16)),
+                      Chip(label: Text(entry.needsReview ? 'Review records' : (entry.called ? 'Called' : 'Not called')), avatar: Icon(entry.needsReview ? Icons.warning_amber : (entry.called ? Icons.check_circle : Icons.phone_missed), size: 16)),
                     ]),
                     Text('Class: ${entry.className}  •  Section: ${entry.section}  •  Roll: ${entry.roll}'),
                     Text(entry.phone.isEmpty ? 'Phone: Not provided' : 'Phone: ${entry.phone}'),
                     if (entry.courses.isNotEmpty) Text('Absent in: ${entry.courses.join(', ')}'),
+                    if (entry.needsReview) Text('Recorded statuses: ${entry.statuses.join(', ')}. Confirm the class attendance records before contacting the family.'),
                     if (entry.reason.isNotEmpty) Padding(padding: const EdgeInsets.only(top: 6), child: Text('Parent reason: ${entry.reason}')),
                     const SizedBox(height: 8),
                     Wrap(spacing: 8, children: [
-                      OutlinedButton.icon(onPressed: () => _call(entry), icon: const Icon(Icons.call), label: const Text('Call')),
-                      FilledButton.tonalIcon(onPressed: () => _recordCall(entry), icon: const Icon(Icons.edit_note), label: Text(entry.called ? 'Update call record' : 'Mark called & add reason')),
+                      if (!entry.needsReview) ...[
+                        OutlinedButton.icon(onPressed: () => _call(entry), icon: const Icon(Icons.call), label: const Text('Call')),
+                        FilledButton.tonalIcon(onPressed: () => _recordCall(entry), icon: const Icon(Icons.edit_note), label: Text(entry.called ? 'Update call record' : 'Mark called & add reason')),
+                      ],
                     ]),
                   ]),
                 ),
@@ -258,7 +271,7 @@ class _AdminAbsenceFollowUpScreenState extends State<AdminAbsenceFollowUpScreen>
 
 class _AbsenceEntry {
   final String studentId, name, roll, className, section, phone, reason;
-  final List<String> courses;
-  final bool called;
-  const _AbsenceEntry({required this.studentId, required this.name, required this.roll, required this.className, required this.section, required this.phone, required this.courses, required this.called, required this.reason});
+  final List<String> courses, statuses;
+  final bool called, needsReview;
+  const _AbsenceEntry({required this.studentId, required this.name, required this.roll, required this.className, required this.section, required this.phone, required this.courses, required this.statuses, required this.needsReview, required this.called, required this.reason});
 }
