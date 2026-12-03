@@ -90,3 +90,11 @@ Track verified dashboard integration gaps after the admin identity and navigatio
 - Kept teacher assignment and student enrollment in the existing enrollment workflow. This directory intentionally does not create/delete Firebase Authentication accounts or mutate teacher roles; those operations require a separate, secure account-provisioning lifecycle.
 - Added Firestore Rules emulator coverage asserting that admins can query teacher profiles and non-admin teachers cannot query the directory.
 - CI must pass before merge. The app still requires a live Firebase/device check to confirm the deployed rules and existing teacher profile data.
+
+
+## Admin teacher profile details — implementation in progress
+- Teacher Directory rows now open a dedicated read-only profile details screen using the selected Firestore document ID (not an assumed Auth UID).
+- The details screen streams the selected `users/{documentId}` record, re-checks that its role is still `teacher`, and handles deleted, changed-role, loading and permission/error states.
+- Displays account email/role and available registration/last-login metadata, plus only recognized contact/professional fields (`phone`, `subject`, `department`, `qualification`, `experience`, `address`) from the existing profile or `additionalData` map.
+- This screen does not edit profile data or Firebase Authentication accounts. Secure teacher creation, updates, role changes and account deletion remain a separate privileged provisioning workflow.
+- Flutter CI, Firestore Rules Tests and Android APK Build must pass before merge; live Firebase and physical-device behavior remain unverified.
