@@ -6,6 +6,7 @@ service cloud.firestore {
       return get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role;
     }
     function isAdmin() { return signedIn() && userRole() == 'admin'; }
+    function isStudent() { return signedIn() && userRole() == 'student'; }
     // A disabled teacher may still hold an unexpired Firebase ID token.
     // Check the profile flag on every teacher-scoped Firestore access.
     function isActiveTeacher() {
@@ -68,6 +69,23 @@ service cloud.firestore {
         && request.resource.data.createdAt == resource.data.createdAt;
       allow delete: if isAdmin();
     }
+    // Student account links are created and maintained only by administrators.
+    // A student can read only the mapping document addressed by their own Auth UID.
+    match /student_auth_links/{authUid} {
+      allow get: if isAdmin() || (isStudent() && request.auth.uid == authUid);
+      allow list: if isAdmin();
+      allow create, update: if isAdmin()
+        && request.resource.data.keys().hasOnly(['studentId', 'linkedAt', 'linkedBy'])
+        && request.resource.data.keys().hasAll(['studentId', 'linkedAt', 'linkedBy'])
+        && request.resource.data.studentId is string
+        && request.resource.data.studentId.size() > 0
+        && request.resource.data.linkedAt is timestamp
+        && request.resource.data.linkedBy == request.auth.uid
+        && exists(/databases/$(database)/documents/students/$(request.resource.data.studentId))
+        && exists(/databases/$(database)/documents/users/$(authUid))
+        && get(/databases/$(database)/documents/users/$(authUid)).data.role == 'student';
+      allow delete: if isAdmin();
+    }
     match /announcements/{announcementId} {
       allow read: if isAdmin() || (signedIn() && resource.data.isActive == true
         && (resource.data.audience == 'all'
@@ -123,6 +141,11 @@ service cloud.firestore {
         && (!('note' in data) || data.note == null || (data.note is string && data.note.size()<=500));
     }
     function attendanceRecordId(data) { return data.studentId + '_' + data.courseId + '_' + data.dateKey; }
+    function linkedStudentOwnsAttendance(studentId) {
+      let linkPath = /databases/$(database)/documents/student_auth_links/$(request.auth.uid);
+      return isStudent() && exists(linkPath)
+        && get(linkPath).data.studentId == studentId;
+    }
     function activeEnrollment(data) {
       let enrollmentPath = /databases/$(database)/documents/enrollments/$(data.studentId + '_' + data.courseId);
       return exists(enrollmentPath) && get(enrollmentPath).data.studentId == data.studentId
@@ -130,7 +153,7 @@ service cloud.firestore {
         && get(enrollmentPath).data.section == data.section && get(enrollmentPath).data.active == true;
     }
     match /attendance_records/{recordId} {
-      allow read: if isAdmin() || (isActiveTeacher() && attendanceAssignment(resource.data.courseId, resource.data.class, resource.data.section)) || (signedIn() && userRole() == 'student' && resource.data.studentId == request.auth.uid);
+      allow read: if isAdmin() || (isActiveTeacher() && attendanceAssignment(resource.data.courseId, resource.data.class, resource.data.section)) || linkedStudentOwnsAttendance(resource.data.studentId);
       allow create: if validAttendance(request.resource.data) && recordId == attendanceRecordId(request.resource.data)
         && activeEnrollment(request.resource.data) && (isAdmin() || (isActiveTeacher() && attendanceAssignment(request.resource.data.courseId, request.resource.data.class, request.resource.data.section)));
       allow update: if validAttendance(request.resource.data) && recordId == attendanceRecordId(request.resource.data)
