@@ -38,6 +38,11 @@ class FirebaseRepository implements AuthRepository {
     required String fullName,
     required String role,
   }) async {
+    if (role.trim().toLowerCase() != 'student') {
+      return AuthResult.error(
+        'Public sign-up is limited to student accounts. Teacher accounts must be created by an administrator.',
+      );
+    }
     try {
       final userCredential = await _auth.createUserWithEmailAndPassword(
         email: email,
