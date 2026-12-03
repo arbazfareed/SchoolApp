@@ -68,3 +68,11 @@ All work remains in a PR. No production data migration, live audit, or Rules dep
 - Added separate composite indexes for class + section + dateKey and class + section + courseId + dateKey, preserving the ascending date order used by `AttendanceRepository.classRange`.
 - Added Jest regression tests that inspect the Firebase index manifest and fail if either supported report query loses its required index.
 - The manifest is registered in `firebase.json`; deploy the updated indexes to the target Firebase project before relying on the Admin report. Emulator Rules tests do not prove production composite indexes are deployed.
+
+
+## Attendance record parsing resilience
+- Attendance documents are stored data and can outlive schema changes. The previous parser force-cast every required field and used an enum lookup that threw on unknown statuses; one malformed document could fail an entire student history or admin report.
+- Added a tolerant parser that validates identifiers, calendar date keys, status values, timestamps, and optional notes. It accepts Firestore timestamps plus legacy DateTime/ISO timestamp representations.
+- Repository list reads now skip malformed documents and log their document IDs; a malformed document no longer blocks valid attendance records from loading. Single-record reads return no record when the stored document is invalid. The model's strict parser remains available and throws a descriptive FormatException for callers that require strict behavior.
+- Unit tests cover valid parsing, legacy timestamp representations, unknown status, missing fields, invalid dates, malformed timestamps/notes, and round-trip serialization.
+- Skipped records are visible only in application debug logs; administrators should review those logs and correct the underlying Firestore documents. No production records are modified automatically.
