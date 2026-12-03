@@ -164,6 +164,46 @@ test("disabled teachers are blocked from teacher-only data even with an existing
   await assertFails(getDoc(doc(disabledTeacherDb, "announcements/teacher-only")));
 });
 
+test("assigned teachers can correct marks only when createdAt remains immutable", async () => {
+  await seedUser("teacher1", "teacher");
+  const originalCreatedAt = new Date("2026-10-01T08:00:00.000Z");
+  await testEnv.withSecurityRulesDisabled(async context => {
+    const db = context.firestore();
+    await setDoc(doc(db, "course_assignments/c1_Grade 5_A"), {
+      teacherId: "teacher1", courseId: "c1", class: "Grade 5",
+      section: "A", active: true, createdAt: originalCreatedAt
+    });
+    await setDoc(doc(db, "enrollments/student1_c1"), {
+      studentId: "student1", courseId: "c1", class: "Grade 5",
+      section: "A", active: true, createdAt: originalCreatedAt,
+      studentName: "Student One", rollNumber: "001"
+    });
+    await setDoc(doc(db, "marks_records/student1_c1_exam-1"), {
+      studentId: "student1", courseId: "c1", class: "Grade 5",
+      section: "A", assessmentId: "exam-1", assessmentTitle: "Midterm",
+      assessmentType: "exam", teacherId: "teacher1", score: 35,
+      maxScore: 50, date: originalCreatedAt, createdAt: originalCreatedAt,
+      updatedAt: originalCreatedAt
+    });
+  });
+
+  const teacherDb = testEnv.authenticatedContext("teacher1", {
+    email: "teacher1@example.com"
+  }).firestore();
+  const markRef = doc(teacherDb, "marks_records/student1_c1_exam-1");
+
+  // A correction that retains the original createdAt is authorized.
+  await assertSucceeds(updateDoc(markRef, {
+    score: 42, updatedAt: new Date("2026-10-02T08:00:00.000Z")
+  }));
+
+  // Replacing createdAt, as the old repository implementation did, is denied.
+  await assertFails(updateDoc(markRef, {
+    score: 45, createdAt: new Date("2026-10-03T08:00:00.000Z"),
+    updatedAt: new Date("2026-10-03T08:00:00.000Z")
+  }));
+});
+
 test("unknown collection access is denied", async () => {
   const db = testEnv.authenticatedContext("anyuser").firestore();
   await assertFails(getDoc(doc(db, "unlisted/x")));
