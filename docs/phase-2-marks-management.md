@@ -29,3 +29,10 @@ Rules constrain marks access to student's own records, admins, or assigned teach
 - Identity lookup and marks-stream failures now show explicit Retry actions that invalidate only the failed request.
 - Added unit tests for future/stream reuse, account switching and explicit retry.
 - This reduces redundant client requests; Firestore security rules remain the authority for access. No live Firebase or physical-device test is claimed.
+
+## Preserve assessment creation timestamps on edits
+- The marks repository reads the target mark documents before batching a save.
+- New mark records receive the current creation timestamp; existing records retain their original Firestore `createdAt` timestamp while `updatedAt` advances.
+- Existing records with a missing or invalid `createdAt` fail with a clear format error instead of attempting a write that Firestore Rules will reject.
+- Added a Firestore Rules emulator regression test proving assigned teachers can correct a score without changing `createdAt`, and cannot change that immutable field.
+- No live Firebase deployment or physical-device test is claimed.
