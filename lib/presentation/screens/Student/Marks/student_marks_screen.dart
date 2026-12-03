@@ -1,24 +1,49 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
+import 'package:school_system/data/models/mark_record.dart';
 import 'package:school_system/data/repositories/marks_repository.dart';
+import 'package:school_system/data/utils/student_marks_data_source.dart';
 import 'package:school_system/presentation/viewmodels/auth_viewmodel.dart';
 
-class StudentMarksScreen extends StatelessWidget {
+class StudentMarksScreen extends StatefulWidget {
   const StudentMarksScreen({super.key});
+
+  @override
+  State<StudentMarksScreen> createState() => _StudentMarksScreenState();
+}
+
+class _StudentMarksScreenState extends State<StudentMarksScreen> {
+  late final MarksRepository _repository;
+  late final StudentMarksDataSource _dataSource;
+
+  @override
+  void initState() {
+    super.initState();
+    _repository = MarksRepository();
+    _dataSource = StudentMarksDataSource(
+      resolveStudentId: _repository.studentIdForAuthUid,
+      watchMarks: _repository.watchStudentMarks,
+    );
+  }
 
   @override
   Widget build(BuildContext context) {
     final uid = context.watch<AuthViewModel>().userData?.uid;
-    final repository = MarksRepository();
     return Scaffold(
       appBar: AppBar(title: const Text('Marks & Performance')),
       body: uid == null
           ? const Center(child: CircularProgressIndicator())
           : FutureBuilder<String?>(
-              future: repository.studentIdForAuthUid(uid),
+              key: ValueKey(uid),
+              future: _dataSource.identityFor(uid),
               builder: (context, identitySnapshot) {
                 if (identitySnapshot.hasError) {
-                  return const Center(child: Text('Unable to verify your student account. Please retry.'));
+                  return _RetryMessage(
+                    message: 'Unable to verify your student account.',
+                    onRetry: () {
+                      setState(() => _dataSource.retryIdentity(uid));
+                    },
+                  );
                 }
                 if (identitySnapshot.connectionState != ConnectionState.done) {
                   return const Center(child: CircularProgressIndicator());
@@ -28,15 +53,23 @@ class StudentMarksScreen extends StatelessWidget {
                   return const Center(
                     child: Padding(
                       padding: EdgeInsets.all(24),
-                      child: Text('Your school student record is not linked to this account. Please contact the administrator.'),
+                      child: Text(
+                        'Your school student record is not linked to this account. Please contact the administrator.',
+                      ),
                     ),
                   );
                 }
-                return StreamBuilder(
-                  stream: repository.watchStudentMarks(studentId),
+                return StreamBuilder<List<MarkRecord>>(
+                  key: ValueKey(studentId),
+                  stream: _dataSource.marksFor(studentId),
                   builder: (context, snapshot) {
                     if (snapshot.hasError) {
-                      return const Center(child: Text('Unable to load marks. Please try again later.'));
+                      return _RetryMessage(
+                        message: 'Unable to load marks. Please check your connection and try again.',
+                        onRetry: () {
+                          setState(() => _dataSource.retryMarks(studentId));
+                        },
+                      );
                     }
                     if (!snapshot.hasData) {
                       return const Center(child: CircularProgressIndicator());
@@ -90,6 +123,34 @@ class StudentMarksScreen extends StatelessWidget {
                 );
               },
             ),
+    );
+  }
+}
+
+class _RetryMessage extends StatelessWidget {
+  const _RetryMessage({required this.message, required this.onRetry});
+
+  final String message;
+  final VoidCallback onRetry;
+
+  @override
+  Widget build(BuildContext context) {
+    return Center(
+      child: Padding(
+        padding: const EdgeInsets.all(24),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Text(message, textAlign: TextAlign.center),
+            const SizedBox(height: 12),
+            FilledButton.icon(
+              onPressed: onRetry,
+              icon: const Icon(Icons.refresh),
+              label: const Text('Retry'),
+            ),
+          ],
+        ),
+      ),
     );
   }
 }
