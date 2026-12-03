@@ -1,13 +1,21 @@
 // lib/presentation/viewmodels/student_viewmodel.dart
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:school_system/data/models/student_data_model.dart';
 import 'package:school_system/data/repositories/student_repository.dart';
+import 'package:school_system/data/repositories/class_registry_repository.dart';
 
 /// Student ViewModel for managing student-related UI state and operations
 /// Handles form validation, data operations, and state management
 class StudentViewModel extends ChangeNotifier {
   final StudentRepository _repository = StudentRepository();
+  final ClassRegistryRepository _classRegistryRepository;
+  StreamSubscription<Map<String, List<String>>>? _classRegistrySubscription;
+  final Map<String, List<String>> _sectionsByClass = {};
+  bool _isLoadingClassRegistry = true;
+  String? _classRegistryError;
 
   // Form controllers
   final TextEditingController studentNameController = TextEditingController();
@@ -38,12 +46,8 @@ class StudentViewModel extends ChangeNotifier {
   String? _editingStudentId;
 
   // Available options
-  final List<String> classOptions = [
-    'Grade 1', 'Grade 2', 'Grade 3', 'Grade 4', 'Grade 5',
-    'Grade 6', 'Grade 7', 'Grade 8', 'Grade 9', 'Grade 10'
-  ];
-
-  final List<String> sectionOptions = ['A', 'B', 'C', 'D', 'E'];
+  final List<String> classOptions = [];
+  final List<String> sectionOptions = [];
 
   // Getters
   bool get isLoading => _isLoading;
@@ -57,8 +61,62 @@ class StudentViewModel extends ChangeNotifier {
   StudentDataModel? get currentStudent => _currentStudent;
   bool get isEditMode => _isEditMode;
   bool get isFormValid => _validateForm();
+  bool get isLoadingClassRegistry => _isLoadingClassRegistry;
+  String? get classRegistryError => _classRegistryError;
 
-  StudentViewModel();
+  StudentViewModel({ClassRegistryRepository? classRegistryRepository})
+      : _classRegistryRepository =
+            classRegistryRepository ?? ClassRegistryRepository() {
+    _classRegistrySubscription =
+        _classRegistryRepository.watchActiveClasses().listen(
+      _applyClassRegistry,
+      onError: (Object error) {
+        _isLoadingClassRegistry = false;
+        _classRegistryError =
+            'Unable to load classes and sections. Check admin access and connection.';
+        notifyListeners();
+      },
+    );
+  }
+
+  void _applyClassRegistry(Map<String, List<String>> registry) {
+    _sectionsByClass
+      ..clear()
+      ..addAll(registry);
+    classOptions
+      ..clear()
+      ..addAll(registry.keys.toList()..sort());
+    final preserveLegacyClass = _isEditMode &&
+        _currentStudent != null &&
+        selectedClass == _currentStudent!.studentClass;
+    if (selectedClass != null && !classOptions.contains(selectedClass)) {
+      if (preserveLegacyClass) {
+        classOptions.add(selectedClass!);
+      } else {
+        selectedClass = null;
+        selectedSection = null;
+      }
+    }
+    sectionOptions
+      ..clear()
+      ..addAll(selectedClass == null
+          ? <String>[]
+          : List<String>.from(_sectionsByClass[selectedClass] ?? const []));
+    final preserveLegacySection = _isEditMode &&
+        _currentStudent != null &&
+        selectedSection == _currentStudent!.section;
+    if (selectedSection != null && !sectionOptions.contains(selectedSection)) {
+      if (preserveLegacySection) {
+        sectionOptions.add(selectedSection!);
+        sectionOptions.sort();
+      } else {
+        selectedSection = null;
+      }
+    }
+    _isLoadingClassRegistry = false;
+    _classRegistryError = null;
+    notifyListeners();
+  }
 
   /// Loads the first bounded page. Older requests cannot overwrite a refresh.
   Future<void> loadStudents() async {
@@ -130,9 +188,11 @@ class StudentViewModel extends ChangeNotifier {
       _currentStudent = await _repository.getStudentById(studentId);
 
       if (_currentStudent != null) {
-        _populateFormWithStudent(_currentStudent!);
+        // Set edit identity before populating so an early registry snapshot
+        // can preserve this record's legacy class/section values.
         _isEditMode = true;
         _editingStudentId = studentId;
+        _populateFormWithStudent(_currentStudent!);
         print("✅ StudentViewModel: Student loaded for editing: ${_currentStudent!.fullName}");
       } else {
         _setError('Student not found');
@@ -250,7 +310,17 @@ class StudentViewModel extends ChangeNotifier {
     studentNameController.text = student.fullName;
     rollNumberController.text = student.rollNumber;
     selectedClass = student.studentClass;
+    // Preserve legacy values so existing records remain reviewable if a
+    // class or section has since been removed from the registry.
+    if (!classOptions.contains(selectedClass)) classOptions.add(selectedClass!);
+    sectionOptions
+      ..clear()
+      ..addAll(_sectionsByClass[selectedClass] ?? const []);
     selectedSection = student.section;
+    if (!sectionOptions.contains(selectedSection)) {
+      sectionOptions.add(selectedSection!);
+      sectionOptions.sort();
+    }
 
     // Fill additional data if available
     if (student.additionalData != null) {
@@ -279,6 +349,7 @@ class StudentViewModel extends ChangeNotifier {
     phoneController.clear();
     selectedClass = null;
     selectedSection = null;
+    sectionOptions.clear();
     _currentStudent = null;
     _isEditMode = false;
     _editingStudentId = null;
@@ -290,13 +361,21 @@ class StudentViewModel extends ChangeNotifier {
     final roll = rollNumberController.text.trim();
     return name.isNotEmpty && name.length <= 120 &&
         roll.isNotEmpty && roll.length <= 40 &&
-        selectedClass != null && classOptions.contains(selectedClass) &&
-        selectedSection != null && sectionOptions.contains(selectedSection);
+        !_isLoadingClassRegistry && _classRegistryError == null &&
+        selectedClass != null &&
+        selectedSection != null &&
+        (_sectionsByClass[selectedClass]?.contains(selectedSection) ?? false);
   }
 
   /// Update dropdown selections
   void updateClassSelection(String? value) {
     selectedClass = value;
+    selectedSection = null;
+    sectionOptions
+      ..clear()
+      ..addAll(value == null
+          ? <String>[]
+          : List<String>.from(_sectionsByClass[value] ?? const []));
     print("📝 StudentViewModel: Class selected: $value");
     notifyListeners();
   }
@@ -360,6 +439,7 @@ class StudentViewModel extends ChangeNotifier {
   @override
   void dispose() {
     print("🧹 StudentViewModel: Disposing resources");
+    _classRegistrySubscription?.cancel();
     studentNameController.dispose();
     fatherNameController.dispose();
     rollNumberController.dispose();

@@ -36,18 +36,7 @@ jobs:
         continue-on-error: true
       - name: Tests
         run: flutter test
-      - name: Build Android APK (retry transient repository failures)
-        shell: bash
-        run: |
-          for attempt in 1 2 3 4 5; do
-            echo "Debug APK build attempt $attempt of 5"
-            if flutter build apk --debug; then exit 0; fi
-            if [ "$attempt" -lt 5 ]; then
-              wait_seconds=$((attempt * 45))
-              echo "Build failed; waiting ${wait_seconds}s before retry"
-              sleep "${wait_seconds}"
-            fi
-          done
-          exit 1
+      # Android APK packaging is validated by android-release-apk.yml.
+      # Keep this workflow focused on Flutter analysis/tests and web compilation.
       - name: Build Web
         run: flutter build web
