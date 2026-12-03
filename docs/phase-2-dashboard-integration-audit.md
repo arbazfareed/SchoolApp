@@ -66,3 +66,10 @@ Track verified dashboard integration gaps after the admin identity and navigatio
 - Changing class, section, course, reporting period or anchor date invalidates any in-flight report request and clears results belonging to the previous filter selection.
 - A monotonically increasing request token prevents a delayed Firestore response from overwriting a newer report or a cleared filter state.
 - Pure unit tests cover invalidation and latest-request-wins behavior. This is client-side race protection; live Firestore/device behavior still requires runtime verification.
+
+
+## Report empty-state accuracy — implementation in progress
+- Attendance and student reports now distinguish an initial/unsubmitted report from a successful query that returned zero rows.
+- A successful empty query displays a filter-specific no-records message instead of prompting the user to generate the report again.
+- The student report also explicitly reports an empty student registry after loading completes without results.
+- Errors remain separate from empty results; a failed Firestore request is not presented as proof that no records exist.
