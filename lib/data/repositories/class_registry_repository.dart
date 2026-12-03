@@ -8,7 +8,7 @@ class ClassRegistryRepository {
   final FirebaseFirestore _db;
 
   Stream<Map<String, List<String>>> watchActiveClasses() =>
-      _db.collection('school_classes').orderBy('className').snapshots().map(
+      _db.collection('school_classes').snapshots().map(
             (snapshot) => parseClassRegistry(snapshot.docs.map(
               (doc) => MapEntry(doc.id, doc.data()),
             )),
