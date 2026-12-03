@@ -51,7 +51,8 @@ test("self-registration allows only student with matching email and UID", async 
   await assertSucceeds(setDoc(doc(db, "users/newstudent"), profile));
   const badRoleDb = testEnv.authenticatedContext("badrole", { email: "badrole@example.com" }).firestore();
   await assertFails(setDoc(doc(badRoleDb, "users/badrole"), { ...profile, email: "badrole@example.com", role: "admin" }));
-  const teacherDb = testEnv.authenticatedContext("newteacher", { email: "newteacher@example.com" }).firestore();\n  await assertFails(setDoc(doc(teacherDb, "users/newteacher"), { ...profile, email: "newteacher@example.com", role: "teacher" }));
+  const teacherDb = testEnv.authenticatedContext("newteacher", { email: "newteacher@example.com" }).firestore();
+  await assertFails(setDoc(doc(teacherDb, "users/newteacher"), { ...profile, email: "newteacher@example.com", role: "teacher" }));
 });
 
 test("student records are admin-only", async () => {
