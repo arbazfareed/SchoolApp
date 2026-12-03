@@ -51,7 +51,7 @@ class AttendanceRepository {
         .any((value) => value.trim().isEmpty)) {
       throw ArgumentError('Required attendance fields are missing.');
     }
-    final datePattern = RegExp(r'^\\d{4}-\\d{2}-\\d{2}$');
+    final datePattern = RegExp(r'^\d{4}-\\d{2}-\\d{2}$');
     if (!datePattern.hasMatch(record.dateKey)) {
       throw ArgumentError('Date key must be YYYY-MM-DD.');
     }
