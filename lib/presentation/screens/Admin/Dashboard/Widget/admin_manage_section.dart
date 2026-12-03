@@ -145,6 +145,13 @@ class AdminManageSection extends StatelessWidget {
         'route': AppRoutes.manageStudents,
       },
       {
+        'title': 'Teacher Directory',
+        'subtitle': 'View registered teacher accounts and contact details',
+        'icon': Icons.people,
+        'bgColor': Colors.green[400]!,
+        'route': AppRoutes.manageTeachers,
+      },
+      {
         'title': 'Teacher Assignments',
         'subtitle': 'Assign teachers to courses and manage teaching allocations',
         'icon': Icons.person,
