@@ -52,7 +52,7 @@ class _TeacherAttendanceScreenState extends State<TeacherAttendanceScreen> {
       for (final record in records) {
         _status[record.studentId] = record.status;
       }
-    } catch (e) {
+    } catch (_) {
       if (mounted && token == _loadToken) {
         setState(() {
           _loadError = 'Could not load saved attendance. Retry before marking or saving.';
