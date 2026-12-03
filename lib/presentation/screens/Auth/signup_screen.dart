@@ -171,7 +171,7 @@ class _SignupScreenState extends State<SignupScreen> {
                   // Updated RoleSelector with only Student and Teacher
                   RoleSelector(
                     selectedRole: selectedRole,
-                    roles: const ["Student", "Teacher"], // Removed Admin
+                    roles: const ["Student"], // Removed Admin
                   ),
                   const SizedBox(height: 24),
 
