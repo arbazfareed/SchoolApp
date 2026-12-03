@@ -212,6 +212,26 @@ test("courses, enrollments and assignments validate and remain admin-only", asyn
 test("assignment documents must use canonical course-class-section IDs", async()=>{await seedAdmin();const db=testEnv.authenticatedContext("admin").firestore();const a={teacherId:"teacher1",courseId:"c1",class:"9",section:"A",active:true,createdAt:new Date()};await assertSucceeds(setDoc(doc(db,"course_assignments/c1_9_A"),a));await assertFails(setDoc(doc(db,"course_assignments/teacher1_c1_9_A"),a));await assertFails(setDoc(doc(db,"course_assignments/c1_9_B"),a));});
 test("class registry is admin-only and schema checked", async()=>{await seedAdmin();const admin=testEnv.authenticatedContext("admin").firestore();const user=testEnv.authenticatedContext("student1").firestore();const c={className:"Grade 9",sections:["A","B"],active:true,createdAt:new Date(),updatedAt:new Date()};await assertSucceeds(setDoc(doc(admin,"school_classes/Grade 9"),c));await assertFails(setDoc(doc(admin,"school_classes/wrong-id"),c));await assertFails(setDoc(doc(admin,"school_classes/bad"),{...c,extra:true}));await assertFails(getDoc(doc(user,"school_classes/Grade 9")));});
 
+test("class registry list reads are admin-only", async () => {
+  await seedAdmin();
+  await testEnv.withSecurityRulesDisabled(async context => {
+    await setDoc(doc(context.firestore(), "school_classes/Grade 1"), {
+      className: "Grade 1", sections: ["A"], active: true,
+      createdAt: new Date(), updatedAt: new Date()
+    });
+  });
+  const adminDb = testEnv.authenticatedContext("admin", {
+    email: "admin@example.com"
+  }).firestore();
+  const studentDb = testEnv.authenticatedContext("student1", {
+    email: "student1@example.com"
+  }).firestore();
+
+  const result = await assertSucceeds(getDocs(collection(adminDb, "school_classes")));
+  expect(result.docs.map(snapshot => snapshot.id)).toEqual(["Grade 1"]);
+  await assertFails(getDocs(collection(studentDb, "school_classes")));
+});
+
 
 test("admin teacher directory supports bounded cursor pagination", async () => {
   await seedAdmin();
