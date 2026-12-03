@@ -135,6 +135,34 @@ test("teacher directory queries are admin-only and expose only teacher-role prof
   await assertFails(getDocs(query(collection(teacherDb, "users"), where("role", "==", "teacher"))));
 });
 
+
+test("disabled teachers are blocked from teacher-only data even with an existing auth session", async () => {
+  await seedUser("disabledTeacher", "teacher");
+  await testEnv.withSecurityRulesDisabled(async context => {
+    const db = context.firestore();
+    await updateDoc(doc(db, "users/disabledTeacher"), { accountDisabled: true });
+    await setDoc(doc(db, "course_assignments/c1_9_A"), {
+      teacherId: "disabledTeacher", courseId: "c1", class: "9", section: "A",
+      active: true, createdAt: new Date()
+    });
+    await setDoc(doc(db, "announcements/teacher-only"), {
+      title: "Teacher notice", message: "Hello", audience: "teachers",
+      isUrgent: false, authorId: "admin", authorName: "Admin",
+      createdAt: new Date(), isActive: true
+    });
+  });
+
+  const disabledTeacherDb = testEnv.authenticatedContext("disabledTeacher", {
+    email: "disabledTeacher@example.com"
+  }).firestore();
+
+  // The user can still inspect their own account status, but teacher-only
+  // resources are denied until the administrator reactivates the account.
+  await assertSucceeds(getDoc(doc(disabledTeacherDb, "users/disabledTeacher")));
+  await assertFails(getDoc(doc(disabledTeacherDb, "course_assignments/c1_9_A")));
+  await assertFails(getDoc(doc(disabledTeacherDb, "announcements/teacher-only")));
+});
+
 test("unknown collection access is denied", async () => {
   const db = testEnv.authenticatedContext("anyuser").firestore();
   await assertFails(getDoc(doc(db, "unlisted/x")));
