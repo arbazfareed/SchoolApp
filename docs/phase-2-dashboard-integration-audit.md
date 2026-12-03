@@ -126,3 +126,11 @@ Track verified dashboard integration gaps after the admin identity and navigatio
 - The first page remains live. Additional pages are fetched when requested, and duplicate IDs are removed when live first-page updates overlap a fetched page.
 - Added Firestore Rules emulator coverage for admin-authorized bounded pagination and cursor continuation.
 - This limits the initial directory read; it does not provide full-text server-side search. Live Firebase performance and device scrolling still require runtime verification.
+
+
+## Admin student registry pagination — implementation in progress
+- Admin Student List fetches Firestore records in pages of 50, ordered by `createdAt` descending, using the last document as a cursor and one extra record to detect another page.
+- The screen appends subsequent pages on demand and de-duplicates by Firestore document ID. Refresh and returning from add/edit restart from the first page.
+- Search, class and section filters apply to records loaded so far. If no loaded records match but more pages exist, the screen explains that more records can be loaded instead of claiming the complete registry has no matches.
+- Removed the duplicate eager fetch from `StudentViewModel`; the Student List screen owns the initial load. Request-generation checks prevent older page responses from overwriting a newer refresh.
+- Live Firebase/device behavior still requires separate verification. Documents without the ordered `createdAt` field are not returned by this query and should be migrated or handled separately if they exist.

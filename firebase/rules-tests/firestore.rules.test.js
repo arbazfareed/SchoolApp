@@ -239,3 +239,46 @@ test("admin teacher directory supports bounded cursor pagination", async () => {
   assert.notEqual(firstPage.docs[0].id, secondPage.docs[0].id);
   assert.notEqual(firstPage.docs[1].id, secondPage.docs[0].id);
 });
+
+
+test("admin student registry pages are bounded, ordered and cursor-safe", async () => {
+  await seedAdmin();
+  await testEnv.withSecurityRulesDisabled(async context => {
+    const db = context.firestore();
+    const dates = [
+      new Date("2026-03-03T00:00:00Z"),
+      new Date("2026-03-02T00:00:00Z"),
+      new Date("2026-03-01T00:00:00Z")
+    ];
+    for (let index = 0; index < dates.length; index++) {
+      await setDoc(doc(db, "students", `student-${index + 1}`),
+        validStudentPayload({
+          fullName: `Student ${index + 1}`,
+          rollNumber: String(index + 1).padStart(3, "0"),
+          createdAt: dates[index]
+        }));
+    }
+  });
+
+  const adminDb = testEnv.authenticatedContext("admin", {
+    email: "admin@example.com"
+  }).firestore();
+  const firstPage = await assertSucceeds(getDocs(query(
+    collection(adminDb, "students"),
+    orderBy("createdAt", "desc"),
+    limit(2)
+  )));
+  expect(firstPage.docs.map(snapshot => snapshot.id)).toEqual([
+    "student-1", "student-2"
+  ]);
+
+  const secondPage = await assertSucceeds(getDocs(query(
+    collection(adminDb, "students"),
+    orderBy("createdAt", "desc"),
+    startAfter(firstPage.docs[firstPage.docs.length - 1]),
+    limit(2)
+  )));
+  expect(secondPage.docs.map(snapshot => snapshot.id)).toEqual(["student-3"]);
+  expect(firstPage.docs.map(snapshot => snapshot.id)
+    .some(id => secondPage.docs.some(snapshot => snapshot.id === id))).toBe(false);
+});

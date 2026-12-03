@@ -1,5 +1,6 @@
 // lib/presentation/viewmodels/student_viewmodel.dart
 import 'package:flutter/material.dart';
+import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:school_system/data/models/student_data_model.dart';
 import 'package:school_system/data/repositories/student_repository.dart';
 
@@ -23,6 +24,12 @@ class StudentViewModel extends ChangeNotifier {
   // State management
   bool _isLoading = false;
   bool _isSaving = false;
+  bool _isLoadingMore = false;
+  bool _hasMoreStudents = false;
+  String? _loadMoreError;
+  DocumentSnapshot<Map<String, dynamic>>? _lastStudentDocument;
+  int _studentRequestGeneration = 0;
+  static const int _studentPageSize = 50;
   String? _error;
   String? _successMessage;
   List<StudentDataModel> _students = [];
@@ -41,6 +48,9 @@ class StudentViewModel extends ChangeNotifier {
   // Getters
   bool get isLoading => _isLoading;
   bool get isSaving => _isSaving;
+  bool get isLoadingMore => _isLoadingMore;
+  bool get hasMoreStudents => _hasMoreStudents;
+  String? get loadMoreError => _loadMoreError;
   String? get error => _error;
   String? get successMessage => _successMessage;
   List<StudentDataModel> get students => _students;
@@ -48,31 +58,65 @@ class StudentViewModel extends ChangeNotifier {
   bool get isEditMode => _isEditMode;
   bool get isFormValid => _validateForm();
 
-  StudentViewModel() {
-    _initializeData();
-  }
+  StudentViewModel();
 
-  /// Initialize data on startup
-  void _initializeData() {
-    print("📋 StudentViewModel: Initializing data");
-    loadStudents();
-  }
-
-  /// Load all students
+  /// Loads the first bounded page. Older requests cannot overwrite a refresh.
   Future<void> loadStudents() async {
-    print("📥 StudentViewModel: Loading students");
+    final request = ++_studentRequestGeneration;
     _setLoading(true);
+    _isLoadingMore = false;
+    _hasMoreStudents = false;
+    _lastStudentDocument = null;
+    _loadMoreError = null;
+    _students = [];
     _clearMessages();
-
+    notifyListeners();
     try {
-      _students = await _repository.getAllStudents();
-      print("✅ StudentViewModel: Loaded ${_students.length} students");
+      final page = await _repository.getStudentsPage(pageSize: _studentPageSize);
+      if (request != _studentRequestGeneration) return;
+      _students = page.students;
+      _lastStudentDocument = page.lastDocument;
+      _hasMoreStudents = page.hasMore;
       notifyListeners();
     } catch (e) {
-      print("❌ StudentViewModel: Error loading students: $e");
+      if (request != _studentRequestGeneration) return;
       _setError('Failed to load students: ${e.toString()}');
     } finally {
-      _setLoading(false);
+      if (request == _studentRequestGeneration) _setLoading(false);
+    }
+  }
+
+  /// Appends the next page without replacing already displayed records.
+  Future<void> loadMoreStudents() async {
+    if (_isLoading || _isLoadingMore || !_hasMoreStudents ||
+        _lastStudentDocument == null) return;
+    final request = _studentRequestGeneration;
+    _isLoadingMore = true;
+    _loadMoreError = null;
+    notifyListeners();
+    try {
+      final page = await _repository.getStudentsPage(
+        startAfter: _lastStudentDocument,
+        pageSize: _studentPageSize,
+      );
+      if (request != _studentRequestGeneration) return;
+      final existingIds = _students.map((student) => student.uid).toSet();
+      _students = [
+        ..._students,
+        ...page.students.where((student) => existingIds.add(student.uid)),
+      ];
+      _lastStudentDocument = page.lastDocument;
+      _hasMoreStudents = page.hasMore;
+      notifyListeners();
+    } catch (_) {
+      if (request != _studentRequestGeneration) return;
+      _loadMoreError = 'Could not load more students. Please try again.';
+      notifyListeners();
+    } finally {
+      if (request == _studentRequestGeneration) {
+        _isLoadingMore = false;
+        notifyListeners();
+      }
     }
   }
 
