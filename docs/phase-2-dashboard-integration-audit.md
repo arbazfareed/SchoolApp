@@ -98,3 +98,15 @@ Track verified dashboard integration gaps after the admin identity and navigatio
 - Displays account email/role and available registration/last-login metadata, plus only recognized contact/professional fields (`phone`, `subject`, `department`, `qualification`, `experience`, `address`) from the existing profile or `additionalData` map.
 - This screen does not edit profile data or Firebase Authentication accounts. Secure teacher creation, updates, role changes and account deletion remain a separate privileged provisioning workflow.
 - Flutter CI, Firestore Rules Tests and Android APK Build must pass before merge; live Firebase and physical-device behavior remain unverified.
+
+
+## Secure admin teacher account provisioning — implementation in progress
+- Added a Firebase callable function, `createTeacherAccount`, in the `us-central1` region. It verifies the caller's Firebase Auth identity and independently reads `users/{callerUid}` through the Admin SDK; only a profile whose role is exactly `admin` may proceed.
+- The function creates the teacher's Firebase Authentication account and the matching `users/{newUid}` Firestore profile with a server timestamp and a fixed `teacher` role. It accepts only bounded, recognized optional profile fields and never returns or stores the temporary password.
+- If profile creation fails after Auth account creation, the function attempts to delete the new Auth account to avoid leaving a half-created teacher.
+- Added an Admin Dashboard Manage action and a Teacher Directory add action that open the new Create Teacher Account form. The form invokes the callable function; the Flutter client does not create teacher Auth accounts.
+- Public signup now exposes and validates only the student role. The Firestore Rules self-create path also accepts only student profiles, so modified clients cannot self-provision teacher profiles.
+- Added callable-handler unit tests for unauthenticated/non-admin denial, missing admin profiles, invalid input, fixed teacher role/profile creation, and rollback. Added a separate GitHub Actions workflow for Functions tests and extended the Firestore Rules emulator test to reject self-created teacher profiles.
+- Deployment is a separate required step: deploy `createTeacherAccount` and the updated Firestore Rules to the intended Firebase project. Cloud Functions deployment generally requires Blaze billing and enabled Google Cloud APIs. Do not treat a passing CI run as proof that the callable is deployed or production billing is configured.
+- The temporary password is chosen by the administrator and must be shared securely with the teacher, who should change it after first sign-in. Email verification is set false; this app does not yet enforce verified email at login.
+- This feature does not edit, promote, disable or delete existing accounts. Live Firebase provisioning and physical-device navigation remain unverified.
