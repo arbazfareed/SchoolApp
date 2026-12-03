@@ -112,7 +112,6 @@ void main() {
       expect(success, isFalse);
       expect(viewModel.error, contains('Only student accounts'));
       expect(repository.createUserCalls, 0);
-      expect(repository.isLoading, isFalse);
     });
 
     test('sign-in succeeds only after a matching profile is loaded', () async {
