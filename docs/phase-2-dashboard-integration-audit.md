@@ -110,3 +110,11 @@ Track verified dashboard integration gaps after the admin identity and navigatio
 - Deployment is a separate required step: deploy `createTeacherAccount` and the updated Firestore Rules to the intended Firebase project. Cloud Functions deployment generally requires Blaze billing and enabled Google Cloud APIs. Do not treat a passing CI run as proof that the callable is deployed or production billing is configured.
 - The temporary password is chosen by the administrator and must be shared securely with the teacher, who should change it after first sign-in. Email verification is set false; this app does not yet enforce verified email at login.
 - This feature does not edit, promote, disable or delete existing accounts. Live Firebase provisioning and physical-device navigation remain unverified.
+
+
+## Secure teacher profile and account status management — implementation in progress
+- Teacher Profile now exposes admin-only edit controls for the teacher's name and recognized professional/contact fields. The client sends changes to `updateTeacherProfile`; the callable independently verifies admin role, validates an allowlist, and keeps role, email and UID protected.
+- The callable synchronizes Firebase Auth display name and Firestore profile data, with a best-effort rollback of the Auth display name if the profile write fails.
+- Admins can disable and reactivate teacher sign-in using `setTeacherAccountDisabled`. Firebase Authentication is updated server-side and the profile records `accountDisabled` plus a server timestamp. A failed profile write triggers a best-effort Auth-state rollback. Firestore Rules now gate teacher-only announcements, assignments, enrollments, attendance and marks with the profile's `accountDisabled` flag, protecting data even while an existing ID token remains unexpired.
+- Permanent deletion is deliberately excluded until dependent attendance, assignments and historical records have a documented retention/anonymization policy.
+- Node unit tests cover admin authorization, invalid/protected fields, profile update, disable/reactivate, missing/non-teacher profiles and rollback paths. CI must pass before merge; callable deployment and live app behavior remain separate verification steps.

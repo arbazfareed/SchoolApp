@@ -1,11 +1,11 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:cloud_functions/cloud_functions.dart';
 import 'package:flutter/material.dart';
 import 'package:school_system/presentation/widgets/Admin/Common/admin_bottom_nav.dart';
 import 'package:school_system/routes/app_routes.dart';
 
-/// Read-only details for a teacher profile. The document is re-read by ID and
-/// its role is checked again so stale directory data cannot display another
-/// account as a teacher.
+/// Admin-managed teacher profile. All privileged writes are performed by
+/// admin-checked callable functions; the client never edits roles or Auth state.
 class AdminTeacherProfileDetailsScreen extends StatelessWidget {
   final String teacherDocumentId;
 
@@ -52,6 +52,7 @@ class AdminTeacherProfileDetailsScreen extends StatelessWidget {
           final email = (data['email'] ?? '').toString().trim();
           final additional = data['additionalData'];
           final extra = additional is Map ? Map<String, dynamic>.from(additional) : <String, dynamic>{};
+          final isDisabled = data['accountDisabled'] == true;
 
           return ListView(
             padding: const EdgeInsets.all(16),
@@ -68,8 +69,28 @@ class AdminTeacherProfileDetailsScreen extends StatelessWidget {
                           textAlign: TextAlign.center,
                           style: Theme.of(context).textTheme.titleLarge),
                       const SizedBox(height: 6),
-                      const Chip(avatar: Icon(Icons.school_outlined, size: 18),
-                          label: Text('Teacher')),
+                      Chip(
+                        avatar: Icon(isDisabled ? Icons.pause_circle_outline : Icons.school_outlined, size: 18),
+                        label: Text(isDisabled ? 'Account disabled' : 'Teacher'),
+                      ),
+                      const SizedBox(height: 8),
+                      Wrap(
+                        alignment: WrapAlignment.center,
+                        spacing: 8,
+                        runSpacing: 8,
+                        children: [
+                          OutlinedButton.icon(
+                            onPressed: () => _editTeacher(context, teacherDocumentId, data),
+                            icon: const Icon(Icons.edit_outlined),
+                            label: const Text('Edit profile'),
+                          ),
+                          OutlinedButton.icon(
+                            onPressed: () => _changeAccountStatus(context, teacherDocumentId, isDisabled),
+                            icon: Icon(isDisabled ? Icons.check_circle_outline : Icons.block_outlined),
+                            label: Text(isDisabled ? 'Reactivate account' : 'Disable account'),
+                          ),
+                        ],
+                      ),
                     ],
                   ),
                 ),
@@ -83,6 +104,8 @@ class AdminTeacherProfileDetailsScreen extends StatelessWidget {
                     _formatDate(data['createdAt'])),
                 _row(context, Icons.login_outlined, 'Last login',
                     _formatDate(data['lastLoginAt'])),
+                _row(context, Icons.verified_user_outlined, 'Account status',
+                    isDisabled ? 'Disabled' : 'Active'),
               ]),
               const SizedBox(height: 16),
               _section(
@@ -103,6 +126,151 @@ class AdminTeacherProfileDetailsScreen extends StatelessWidget {
       ),
       bottomNavigationBar: const AdminBottomNav(currentRoute: AppRoutes.manageTeachers),
     );
+  }
+
+  static Future<void> _editTeacher(
+    BuildContext context,
+    String documentId,
+    Map<String, dynamic> profile,
+  ) async {
+    final existing = profile['additionalData'];
+    final extra = existing is Map ? Map<String, dynamic>.from(existing) : <String, dynamic>{};
+    final controllers = <String, TextEditingController>{
+      'fullName': TextEditingController(text: (profile['fullName'] ?? '').toString()),
+      for (final key in _detailLabels.keys)
+        key: TextEditingController(text: (extra[key] ?? profile[key] ?? '').toString()),
+    };
+    final formKey = GlobalKey<FormState>();
+    var saving = false;
+    try {
+      await showDialog<void>(
+        context: context,
+        builder: (dialogContext) => StatefulBuilder(
+          builder: (dialogContext, setDialogState) => AlertDialog(
+            title: const Text('Edit teacher profile'),
+            content: SizedBox(
+              width: 440,
+              child: SingleChildScrollView(
+                child: Form(
+                  key: formKey,
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      TextFormField(
+                        controller: controllers['fullName'],
+                        decoration: const InputDecoration(labelText: 'Full name'),
+                        validator: (value) {
+                          final text = (value ?? '').trim();
+                          return text.length < 2 || text.length > 50
+                              ? 'Enter 2–50 characters' : null;
+                        },
+                      ),
+                      for (final entry in _detailLabels.entries)
+                        TextFormField(
+                          controller: controllers[entry.key],
+                          maxLines: entry.key == 'address' ? 2 : 1,
+                          decoration: InputDecoration(labelText: entry.value),
+                        ),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+            actions: [
+              TextButton(
+                onPressed: saving ? null : () => Navigator.pop(dialogContext),
+                child: const Text('Cancel'),
+              ),
+              FilledButton(
+                onPressed: saving ? null : () async {
+                  if (!formKey.currentState!.validate()) return;
+                  setDialogState(() => saving = true);
+                  try {
+                    final payload = <String, dynamic>{
+                      'teacherDocumentId': documentId,
+                      for (final entry in controllers.entries)
+                        entry.key: entry.value.text.trim(),
+                    };
+                    await FirebaseFunctions.instanceFor(region: 'us-central1')
+                        .httpsCallable('updateTeacherProfile').call(payload);
+                    if (dialogContext.mounted) Navigator.pop(dialogContext);
+                    if (context.mounted) {
+                      ScaffoldMessenger.of(context).showSnackBar(
+                        const SnackBar(content: Text('Teacher profile updated.')),
+                      );
+                    }
+                  } on FirebaseFunctionsException catch (error) {
+                    setDialogState(() => saving = false);
+                    ScaffoldMessenger.of(dialogContext).showSnackBar(
+                      SnackBar(content: Text(error.message ?? 'Unable to update teacher profile.')),
+                    );
+                  } catch (_) {
+                    setDialogState(() => saving = false);
+                    ScaffoldMessenger.of(dialogContext).showSnackBar(
+                      const SnackBar(content: Text('Unable to update teacher profile.')),
+                    );
+                  }
+                },
+                child: saving
+                    ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2))
+                    : const Text('Save changes'),
+              ),
+            ],
+          ),
+        ),
+      );
+    } finally {
+      for (final controller in controllers.values) {
+        controller.dispose();
+      }
+    }
+  }
+
+  static Future<void> _changeAccountStatus(
+    BuildContext context,
+    String documentId,
+    bool currentlyDisabled,
+  ) async {
+    final action = currentlyDisabled ? 'reactivate' : 'disable';
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: Text(currentlyDisabled ? 'Reactivate teacher account?' : 'Disable teacher account?'),
+        content: Text(currentlyDisabled
+            ? 'This teacher will be able to sign in again.'
+            : 'This teacher will no longer be able to sign in. Their profile, assignments and historical records will be kept.'),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(dialogContext, false), child: const Text('Cancel')),
+          FilledButton(
+            onPressed: () => Navigator.pop(dialogContext, true),
+            child: Text(currentlyDisabled ? 'Reactivate' : 'Disable'),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true || !context.mounted) return;
+    try {
+      await FirebaseFunctions.instanceFor(region: 'us-central1')
+          .httpsCallable('setTeacherAccountDisabled')
+          .call({'teacherDocumentId': documentId, 'disabled': !currentlyDisabled});
+      if (context.mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Teacher account $action' + (currentlyDisabled ? 'd.' : 'd.'))),
+        );
+      }
+    } on FirebaseFunctionsException catch (error) {
+      if (context.mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text(error.message ?? 'Unable to $action teacher account.')),
+        );
+      }
+    } catch (_) {
+      if (context.mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Unable to $action teacher account.')),
+        );
+      }
+    }
   }
 
   static String _initials(String name) {

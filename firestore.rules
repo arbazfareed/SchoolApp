@@ -6,6 +6,12 @@ service cloud.firestore {
       return get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role;
     }
     function isAdmin() { return signedIn() && userRole() == 'admin'; }
+    // A disabled teacher may still hold an unexpired Firebase ID token.
+    // Check the profile flag on every teacher-scoped Firestore access.
+    function isActiveTeacher() {
+      return signedIn() && userRole() == 'teacher'
+        && get(/databases/$(database)/documents/users/$(request.auth.uid)).data.get('accountDisabled', false) == false;
+    }
     function validRole(role) { return role in ['student', 'teacher', 'admin']; }
     function validAnnouncement(data) {
       return data.keys().hasOnly(['title', 'message', 'audience', 'isUrgent', 'authorId', 'authorName', 'createdAt', 'updatedAt', 'isActive', 'additionalData'])
@@ -64,7 +70,10 @@ service cloud.firestore {
     }
     match /announcements/{announcementId} {
       allow read: if isAdmin() || (signedIn() && resource.data.isActive == true
-        && (resource.data.audience == 'all' || resource.data.audience == userRole() || resource.data.audience == userRole() + 's'));
+        && (resource.data.audience == 'all'
+          || (resource.data.audience in ['teacher', 'teachers'] && isActiveTeacher())
+          || (resource.data.audience in ['student', 'students'] && userRole() == 'student')
+          || (resource.data.audience in ['parent', 'parents'] && userRole() == 'parent')));
       allow create: if isAdmin() && validAnnouncement(request.resource.data)
         && request.resource.data.authorId == request.auth.uid
         && request.resource.data.isActive == true;
@@ -78,7 +87,7 @@ service cloud.firestore {
     function validEnrollment(data) { return data.keys().hasOnly(['studentId','courseId','class','section','active','createdAt','studentName','rollNumber']) && data.keys().hasAll(['studentId','courseId','class','section','active','createdAt','studentName','rollNumber']) && data.studentId is string && data.studentId.size()>0 && data.courseId is string && data.courseId.size()>0 && data.class is string && data.class.size()>0 && data.section is string && data.section.size()>0 && data.active is bool && data.createdAt is timestamp && data.studentName is string && data.studentName.size()>0 && data.studentName.size()<=120 && data.rollNumber is string && data.rollNumber.size()>0 && data.rollNumber.size()<=40; }
     function validAssignment(data) { return data.keys().hasOnly(['teacherId','courseId','class','section','active','createdAt']) && data.keys().hasAll(['teacherId','courseId','class','section','active','createdAt']) && data.teacherId is string && data.teacherId.size()>0 && data.courseId is string && data.courseId.size()>0 && data.class is string && data.class.size()>0 && data.section is string && data.section.size()>0 && data.active is bool && data.createdAt is timestamp; }
     match /courses/{courseId} { allow read: if isAdmin(); allow create: if isAdmin() && validCourse(request.resource.data); allow update: if isAdmin() && validCourse(request.resource.data) && request.resource.data.createdAt == resource.data.createdAt; allow delete: if isAdmin(); }
-    match /enrollments/{enrollmentId} { allow read: if isAdmin() || (signedIn() && userRole() == 'teacher' && attendanceAssignment(resource.data.courseId, resource.data.class, resource.data.section)); allow create: if isAdmin() && validEnrollment(request.resource.data); allow update: if isAdmin() && validEnrollment(request.resource.data) && request.resource.data.studentId == resource.data.studentId && request.resource.data.courseId == resource.data.courseId && request.resource.data.createdAt == resource.data.createdAt; allow delete: if isAdmin(); }
+    match /enrollments/{enrollmentId} { allow read: if isAdmin() || (isActiveTeacher() && attendanceAssignment(resource.data.courseId, resource.data.class, resource.data.section)); allow create: if isAdmin() && validEnrollment(request.resource.data); allow update: if isAdmin() && validEnrollment(request.resource.data) && request.resource.data.studentId == resource.data.studentId && request.resource.data.courseId == resource.data.courseId && request.resource.data.createdAt == resource.data.createdAt; allow delete: if isAdmin(); }
     function canonicalAssignmentId(data) { return data.courseId + '_' + data.class + '_' + data.section; }
     function validClassRegistry(data) {
       return data.keys().hasOnly(['className','sections','active','createdAt','updatedAt'])
@@ -94,12 +103,12 @@ service cloud.firestore {
       allow delete: if isAdmin();
     }
     match /course_assignments/{assignmentId} {
-      allow read: if isAdmin() || (signedIn() && resource.data.teacherId == request.auth.uid);
+      allow read: if isAdmin() || (isActiveTeacher() && resource.data.teacherId == request.auth.uid);
       allow create: if isAdmin() && validAssignment(request.resource.data) && assignmentId == canonicalAssignmentId(request.resource.data);
       allow update: if isAdmin() && validAssignment(request.resource.data) && assignmentId == canonicalAssignmentId(request.resource.data) && request.resource.data.courseId == resource.data.courseId && request.resource.data.class == resource.data.class && request.resource.data.section == resource.data.section && request.resource.data.createdAt == resource.data.createdAt;
       allow delete: if isAdmin();
     }
-    function attendanceAssignment(courseId, className, section) { let path = /databases/$(database)/documents/course_assignments/$(courseId + '_' + className + '_' + section); return signedIn() && exists(path) && get(path).data.teacherId == request.auth.uid && get(path).data.active == true; }
+    function attendanceAssignment(courseId, className, section) { let path = /databases/$(database)/documents/course_assignments/$(courseId + '_' + className + '_' + section); return isActiveTeacher() && exists(path) && get(path).data.teacherId == request.auth.uid && get(path).data.active == true; }
     function validAttendance(data) {
       return data.keys().hasOnly(['studentId','courseId','class','section','dateKey','status','markedBy','createdAt','updatedAt','note'])
         && data.keys().hasAll(['studentId','courseId','class','section','dateKey','status','markedBy','createdAt','updatedAt'])
@@ -121,14 +130,14 @@ service cloud.firestore {
         && get(enrollmentPath).data.section == data.section && get(enrollmentPath).data.active == true;
     }
     match /attendance_records/{recordId} {
-      allow read: if isAdmin() || (signedIn() && userRole() == 'teacher' && attendanceAssignment(resource.data.courseId, resource.data.class, resource.data.section)) || (signedIn() && userRole() == 'student' && resource.data.studentId == request.auth.uid);
+      allow read: if isAdmin() || (isActiveTeacher() && attendanceAssignment(resource.data.courseId, resource.data.class, resource.data.section)) || (signedIn() && userRole() == 'student' && resource.data.studentId == request.auth.uid);
       allow create: if validAttendance(request.resource.data) && recordId == attendanceRecordId(request.resource.data)
-        && activeEnrollment(request.resource.data) && (isAdmin() || (signedIn() && userRole() == 'teacher' && attendanceAssignment(request.resource.data.courseId, request.resource.data.class, request.resource.data.section)));
+        && activeEnrollment(request.resource.data) && (isAdmin() || (isActiveTeacher() && attendanceAssignment(request.resource.data.courseId, request.resource.data.class, request.resource.data.section)));
       allow update: if validAttendance(request.resource.data) && recordId == attendanceRecordId(request.resource.data)
         && request.resource.data.studentId == resource.data.studentId && request.resource.data.courseId == resource.data.courseId
         && request.resource.data.class == resource.data.class && request.resource.data.section == resource.data.section
         && request.resource.data.dateKey == resource.data.dateKey && request.resource.data.createdAt == resource.data.createdAt
-        && activeEnrollment(resource.data) && (isAdmin() || (signedIn() && userRole() == 'teacher' && attendanceAssignment(resource.data.courseId, resource.data.class, resource.data.section)));
+        && activeEnrollment(resource.data) && (isAdmin() || (isActiveTeacher() && attendanceAssignment(resource.data.courseId, resource.data.class, resource.data.section)));
       allow delete: if isAdmin();
     }
 
@@ -136,7 +145,7 @@ service cloud.firestore {
     function markEnrollment(data) { let p = /databases/$(database)/documents/enrollments/$(data.studentId + '_' + data.courseId); return exists(p) && get(p).data.active == true && get(p).data.class == data.class && get(p).data.section == data.section; }
     function validMark(data) { return data.keys().hasOnly(['studentId','courseId','class','section','assessmentId','assessmentTitle','assessmentType','teacherId','score','maxScore','date','createdAt','updatedAt']) && data.keys().hasAll(['studentId','courseId','class','section','assessmentId','assessmentTitle','assessmentType','teacherId','score','maxScore','date','createdAt','updatedAt']) && data.studentId is string && data.studentId.size()>0 && data.courseId is string && data.courseId.size()>0 && data.class is string && data.class.size()>0 && data.section is string && data.section.size()>0 && data.assessmentId is string && data.assessmentId.size()>0 && data.assessmentId.size()<=100 && data.assessmentTitle is string && data.assessmentTitle.size()>0 && data.assessmentTitle.size()<=200 && data.assessmentType is string && data.assessmentType.size()>0 && data.assessmentType.size()<=50 && data.teacherId == request.auth.uid && data.score is number && data.maxScore is number && data.maxScore>0 && data.score>=0 && data.score<=data.maxScore && data.date is timestamp && data.createdAt is timestamp && data.updatedAt is timestamp; }
     function markId(data) { return data.studentId + '_' + data.courseId + '_' + data.assessmentId; }
-    match /marks_records/{recordId} { allow read: if isAdmin() || (signedIn() && userRole() == 'student' && resource.data.studentId == request.auth.uid) || (signedIn() && userRole() == 'teacher' && attendanceAssignment(resource.data.courseId, resource.data.class, resource.data.section)); allow create: if signedIn() && userRole() == 'teacher' && validMark(request.resource.data) && recordId == markId(request.resource.data) && markAssignment(request.resource.data) && markEnrollment(request.resource.data); allow update: if signedIn() && userRole() == 'teacher' && validMark(request.resource.data) && recordId == markId(request.resource.data) && markAssignment(resource.data) && markEnrollment(resource.data) && request.resource.data.studentId == resource.data.studentId && request.resource.data.courseId == resource.data.courseId && request.resource.data.class == resource.data.class && request.resource.data.section == resource.data.section && request.resource.data.assessmentId == resource.data.assessmentId && request.resource.data.createdAt == resource.data.createdAt; allow delete: if isAdmin(); }
+    match /marks_records/{recordId} { allow read: if isAdmin() || (signedIn() && userRole() == 'student' && resource.data.studentId == request.auth.uid) || (isActiveTeacher() && attendanceAssignment(resource.data.courseId, resource.data.class, resource.data.section)); allow create: if isActiveTeacher() && validMark(request.resource.data) && recordId == markId(request.resource.data) && markAssignment(request.resource.data) && markEnrollment(request.resource.data); allow update: if isActiveTeacher() && validMark(request.resource.data) && recordId == markId(request.resource.data) && markAssignment(resource.data) && markEnrollment(resource.data) && request.resource.data.studentId == resource.data.studentId && request.resource.data.courseId == resource.data.courseId && request.resource.data.class == resource.data.class && request.resource.data.section == resource.data.section && request.resource.data.assessmentId == resource.data.assessmentId && request.resource.data.createdAt == resource.data.createdAt; allow delete: if isAdmin(); }
     // Unlisted collections are denied.
   }
 }
