@@ -1,6 +1,7 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/foundation.dart';
 import '../models/mark_record.dart';
+import '../utils/assessment_max_score_policy.dart';
 
 class MarksRepository {
   MarksRepository({FirebaseFirestore? firestore})
@@ -121,6 +122,21 @@ class MarksRepository {
     if (ids.length != validated.length) {
       throw ArgumentError('Student IDs must be unique and valid.');
     }
+
+    // An assessment has one shared maximum score. Check every saved
+    // student record, not only the students included in this partial save,
+    // so omitted score fields cannot leave mixed maximums behind.
+    final existingAssessment = await _marks
+        .where('courseId', isEqualTo: courseId.trim())
+        .where('class', isEqualTo: className.trim())
+        .where('section', isEqualTo: section.trim())
+        .where('assessmentId', isEqualTo: assessmentId.trim())
+        .get();
+    validateAssessmentMaxScoreConsistency(
+      requestedMaxScore: maxScore,
+      existingMaxScores: existingAssessment.docs
+          .map((doc) => doc.data()['maxScore']),
+    );
 
     final now = Timestamp.now();
     final refs = validated

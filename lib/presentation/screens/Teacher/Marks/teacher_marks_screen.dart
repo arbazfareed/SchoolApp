@@ -190,9 +190,18 @@ class _TeacherMarksScreenState extends State<TeacherMarksScreen> {
         const SizedBox(height: 12),
         TextField(
           controller: _max,
+          enabled: !hasExisting && !loading && !loadError && !_saving,
           keyboardType: const TextInputType.numberWithOptions(decimal: true),
           decoration: const InputDecoration(labelText: 'Maximum score', border: OutlineInputBorder()),
         ),
+        if (hasExisting)
+          const Padding(
+            padding: EdgeInsets.only(top: 6),
+            child: Text(
+              'The maximum score is locked because this assessment already has saved marks.',
+              style: TextStyle(fontSize: 12),
+            ),
+          ),
         const SizedBox(height: 12),
         ListTile(
           title: Text('Date: ${_date.toLocal().toString().split(' ')[0]}'),
@@ -338,7 +347,9 @@ class _TeacherMarksScreenState extends State<TeacherMarksScreen> {
     } catch (error) {
       _message(error is FormatException
           ? error.message.toString()
-          : 'Unable to save marks. Please verify your access and try again.');
+          : error is StateError
+              ? error.message.toString()
+              : 'Unable to save marks. Please verify your access and try again.');
     } finally {
       if (mounted) setState(() => _saving = false);
     }

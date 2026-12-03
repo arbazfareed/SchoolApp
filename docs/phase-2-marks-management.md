@@ -36,3 +36,10 @@ Rules constrain marks access to student's own records, admins, or assigned teach
 - Existing records with a missing or invalid `createdAt` fail with a clear format error instead of attempting a write that Firestore Rules will reject.
 - Added a Firestore Rules emulator regression test proving assigned teachers can correct a score without changing `createdAt`, and cannot change that immutable field.
 - No live Firebase deployment or physical-device test is claimed.
+## Keep assessment maximum scores consistent
+- A class assessment has one maximum score shared by every student's mark record.
+- Before a partial save, the repository checks all existing records for that course, class, section and assessment ID—not only students whose score fields were filled in.
+- If saved records already exist, a different maximum score is rejected so omitted students cannot retain an older maximum while edited students receive a new one.
+- The Teacher Marks Entry screen locks the maximum-score field after existing marks load and explains why; the repository enforces the same rule independently of the UI.
+- Added unit tests for matching maxima, attempted changes, inconsistent legacy records and invalid stored values.
+- No live Firebase or physical-device test is claimed.
