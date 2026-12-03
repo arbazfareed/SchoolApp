@@ -11,8 +11,8 @@ class AdminBottomNav extends StatelessWidget {
     final items = [
       {"icon": Icons.home, "label": "Home", "route": AppRoutes.adminDashboard},
       {"icon": Icons.school, "label": "Students", "route": AppRoutes.manageStudents},
-      // ✅ Now points to AssignTeacher
-      {"icon": Icons.group, "label": "Teachers", "route": AppRoutes.assignTeacher},
+      // Opens the teacher directory; assignment management remains in Manage.
+      {"icon": Icons.group, "label": "Teachers", "route": AppRoutes.manageTeachers},
       {"icon": Icons.class_, "label": "Classes", "route": AppRoutes.manageClasses},
       {"icon": Icons.assessment, "label": "Reports", "route": AppRoutes.reports},
     ];
