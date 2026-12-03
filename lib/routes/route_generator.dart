@@ -3,7 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:school_system/presentation/screens/Admin/Announcements/announcements_management_screen.dart';
 import 'package:school_system/presentation/screens/Admin/Reports/AttandanceReport/attendance_report.dart';
 import 'package:school_system/presentation/screens/Admin/Reports/StudentsReport/Student_Reports.dart';
-import 'package:school_system/presentation/screens/Admin/student_management/Student_List/student_list_screen.dart' hide StudentListScreen;
+import 'package:school_system/presentation/screens/Admin/student_management/Student_List/student_list_screen.dart' as admin_student_management;
 
 // Auth & Core
 import 'package:school_system/presentation/screens/Splash/splash_screen.dart';
@@ -139,7 +139,7 @@ class RouteGenerator {
     // Admin: Student Management
       case AppRoutes.manageStudents:
         return MaterialPageRoute(
-            builder: (_) => const StudentListScreen(classData: {}));
+            builder: (_) => const admin_student_management.StudentListScreen());
       case AppRoutes.addStudent:
         return MaterialPageRoute(builder: (_) => const AdminStudentRecordScreen());
       case AppRoutes.editStudent:
