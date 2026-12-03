@@ -2,7 +2,7 @@ const test = require("node:test");
 const assert = require("node:assert/strict");
 const { createTeacherAccountHandler } = require("../src/teacher_accounts");
 
-function harness({ callerRole = "admin", profileWriteFails = false } = {}) {
+function harness({ callerRole = "admin", profileWriteFails = false, directProfileExists = true, legacyCallerRole = null } = {}) {
   const calls = { created: [], deleted: [], profile: null };
   const auth = {
     async createUser(data) {
@@ -12,9 +12,13 @@ function harness({ callerRole = "admin", profileWriteFails = false } = {}) {
     async deleteUser(uid) { calls.deleted.push(uid); },
   };
   const firestore = {
+    collection(name) {
+      assert.equal(name, "users");
+      return { where() { return { limit() { return { async get() { return legacyCallerRole === null ? { empty: true, docs: [] } : { empty: false, docs: [{ data: () => ({ role: legacyCallerRole, uid: "admin-uid" }) }] }; } }; } }; };
+    },
     doc(path) {
       if (path === "users/admin-uid") {
-        return { async get() { return { exists: callerRole !== null, data: () => ({ role: callerRole }) }; } };
+        return { async get() { return { exists: directProfileExists && callerRole !== null, data: () => ({ role: callerRole }) }; } };
       }
       return {
         async create(data) {
@@ -52,6 +56,16 @@ test("rejects non-admin callers before creating an Auth account", async () => {
   const { handler, calls } = harness({ callerRole: "teacher" });
   await assert.rejects(handler(validRequest), { code: "permission-denied" });
   assert.equal(calls.created.length, 0);
+});
+
+test("authorizes legacy admin profiles whose document ID is not the Auth UID", async () => {
+  const { handler, calls } = harness({
+    directProfileExists: false,
+    legacyCallerRole: "admin",
+  });
+  const result = await handler(validRequest);
+  assert.equal(result.uid, "new-teacher-uid");
+  assert.equal(calls.created.length, 1);
 });
 
 test("rejects missing admin profiles", async () => {
