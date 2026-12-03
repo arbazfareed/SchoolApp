@@ -14,7 +14,27 @@ function harness({ callerRole = "admin", profileWriteFails = false, directProfil
   const firestore = {
     collection(name) {
       assert.equal(name, "users");
-      return { where() { return { limit() { return { async get() { return legacyCallerRole === null ? { empty: true, docs: [] } : { empty: false, docs: [{ data: () => ({ role: legacyCallerRole, uid: "admin-uid" }) }] }; } }; } }; };
+      return {
+        where(field, operator, value) {
+          assert.equal(field, "uid");
+          assert.equal(operator, "==");
+          assert.equal(value, "admin-uid");
+          return {
+            limit(count) {
+              assert.equal(count, 1);
+              return {
+                async get() {
+                  if (legacyCallerRole === null) return { empty: true, docs: [] };
+                  return {
+                    empty: false,
+                    docs: [{ data: () => ({ role: legacyCallerRole, uid: "admin-uid" }) }],
+                  };
+                },
+              };
+            },
+          };
+        },
+      };
     },
     doc(path) {
       if (path === "users/admin-uid") {
