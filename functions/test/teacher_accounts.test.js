@@ -73,7 +73,16 @@ test("validates name, email and temporary password before account creation", asy
   assert.equal(calls.created.length, 0);
 });
 
-test("creates an Auth account and matching teacher profile without trusting client role", async () => {
+test("rejects a client-supplied role field instead of trusting it", async () => {
+  const { handler, calls } = harness();
+  await assert.rejects(
+    handler({ ...validRequest, data: { ...validRequest.data, role: "admin" } }),
+    { code: "invalid-argument" },
+  );
+  assert.equal(calls.created.length, 0);
+});
+
+test("creates an Auth account and matching teacher profile with a fixed teacher role", async () => {
   const { handler, calls } = harness();
   const result = await handler(validRequest);
   assert.deepEqual(result, {
