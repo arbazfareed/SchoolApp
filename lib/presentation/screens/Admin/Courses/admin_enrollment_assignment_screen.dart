@@ -186,7 +186,6 @@ class _AdminEnrollmentAssignmentScreenState extends State<AdminEnrollmentAssignm
             ),
           ]))),
         ]);
-        });
       });
     }),
     bottomNavigationBar: const AdminBottomNav(currentRoute: AppRoutes.assignTeacher),
