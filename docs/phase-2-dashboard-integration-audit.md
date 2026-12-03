@@ -161,3 +161,12 @@ Track verified dashboard integration gaps after the admin identity and navigatio
 - The section editor uses the same unordered read and deterministic client-side sorting, and labels legacy records using their document IDs.
 - Legacy records that do not satisfy the canonical Firestore Rules schema are explicitly read-only in the section editor; the UI does not imply that section updates will succeed.
 - This is source-level behavior; deployed Rules, legacy production data, and physical-device navigation still require runtime verification.
+
+
+## Admin student registry pagination — legacy record compatibility
+- The paginated Student List query now orders by Firestore document ID instead of `createdAt`.
+- This prevents Firestore's `orderBy('createdAt')` behavior from silently excluding older student documents that do not contain that field.
+- Pagination remains bounded to 50 records plus one sentinel and uses the last document as the cursor; the stable document-ID ordering is deterministic across pages.
+- Trade-off: the list is now ordered by document ID, not newest-created first. Existing client-side search and filters still apply only to loaded pages.
+- Added Firestore Rules emulator coverage that seeds a student without `createdAt` and verifies it appears in the first page with no duplicates across the next page.
+- This does not migrate legacy documents or change report ordering. Live Firebase query behavior and device scrolling still require runtime verification.

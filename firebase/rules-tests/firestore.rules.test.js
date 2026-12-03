@@ -261,40 +261,39 @@ test("admin teacher directory supports bounded cursor pagination", async () => {
 });
 
 
-test("admin student registry pages are bounded, ordered and cursor-safe", async () => {
+test("admin student registry pagination includes legacy records without createdAt", async () => {
   await seedAdmin();
   await testEnv.withSecurityRulesDisabled(async context => {
     const db = context.firestore();
-    const dates = [
-      new Date("2026-03-03T00:00:00Z"),
-      new Date("2026-03-02T00:00:00Z"),
-      new Date("2026-03-01T00:00:00Z")
-    ];
-    for (let index = 0; index < dates.length; index++) {
-      await setDoc(doc(db, "students", `student-${index + 1}`),
-        validStudentPayload({
-          fullName: `Student ${index + 1}`,
-          rollNumber: String(index + 1).padStart(3, "0"),
-          createdAt: dates[index]
-        }));
-    }
+    const legacy = validStudentPayload({
+      fullName: "Legacy Student",
+      rollNumber: "000"
+    });
+    delete legacy.createdAt;
+    await setDoc(doc(db, "students/student-1"), legacy);
+    await setDoc(doc(db, "students/student-2"), validStudentPayload({
+      fullName: "Student 2", rollNumber: "002"
+    }));
+    await setDoc(doc(db, "students/student-3"), validStudentPayload({
+      fullName: "Student 3", rollNumber: "003"
+    }));
   });
 
   const adminDb = testEnv.authenticatedContext("admin", {
     email: "admin@example.com"
   }).firestore();
-  const firstPage = await assertSucceeds(getDocs(query(
+  const baseQuery = query(
     collection(adminDb, "students"),
-    orderBy("createdAt", "desc"),
-    limit(2)
-  )));
+    orderBy(documentId())
+  );
+  const firstPage = await assertSucceeds(getDocs(query(baseQuery, limit(2))));
   expect(firstPage.docs.map(snapshot => snapshot.id)).toEqual([
     "student-1", "student-2"
   ]);
+  expect(firstPage.docs[0].data()).not.toHaveProperty("createdAt");
 
   const secondPage = await assertSucceeds(getDocs(query(
-    collection(adminDb, "students"),
-    orderBy("createdAt", "desc"),
+    baseQuery,
     startAfter(firstPage.docs[firstPage.docs.length - 1]),
     limit(2)
   )));
