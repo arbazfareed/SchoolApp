@@ -31,6 +31,7 @@ class _FakeAuthRepository implements AuthRepository {
   );
   String? resetEmail;
   int signOutCalls = 0;
+  int createUserCalls = 0;
 
   @override
   Stream<User?> get authStateChanges => _authEvents.stream;
@@ -57,6 +58,7 @@ class _FakeAuthRepository implements AuthRepository {
     required String fullName,
     required String role,
   }) async {
+    createUserCalls++;
     activeUser = _FakeUser('test-uid', 'admin@example.com');
     return AuthResult.success(activeUser);
   }
@@ -96,6 +98,21 @@ void main() {
     tearDown(() async {
       viewModel.dispose();
       await repository.dispose();
+    });
+
+
+    test('public sign-up rejects teacher role before creating an Auth account', () async {
+      final success = await viewModel.signUp(
+        email: 'teacher@example.com',
+        password: 'not-a-real-password',
+        fullName: 'Teacher Example',
+        role: 'teacher',
+      );
+
+      expect(success, isFalse);
+      expect(viewModel.error, contains('Only student accounts'));
+      expect(repository.createUserCalls, 0);
+      expect(repository.isLoading, isFalse);
     });
 
     test('sign-in succeeds only after a matching profile is loaded', () async {
