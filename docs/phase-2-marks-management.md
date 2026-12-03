@@ -6,11 +6,18 @@ Fields: studentId, courseId, class, section, assessmentId, assessmentTitle, asse
 
 Rules constrain marks access to student's own records, admins, or assigned teacher. Teacher writes require active enrollment and assignment. Rules are not deployed by this PR.
 
-
 ## Student marks identity-link correction
-- The Student Marks screen previously queried `marks_records.studentId` using the Firebase Auth UID. Mark records use the school student document ID, which is not guaranteed to equal that UID (the same identity distinction already handled by Student Attendance).
-- The screen now resolves the signed-in UID through the admin-managed `student_auth_links/{authUid}` document before subscribing to marks. Missing links are shown as an actionable contact-admin state rather than a misleading empty marks list.
-- Firestore Rules now authorize a student to read only marks whose school student ID matches that student's own link. Admin and assigned active teacher access remain unchanged.
-- Added emulator coverage for linked student access, unrelated student denial, and unlinked student denial.
-- Existing student accounts must already have their student-auth link created by an administrator. Deploy the updated Firestore Rules before relying on this behavior in production; no live Firebase or device test is claimed.
-\n\n## Stable teacher assessment identity\n- Teacher marks entry previously generated a new timestamp-based assessment ID on every save. Retrying a save or correcting scores under the same assessment title/date created a second assessment rather than updating the existing mark documents.\n- Added a deterministic date/type/title assessment identifier and unit tests for repeat-save stability, normalization, separation by date/type, empty values and the Firestore rule length limit.\n- The stable ID makes retries idempotent for the same assessment identity. It does not load existing marks into the form; teachers still enter scores they intend to save.\n
+- The Student Marks screen resolves the signed-in UID through the admin-managed student_auth_links/{authUid} document before subscribing to marks.
+- Missing links are shown as an actionable contact-admin state rather than a misleading empty marks list.
+- Firestore Rules authorize a student to read only marks whose school student ID matches that student's own link. Existing accounts must already have a student-auth link created by an administrator.
+- Deploy the updated Firestore Rules before relying on this behavior in production; no live Firebase or device test is claimed.
+
+## Stable teacher assessment identity and editing
+- Teacher marks entry uses a deterministic date/type/title assessment ID. Re-saving the same assessment updates the existing per-student mark documents.
+- Entering the same assessment title, type and date subscribes to its existing class marks and pre-fills each enrolled student's score and the saved maximum score.
+- Teachers can correct scores and save against the same assessment ID. The form keeps entered scores after saving.
+- If existing marks cannot be read, score editing and saving are disabled so an unknown existing assessment is not overwritten blindly.
+- Changing title, type or date resets the score fields and loads records for the newly identified assessment.
+- Blank score fields are skipped by the existing partial-entry save contract; entering 0 records a zero score.
+- Added unit tests for mapping saved records to student score fields.
+- CI tests validate code and rules only; no live Firebase or physical-device behavior is claimed.
