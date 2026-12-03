@@ -14,7 +14,7 @@ From the repository root, after selecting the intended Firebase project:
 ```sh
 firebase use schoolapp-42aa5
 cd functions && npm install && cd ..
-firebase deploy --only functions:createTeacherAccount
+firebase deploy --only functions:createTeacherAccount,functions:updateTeacherProfile,functions:setTeacherAccountDisabled
 firebase deploy --only firestore:rules
 ```
 
@@ -23,5 +23,7 @@ The Functions package targets Node.js 22, which is a currently supported runtime
 ## Operational notes
 - The temporary password is supplied by the administrator and is not returned by the function or written to Firestore. Share it with the teacher through a secure channel and ask them to change it after first sign-in.
 - Email verification is initially false. The existing app does not yet enforce verified email as a login condition.
-- This implementation does not edit, disable, delete or promote existing accounts.
+- Admins can also edit teacher names and professional/contact details through the `updateTeacherProfile` callable. It validates an allowlist, keeps role/email/UID immutable, and synchronizes the Firebase Auth display name with the Firestore profile; if the profile write fails, it attempts to restore the previous Auth display name.
+- Admins can disable or reactivate existing teacher sign-in through `setTeacherAccountDisabled`. The callable checks admin role, updates Firebase Authentication and records the status/timestamp in the profile; it attempts to restore the prior Auth state if the Firestore status write fails.
+- Account deletion is intentionally not provided: teacher attendance, assignments and historical records may reference the account. A future deletion workflow must first define safe retention/anonymization and dependency handling.
 - CI tests the callable handler with mocked Firebase Admin dependencies and runs Firestore Rules emulator tests. A successful CI run does not prove that the callable has been deployed or that production Firebase billing/configuration is ready.
