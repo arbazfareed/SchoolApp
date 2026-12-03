@@ -71,7 +71,7 @@ class StudentRepository {
     final linked = await _firestore.collection('student_auth_links').get();
     final linkedToOtherStudent = <String>{};
     for (final doc in linked.docs) {
-      if (doc.id != schoolStudentId && doc.data()['studentId'] != schoolStudentId) {
+      if (doc.data()['studentId'] != schoolStudentId) {
         linkedToOtherStudent.add(doc.id);
       }
     }
