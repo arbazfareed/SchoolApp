@@ -26,6 +26,7 @@ class _AttendanceReportScreenState extends State<AttendanceReportScreen> {
   String? _error;
   final _requestGuard = ReportRequestGuard();
   String? _reportScope;
+  bool _hasGeneratedReport = false;
 
   AttendanceReportRange get _range => AttendanceReportRange(period: _period, anchor: _anchor);
   DateTime get _start => _range.start;
@@ -36,6 +37,7 @@ class _AttendanceReportScreenState extends State<AttendanceReportScreen> {
     setState(() {
       _records = [];
       _reportScope = null;
+      _hasGeneratedReport = false;
       _error = null;
       _loading = false;
     });
@@ -44,7 +46,7 @@ class _AttendanceReportScreenState extends State<AttendanceReportScreen> {
   Future<void> _load() async {
     final request = _requestGuard.begin();
     if (_classController.text.trim().isEmpty || _sectionController.text.trim().isEmpty) {
-      setState(() { _error = 'Enter class and section.'; _records = []; _reportScope = null; _loading = false; });
+      setState(() { _error = 'Enter class and section.'; _records = []; _reportScope = null; _hasGeneratedReport = false; _loading = false; });
       return;
     }
     final className = _classController.text.trim();
@@ -52,15 +54,16 @@ class _AttendanceReportScreenState extends State<AttendanceReportScreen> {
     final courseId = _courseController.text.trim().isEmpty ? null : _courseController.text.trim();
     final start = _start;
     final end = _end;
-    setState(() { _loading = true; _error = null; _records = []; _reportScope = null; });
+    setState(() { _loading = true; _error = null; _records = []; _reportScope = null; _hasGeneratedReport = false; });
     try {
       final rows = await _repo.classRange(className: className, section: section, start: start, end: end, courseId: courseId);
       if (mounted && _requestGuard.isCurrent(request)) setState(() {
         _records = rows;
+        _hasGeneratedReport = true;
         _reportScope = '$className / $section${courseId == null ? '' : ' / $courseId'} • ${AttendanceRecord.dateKeyFor(start)} — ${AttendanceRecord.dateKeyFor(end)}';
       });
     } catch (error) {
-      if (mounted && _requestGuard.isCurrent(request)) setState(() { _error = 'Could not load report: $error'; _records = []; });
+      if (mounted && _requestGuard.isCurrent(request)) setState(() { _error = 'Could not load report: $error'; _records = []; _hasGeneratedReport = false; });
     } finally {
       if (mounted && _requestGuard.isCurrent(request)) setState(() => _loading = false);
     }
@@ -95,7 +98,7 @@ class _AttendanceReportScreenState extends State<AttendanceReportScreen> {
   }
   Future<void> _selectDate() async {
     final selected = await showDatePicker(context: context, initialDate: _anchor, firstDate: DateTime(2000), lastDate: DateTime(2100));
-    if (selected != null && mounted) setState(() { _anchor = selected; _requestGuard.invalidate(); _records = []; _reportScope = null; _error = null; _loading = false; });
+    if (selected != null && mounted) setState(() { _anchor = selected; _requestGuard.invalidate(); _records = []; _reportScope = null; _hasGeneratedReport = false; _error = null; _loading = false; });
   }
   @override
   void dispose() {
@@ -117,14 +120,15 @@ class _AttendanceReportScreenState extends State<AttendanceReportScreen> {
         const SizedBox(height: 10),
         TextField(controller: _courseController, onChanged: (_) => _invalidateReport(), decoration: const InputDecoration(labelText: 'Course ID (optional)', border: OutlineInputBorder())),
         const SizedBox(height: 12),
-        Wrap(spacing: 8, children: ['Daily','Weekly','Monthly','Yearly'].map((period) => ChoiceChip(label: Text(period), selected: _period == period, onSelected: (selected) { if (selected) setState(() { _period = period; _requestGuard.invalidate(); _records = []; _reportScope = null; _error = null; _loading = false; }); })).toList()),
+        Wrap(spacing: 8, children: ['Daily','Weekly','Monthly','Yearly'].map((period) => ChoiceChip(label: Text(period), selected: _period == period, onSelected: (selected) { if (selected) setState(() { _period = period; _requestGuard.invalidate(); _records = []; _reportScope = null; _hasGeneratedReport = false; _error = null; _loading = false; }); })).toList()),
         const SizedBox(height: 12),
         OutlinedButton.icon(onPressed: _selectDate, icon: const Icon(Icons.calendar_month), label: Text('Anchor: ${AttendanceRecord.dateKeyFor(_anchor)}')),
         const SizedBox(height: 8),
         FilledButton.icon(onPressed: _loading ? null : _load, icon: const Icon(Icons.search), label: const Text('Generate report')),
         if (_loading) const Padding(padding: EdgeInsets.all(16), child: Center(child: CircularProgressIndicator())),
         if (_error != null) Text(_error!, style: TextStyle(color: Theme.of(context).colorScheme.error)),
-        if (!_loading && _records.isEmpty && _error == null) const Padding(padding: EdgeInsets.only(top: 12), child: Text('Generate a report to see attendance records.')),
+        if (!_loading && _records.isEmpty && _error == null && _hasGeneratedReport) const Padding(padding: EdgeInsets.only(top: 12), child: Text('No attendance records found for this class, section, course and date range.')),
+        if (!_loading && !_hasGeneratedReport && _records.isEmpty && _error == null) const Padding(padding: EdgeInsets.only(top: 12), child: Text('Generate a report to see attendance records.')),
         if (_records.isNotEmpty)
           Card(child: Padding(padding: const EdgeInsets.all(16), child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
             if (_reportScope != null) Text('Scope: $_reportScope'),
