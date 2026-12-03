@@ -32,7 +32,17 @@ class _StudentAttendanceScreenState extends State<StudentAttendanceScreen> with 
   void _load(String uid) {
     if (_uid == uid) return;
     _uid = uid;
-    _future = _repository.studentHistory(uid);
+    _future = _loadAttendance(uid);
+  }
+
+  Future<List<AttendanceRecord>> _loadAttendance(String authUid) async {
+    final studentId = await _repository.studentIdForAuthUid(authUid);
+    if (studentId == null) {
+      throw StateError(
+        'Your school student record is not linked to this login. Please contact the school administrator.',
+      );
+    }
+    return _repository.studentHistory(studentId);
   }
 
   @override
@@ -53,7 +63,7 @@ class _StudentAttendanceScreenState extends State<StudentAttendanceScreen> with 
               if (snapshot.connectionState == ConnectionState.waiting) {
                 return const Center(child: CircularProgressIndicator());
               }
-              if (snapshot.hasError) return _error(user.uid);
+              if (snapshot.hasError) return _error(user.uid, snapshot.error);
               final records = snapshot.data ?? [];
               if (records.isEmpty) return _empty(theme);
               records.sort((a, b) => b.dateKey.compareTo(a.dateKey));
@@ -216,7 +226,7 @@ class _StudentAttendanceScreenState extends State<StudentAttendanceScreen> with 
     ),
   );
 
-  Widget _error(String uid) => Center(
+  Widget _error(String uid, Object? error) => Center(
     child: Padding(
       padding: const EdgeInsets.all(24),
       child: Column(
@@ -224,9 +234,14 @@ class _StudentAttendanceScreenState extends State<StudentAttendanceScreen> with 
         children: [
           const Icon(Icons.cloud_off, size: 48),
           const SizedBox(height: 12),
-          const Text('Unable to load attendance. Check your connection and try again.', textAlign: TextAlign.center),
+          Text(
+            error is StateError
+                ? error.message.toString().replaceFirst('Bad state: ', '')
+                : 'Unable to load attendance. Check your connection and try again.',
+            textAlign: TextAlign.center,
+          ),
           const SizedBox(height: 12),
-          ElevatedButton(onPressed: () => setState(() => _future = _repository.studentHistory(uid)), child: const Text('Retry')),
+          ElevatedButton(onPressed: () => setState(() => _future = _loadAttendance(uid)), child: const Text('Retry')),
         ],
       ),
     ),
