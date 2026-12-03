@@ -192,6 +192,8 @@ class RouteGenerator {
         return MaterialPageRoute(builder: (_) => const ReportsScreen());
       case AppRoutes.attendanceReport:
         return MaterialPageRoute(builder: (_) => const AttendanceReportScreen());
+      case AppRoutes.absenceFollowUp:
+        return MaterialPageRoute(builder: (_) => const AdminAbsenceFollowUpScreen());
       case AppRoutes.studentReport:
         return MaterialPageRoute(builder: (_) => const StudentReportScreen());
       case AppRoutes.settings:
