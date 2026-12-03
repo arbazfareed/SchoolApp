@@ -324,3 +324,33 @@ test("admin enrollment student picker reads bounded class-scoped pages", async (
   expect(secondPage.docs.map((snapshot) => snapshot.id)).toEqual(["grade1-c"]);
   expect([...firstPage.docs, ...secondPage.docs].every((snapshot) => snapshot.data().class === "Grade 1")).toBe(true);
 });
+
+
+test("students can read marks through their admin-managed school student link only", async () => {
+  await seedUser("auth-student", "student");
+  await seedUser("other-student", "student");
+  await testEnv.withSecurityRulesDisabled(async context => {
+    const db = context.firestore();
+    await setDoc(doc(db, "student_auth_links/auth-student"), {
+      studentId: "school-student-42", linkedAt: new Date(), linkedBy: "admin"
+    });
+    await setDoc(doc(db, "marks_records/school-student-42_math_exam-1"), {
+      studentId: "school-student-42", courseId: "math", class: "Grade 5", section: "A",
+      assessmentId: "exam-1", assessmentTitle: "Midterm", assessmentType: "exam",
+      teacherId: "teacher-1", score: 42, maxScore: 50, date: new Date(),
+      createdAt: new Date(), updatedAt: new Date()
+    });
+    await setDoc(doc(db, "marks_records/other-school-student_math_exam-1"), {
+      studentId: "other-school-student", courseId: "math", class: "Grade 5", section: "A",
+      assessmentId: "exam-1", assessmentTitle: "Midterm", assessmentType: "exam",
+      teacherId: "teacher-1", score: 40, maxScore: 50, date: new Date(),
+      createdAt: new Date(), updatedAt: new Date()
+    });
+  });
+  const linkedDb = testEnv.authenticatedContext("auth-student").firestore();
+  const unlinkedDb = testEnv.authenticatedContext("other-student").firestore();
+  await assertSucceeds(getDoc(doc(linkedDb, "marks_records/school-student-42_math_exam-1")));
+  await assertFails(getDoc(doc(linkedDb, "marks_records/other-school-student_math_exam-1")));
+  await assertFails(getDoc(doc(unlinkedDb, "marks_records/school-student-42_math_exam-1")));
+  await assertFails(getDoc(doc(unlinkedDb, "marks_records/other-school-student_math_exam-1")));
+});
