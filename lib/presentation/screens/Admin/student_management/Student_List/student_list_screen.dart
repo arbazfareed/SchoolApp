@@ -231,7 +231,7 @@ class _StudentListScreenState extends State<StudentListScreen> {
 
     final filteredStudents = _getFilteredStudents(viewModel.students);
 
-    if (filteredStudents.isEmpty) {
+    if (filteredStudents.isEmpty && !viewModel.hasMoreStudents) {
       return _buildEmptyState();
     }
 
@@ -239,10 +239,48 @@ class _StudentListScreenState extends State<StudentListScreen> {
       onRefresh: () async => _loadStudents(),
       child: ListView.builder(
         padding: const EdgeInsets.all(16),
-        itemCount: filteredStudents.length,
+        physics: const AlwaysScrollableScrollPhysics(),
+        itemCount: filteredStudents.length + 1,
         itemBuilder: (context, index) {
-          return _buildStudentCard(filteredStudents[index], theme);
+          if (index < filteredStudents.length) {
+            return _buildStudentCard(filteredStudents[index], theme);
+          }
+          return _buildPaginationFooter(viewModel, filteredStudents.isEmpty);
         },
+      ),
+    );
+  }
+
+  Widget _buildPaginationFooter(StudentViewModel viewModel, bool noMatches) {
+    if (!viewModel.hasMoreStudents && !viewModel.isLoadingMore &&
+        viewModel.loadMoreError == null) {
+      return const SizedBox(height: 8);
+    }
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 16),
+      child: Column(
+        children: [
+          if (noMatches)
+            const Padding(
+              padding: EdgeInsets.only(bottom: 12),
+              child: Text(
+                'No matches in the loaded records. Load more to search additional students.',
+                textAlign: TextAlign.center,
+              ),
+            ),
+          if (viewModel.loadMoreError != null)
+            Text(viewModel.loadMoreError!, textAlign: TextAlign.center),
+          if (viewModel.isLoadingMore)
+            const CircularProgressIndicator()
+          else if (viewModel.hasMoreStudents)
+            OutlinedButton.icon(
+              onPressed: viewModel.loadMoreStudents,
+              icon: const Icon(Icons.expand_more),
+              label: const Text('Load more students'),
+            )
+          else
+            const Text('All students loaded'),
+        ],
       ),
     );
   }
