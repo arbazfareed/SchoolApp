@@ -148,18 +148,26 @@ class _AdminAbsenceFollowUpScreenState extends State<AdminAbsenceFollowUpScreen>
     if (uid == null) return;
     try {
       final ref = _db.collection('absence_followups').doc('${entry.studentId}_$_dateKey');
-      await ref.set({
-        'studentId': entry.studentId,
-        'class': entry.className,
-        'section': entry.section,
-        'dateKey': _dateKey,
+      final existing = await ref.get();
+      final callFields = {
         'called': true,
         'reason': reason.trim(),
         'calledAt': FieldValue.serverTimestamp(),
         'calledBy': uid,
         'updatedAt': FieldValue.serverTimestamp(),
-        'createdAt': FieldValue.serverTimestamp(),
-      }, SetOptions(merge: true));
+      };
+      if (existing.exists) {
+        await ref.update(callFields);
+      } else {
+        await ref.set({
+          'studentId': entry.studentId,
+          'class': entry.className,
+          'section': entry.section,
+          'dateKey': _dateKey,
+          ...callFields,
+          'createdAt': FieldValue.serverTimestamp(),
+        });
+      }
       await _load();
     } catch (error) {
       if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Could not save call details: $error')));
