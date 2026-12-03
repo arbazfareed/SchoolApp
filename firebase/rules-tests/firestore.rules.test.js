@@ -202,6 +202,24 @@ test("assigned teachers can correct marks only when createdAt remains immutable"
     maxScore: 60, updatedAt: new Date("2026-10-02T09:00:00.000Z")
   }));
 
+  // Assessment identity and authorship metadata cannot be rewritten on one student's record.
+  await assertFails(updateDoc(markRef, {
+    assessmentTitle: "Changed title",
+    updatedAt: new Date("2026-10-02T09:00:00.000Z")
+  }));
+  await assertFails(updateDoc(markRef, {
+    assessmentType: "quiz",
+    updatedAt: new Date("2026-10-02T09:00:00.000Z")
+  }));
+  await assertFails(updateDoc(markRef, {
+    date: new Date("2026-10-05T08:00:00.000Z"),
+    updatedAt: new Date("2026-10-02T09:00:00.000Z")
+  }));
+  await assertFails(updateDoc(markRef, {
+    teacherId: "anotherTeacher",
+    updatedAt: new Date("2026-10-02T09:00:00.000Z")
+  }));
+
   // Replacing createdAt, as the old repository implementation did, is denied.
   await assertFails(updateDoc(markRef, {
     score: 45, createdAt: new Date("2026-10-03T08:00:00.000Z"),
