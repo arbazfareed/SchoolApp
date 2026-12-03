@@ -178,27 +178,8 @@ service cloud.firestore {
         && request.resource.data.studentId is string && request.resource.data.studentId.size()>0
         && request.resource.data.class is string && request.resource.data.class.size()>0
         && request.resource.data.section is string && request.resource.data.section.size()>0
-        && request.resource.data.dateKey is string && request.resource.data.dateKey.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}
-        && request.resource.data.called == true
-        && request.resource.data.reason is string && request.resource.data.reason.size()>0 && request.resource.data.reason.size()<=500
-        && request.resource.data.calledAt is timestamp && request.resource.data.calledBy == request.auth.uid
-        && request.resource.data.createdAt is timestamp && request.resource.data.updatedAt is timestamp;
-      allow update: if isAdmin()
-        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['called','reason','calledAt','calledBy','updatedAt'])
-        && request.resource.data.studentId == resource.data.studentId
-        && request.resource.data.class == resource.data.class
-        && request.resource.data.section == resource.data.section
-        && request.resource.data.dateKey == resource.data.dateKey
-        && request.resource.data.called == true
-        && request.resource.data.reason is string && request.resource.data.reason.size()>0 && request.resource.data.reason.size()<=500
-        && request.resource.data.calledAt is timestamp
-        && request.resource.data.calledBy == request.auth.uid
-        && request.resource.data.updatedAt is timestamp;
-      allow delete: if isAdmin();
-    }
-    // Unlisted collections are denied.
-  }
-})
+        && request.resource.data.dateKey is string
+        && request.resource.data.dateKey.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$')
         && request.resource.data.called == true
         && request.resource.data.reason is string && request.resource.data.reason.size()>0 && request.resource.data.reason.size()<=500
         && request.resource.data.calledAt is timestamp && request.resource.data.calledBy == request.auth.uid
