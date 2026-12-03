@@ -197,6 +197,11 @@ test("assigned teachers can correct marks only when createdAt remains immutable"
     score: 42, updatedAt: new Date("2026-10-02T08:00:00.000Z")
   }));
 
+  // Changing the assessment denominator is denied even if a client bypasses the app UI.
+  await assertFails(updateDoc(markRef, {
+    maxScore: 60, updatedAt: new Date("2026-10-02T09:00:00.000Z")
+  }));
+
   // Replacing createdAt, as the old repository implementation did, is denied.
   await assertFails(updateDoc(markRef, {
     score: 45, createdAt: new Date("2026-10-03T08:00:00.000Z"),

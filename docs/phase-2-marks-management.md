@@ -43,3 +43,8 @@ Rules constrain marks access to student's own records, admins, or assigned teach
 - The Teacher Marks Entry screen locks the maximum-score field after existing marks load and explains why; the repository enforces the same rule independently of the UI.
 - Added unit tests for matching maxima, attempted changes, inconsistent legacy records and invalid stored values.
 - No live Firebase or physical-device test is claimed.
+
+## Enforce maximum-score immutability in Firestore Rules
+- Teacher updates to an existing mark record must preserve its `maxScore`; a client cannot bypass the Teacher Marks Entry lock or repository validation by writing directly to Firestore.
+- The rules emulator regression test confirms score corrections remain allowed when the maximum is unchanged, while attempts to change the maximum are denied.
+- Firestore Rules deployment is required before this protection applies to the live project. No live Firebase or physical-device test is claimed.
