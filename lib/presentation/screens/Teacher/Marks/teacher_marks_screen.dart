@@ -1,8 +1,10 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
+import 'package:school_system/data/models/mark_record.dart';
 import 'package:school_system/data/repositories/course_repository.dart';
-import 'package:school_system/data/utils/assessment_identifier.dart';
 import 'package:school_system/data/repositories/marks_repository.dart';
+import 'package:school_system/data/utils/assessment_identifier.dart';
+import 'package:school_system/data/utils/assessment_score_prefill.dart';
 import 'package:school_system/presentation/viewmodels/auth_viewmodel.dart';
 
 class TeacherMarksScreen extends StatefulWidget {
@@ -20,6 +22,8 @@ class _TeacherMarksScreenState extends State<TeacherMarksScreen> {
   final Map<String, TextEditingController> _scores = {};
   bool _saving = false;
   DateTime _date = DateTime.now();
+  String? _loadedAssessmentId;
+  bool _lookupRequested = false;
 
   @override
   void dispose() {
@@ -30,6 +34,40 @@ class _TeacherMarksScreenState extends State<TeacherMarksScreen> {
       controller.dispose();
     }
     super.dispose();
+  }
+
+  String? get _currentAssessmentId {
+    if (_title.text.trim().isEmpty || _type.text.trim().isEmpty) return null;
+    try {
+      return assessmentIdentifier(title: _title.text, type: _type.text, date: _date);
+    } on ArgumentError {
+      return null;
+    }
+  }
+
+  void _assessmentDetailsChanged() {
+    setState(() {
+      _loadedAssessmentId = null;
+      _lookupRequested = false;
+      for (final controller in _scores.values) {
+        controller.clear();
+      }
+    });
+  }
+
+  void _loadExistingScores(String assessmentId, List<MarkRecord> records) {
+    if (_loadedAssessmentId == assessmentId) return;
+    _loadedAssessmentId = assessmentId;
+    for (final controller in _scores.values) {
+      controller.clear();
+    }
+    final scores = assessmentScoresByStudent(records);
+    for (final entry in scores.entries) {
+      _scores.putIfAbsent(entry.key, TextEditingController.new).text = entry.value;
+    }
+    if (records.isNotEmpty) {
+      _max.text = records.first.maxScore.toString();
+    }
   }
 
   @override
@@ -69,72 +107,183 @@ class _TeacherMarksScreenState extends State<TeacherMarksScreen> {
           }
           for (final student in students) {
             final id = (student['studentId'] ?? '').toString();
-            _scores.putIfAbsent(id, () => TextEditingController());
+            if (id.isNotEmpty) {
+              _scores.putIfAbsent(id, TextEditingController.new);
+            }
           }
 
-          return ListView(
-            padding: const EdgeInsets.all(16),
-            children: [
-              TextField(
-                controller: _title,
-                decoration: const InputDecoration(labelText: 'Assessment title', border: OutlineInputBorder()),
-              ),
-              const SizedBox(height: 12),
-              TextField(
-                controller: _type,
-                decoration: const InputDecoration(labelText: 'Assessment type (Quiz, Exam, etc.)', border: OutlineInputBorder()),
-              ),
-              const SizedBox(height: 12),
-              TextField(
-                controller: _max,
-                keyboardType: const TextInputType.numberWithOptions(decimal: true),
-                decoration: const InputDecoration(labelText: 'Maximum score', border: OutlineInputBorder()),
-              ),
-              const SizedBox(height: 12),
-              ListTile(
-                title: Text('Date: ${_date.toLocal().toString().split(' ')[0]}'),
-                trailing: const Icon(Icons.calendar_month),
-                onTap: () async {
-                  final picked = await showDatePicker(
-                    context: context,
-                    initialDate: _date,
-                    firstDate: DateTime(2000),
-                    lastDate: DateTime.now().add(const Duration(days: 365)),
-                  );
-                  if (picked != null && mounted) setState(() => _date = picked);
-                },
-              ),
-              const Divider(),
-              Text('Student scores', style: Theme.of(context).textTheme.titleLarge),
-              ...students.map((student) {
-                final id = (student['studentId'] ?? '').toString();
-                return Card(
-                  child: ListTile(
-                    title: Text((student['studentName'] ?? 'Student').toString()),
-                    subtitle: Text('Roll: ${student['rollNumber'] ?? '—'}'),
-                    trailing: SizedBox(
-                      width: 100,
-                      child: TextField(
-                        controller: _scores[id],
-                        keyboardType: const TextInputType.numberWithOptions(decimal: true),
-                        decoration: const InputDecoration(labelText: 'Score', border: OutlineInputBorder()),
-                      ),
-                    ),
-                  ),
-                );
-              }),
-              const SizedBox(height: 16),
-              FilledButton.icon(
-                onPressed: _saving ? null : () => _save(teacher, course, cls, section, students),
-                icon: _saving
-                    ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2))
-                    : const Icon(Icons.save),
-                label: Text(_saving ? 'Saving...' : 'Save marks for class'),
-              ),
-            ],
+          final assessmentId = _lookupRequested ? _currentAssessmentId : null;
+          if (assessmentId == null) {
+            return _buildForm(
+              teacher: teacher,
+              course: course,
+              cls: cls,
+              section: section,
+              students: students,
+              assessmentId: null,
+              marks: const [],
+              loading: false,
+              loadError: false,
+            );
+          }
+
+          return StreamBuilder<List<MarkRecord>>(
+            key: ValueKey(assessmentId),
+            stream: MarksRepository().watchClassMarks(
+              courseId: course,
+              className: cls,
+              section: section,
+              assessmentId: assessmentId,
+            ),
+            builder: (context, marksSnapshot) {
+              final loading = marksSnapshot.connectionState == ConnectionState.waiting &&
+                  !marksSnapshot.hasData;
+              final loadError = marksSnapshot.hasError;
+              final records = marksSnapshot.data ?? const <MarkRecord>[];
+              if (!loading && !loadError && marksSnapshot.hasData) {
+                _loadExistingScores(assessmentId, records);
+              }
+              return _buildForm(
+                teacher: teacher,
+                course: course,
+                cls: cls,
+                section: section,
+                students: students,
+                assessmentId: assessmentId,
+                marks: records,
+                loading: loading,
+                loadError: loadError,
+              );
+            },
           );
         },
       ),
+    );
+  }
+
+  Widget _buildForm({
+    required String teacher,
+    required String course,
+    required String cls,
+    required String section,
+    required List<Map<String, dynamic>> students,
+    required String? assessmentId,
+    required List<MarkRecord> marks,
+    required bool loading,
+    required bool loadError,
+  }) {
+    final hasExisting = marks.isNotEmpty;
+    return ListView(
+      padding: const EdgeInsets.all(16),
+      children: [
+        TextField(
+          controller: _title,
+          onChanged: (_) => _assessmentDetailsChanged(),
+          decoration: const InputDecoration(labelText: 'Assessment title', border: OutlineInputBorder()),
+        ),
+        const SizedBox(height: 12),
+        TextField(
+          controller: _type,
+          onChanged: (_) => _assessmentDetailsChanged(),
+          decoration: const InputDecoration(labelText: 'Assessment type (Quiz, Exam, etc.)', border: OutlineInputBorder()),
+        ),
+        const SizedBox(height: 12),
+        TextField(
+          controller: _max,
+          keyboardType: const TextInputType.numberWithOptions(decimal: true),
+          decoration: const InputDecoration(labelText: 'Maximum score', border: OutlineInputBorder()),
+        ),
+        const SizedBox(height: 12),
+        ListTile(
+          title: Text('Date: ${_date.toLocal().toString().split(' ')[0]}'),
+          trailing: const Icon(Icons.calendar_month),
+          onTap: () async {
+            final picked = await showDatePicker(
+              context: context,
+              initialDate: _date,
+              firstDate: DateTime(2000),
+              lastDate: DateTime.now().add(const Duration(days: 365)),
+            );
+            if (picked != null && mounted) {
+              setState(() {
+                _date = picked;
+                _loadedAssessmentId = null;
+                _lookupRequested = false;
+                for (final controller in _scores.values) {
+                  controller.clear();
+                }
+              });
+            }
+          },
+        ),
+        const Divider(),
+        if (assessmentId == null)
+          Text(
+            _currentAssessmentId == null
+                ? 'Enter an assessment title and type, then load saved marks.'
+                : 'Load this assessment to check for previously saved scores.',
+          )
+        else if (loading)
+          const LinearProgressIndicator()
+        else if (loadError)
+          const Text(
+            'Could not load existing marks. Saving is disabled to avoid overwriting an assessment without checking its current scores.',
+            style: TextStyle(color: Colors.red),
+          )
+        else
+          Text(
+            hasExisting
+                ? 'Existing assessment loaded — edit scores and save your changes.'
+                : 'No saved marks found for this assessment. Enter scores below.',
+            style: TextStyle(color: hasExisting ? Colors.green.shade700 : null),
+          ),
+        const SizedBox(height: 8),
+        OutlinedButton.icon(
+          onPressed: _currentAssessmentId == null || loading || _saving
+              ? null
+              : () {
+                  setState(() {
+                    _lookupRequested = true;
+                    _loadedAssessmentId = null;
+                    for (final controller in _scores.values) {
+                      controller.clear();
+                    }
+                  });
+                },
+          icon: const Icon(Icons.manage_search),
+          label: const Text('Load existing marks'),
+        ),
+        const SizedBox(height: 12),
+        Text('Student scores', style: Theme.of(context).textTheme.titleLarge),
+        ...students.map((student) {
+          final id = (student['studentId'] ?? '').toString();
+          return Card(
+            child: ListTile(
+              title: Text((student['studentName'] ?? 'Student').toString()),
+              subtitle: Text('Roll: ${student['rollNumber'] ?? '—'}'),
+              trailing: SizedBox(
+                width: 100,
+                child: TextField(
+                  controller: _scores[id],
+                  enabled: assessmentId != null && !loading && !loadError && !_saving,
+                  keyboardType: const TextInputType.numberWithOptions(decimal: true),
+                  decoration: const InputDecoration(labelText: 'Score', border: OutlineInputBorder()),
+                ),
+              ),
+            ),
+          );
+        }),
+        const SizedBox(height: 16),
+        FilledButton.icon(
+          onPressed: _saving || assessmentId == null || loading || loadError
+              ? null
+              : () => _save(teacher, course, cls, section, students, assessmentId),
+          icon: _saving
+              ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2))
+              : const Icon(Icons.save),
+          label: Text(_saving ? 'Saving...' : hasExisting ? 'Update marks' : 'Save marks for class'),
+        ),
+      ],
     );
   }
 
@@ -144,6 +293,7 @@ class _TeacherMarksScreenState extends State<TeacherMarksScreen> {
     String cls,
     String section,
     List<Map<String, dynamic>> students,
+    String assessmentId,
   ) async {
     final title = _title.text.trim();
     final type = _type.text.trim();
@@ -175,7 +325,7 @@ class _TeacherMarksScreenState extends State<TeacherMarksScreen> {
         courseId: course,
         className: cls,
         section: section,
-        assessmentId: assessmentIdentifier(title: title, type: type, date: _date),
+        assessmentId: assessmentId,
         assessmentTitle: title,
         assessmentType: type,
         date: _date,
@@ -183,10 +333,7 @@ class _TeacherMarksScreenState extends State<TeacherMarksScreen> {
         maxScore: max,
       );
       if (mounted) {
-        _message('Saved marks for ${entries.length} students.');
-        for (final entry in entries) {
-          _scores[entry['studentId'] as String]?.clear();
-        }
+        _message('Updated marks for ${entries.length} students.');
       }
     } catch (error) {
       _message(error is FormatException
