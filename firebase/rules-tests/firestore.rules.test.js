@@ -282,3 +282,26 @@ test("admin student registry pages are bounded, ordered and cursor-safe", async 
   expect(firstPage.docs.map(snapshot => snapshot.id)
     .some(id => secondPage.docs.some(snapshot => snapshot.id === id))).toBe(false);
 });
+
+test("admin enrollment student picker reads bounded class-scoped pages", async () => {
+  await seedAdmin();
+  await testEnv.withSecurityRulesDisabled(async context => {
+    const db = context.firestore();
+    await setDoc(doc(db, "students", "grade1-a"), validStudentPayload({ fullName: "A Student", rollNumber: "001", section: "A" }));
+    await setDoc(doc(db, "students", "grade1-b"), validStudentPayload({ fullName: "B Student", rollNumber: "002", section: "B" }));
+    await setDoc(doc(db, "students", "grade1-c"), validStudentPayload({ fullName: "C Student", rollNumber: "003", section: "A" }));
+    await setDoc(doc(db, "students", "grade2-a"), validStudentPayload({ fullName: "Other Grade", rollNumber: "004", class: "Grade 2", section: "A" }));
+  });
+
+  const adminDb = testEnv.authenticatedContext("admin", { email: "admin@example.com" }).firestore();
+  const base = query(
+    collection(adminDb, "students"),
+    where("class", "==", "Grade 1"),
+    orderBy(documentId())
+  );
+  const firstPage = await assertSucceeds(getDocs(query(base, limit(2))));
+  expect(firstPage.docs.map((snapshot) => snapshot.id)).toEqual(["grade1-a", "grade1-b"]);
+  const secondPage = await assertSucceeds(getDocs(query(base, startAfter(firstPage.docs[1]), limit(2))));
+  expect(secondPage.docs.map((snapshot) => snapshot.id)).toEqual(["grade1-c"]);
+  expect([...firstPage.docs, ...secondPage.docs].every((snapshot) => snapshot.data().class === "Grade 1")).toBe(true);
+});
