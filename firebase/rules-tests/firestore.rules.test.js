@@ -1,5 +1,5 @@
 const { initializeTestEnvironment, assertSucceeds, assertFails } = require("@firebase/rules-unit-testing");
-const { doc, getDoc, setDoc, updateDoc, deleteDoc, collection, getDocs, query, where, orderBy, limit, startAfterDocument } = require("firebase/firestore");
+const { doc, getDoc, setDoc, updateDoc, deleteDoc, collection, getDocs, query, where, orderBy, limit, startAfterDocument, documentId } = require("firebase/firestore");
 const fs = require("fs");
 const path = require("path");
 
@@ -222,7 +222,7 @@ test("admin teacher directory supports bounded cursor pagination", async () => {
   const firstPage = await assertSucceeds(getDocs(query(
     collection(adminDb, "users"),
     where("role", "==", "teacher"),
-    orderBy("__name__"),
+    orderBy(documentId()),
     limit(2)
   )));
   assert.equal(firstPage.size, 2);
