@@ -30,6 +30,7 @@ import 'package:school_system/presentation/screens/Teacher/Assignments/teacher_a
 // Admin: Student & Teacher - Updated with Firebase Integration
 import 'package:school_system/presentation/screens/Admin/student_management/admin_student_record_screen.dart';
 import 'package:school_system/presentation/screens/Admin/AssignTeacher/assign_teacher_screen.dart';
+import 'package:school_system/presentation/screens/Admin/Teachers/admin_teacher_directory_screen.dart';
 
 // Admin: Class Management
 import 'package:school_system/presentation/screens/Admin/Class_Management/admin_manage_classes_screen.dart';
@@ -147,7 +148,9 @@ class RouteGenerator {
         return MaterialPageRoute(
             builder: (_) => AdminStudentRecordScreen(studentId: studentId));
 
-    // Admin: Teacher Assignment
+    // Admin: Teacher Directory and Assignment
+      case AppRoutes.manageTeachers:
+        return MaterialPageRoute(builder: (_) => const AdminTeacherDirectoryScreen());
       case AppRoutes.assignTeacher:
         return MaterialPageRoute(builder: (_) => const AssignTeacherScreen());
 
