@@ -3,8 +3,8 @@ import 'package:flutter/material.dart';
 import 'package:school_system/presentation/widgets/Admin/Common/admin_bottom_nav.dart';
 import 'package:school_system/routes/app_routes.dart';
 
-/// Read-only directory of teacher accounts. Authentication account lifecycle
-/// remains owned by Firebase Auth; this screen never edits role or credentials.
+/// Paged directory of teacher accounts. The first page stays live while
+/// subsequent pages are fetched on demand to avoid an unbounded initial read.
 class AdminTeacherDirectoryScreen extends StatefulWidget {
   const AdminTeacherDirectoryScreen({super.key});
 
@@ -13,19 +13,57 @@ class AdminTeacherDirectoryScreen extends StatefulWidget {
 }
 
 class _AdminTeacherDirectoryScreenState extends State<AdminTeacherDirectoryScreen> {
+  static const int _pageSize = 50;
+
   final TextEditingController _searchController = TextEditingController();
-  final Stream<QuerySnapshot<Map<String, dynamic>>> _teachers = FirebaseFirestore
-      .instance
+  final Query<Map<String, dynamic>> _baseQuery = FirebaseFirestore.instance
       .collection('users')
       .where('role', isEqualTo: 'teacher')
-      .snapshots();
+      .orderBy(FieldPath.documentId);
 
+  final List<QueryDocumentSnapshot<Map<String, dynamic>>> _additionalTeachers = [];
   String _search = '';
+  bool _loadingMore = false;
+  bool _hasMore = true;
+  bool _hasLoadedAdditionalPage = false;
+  Object? _loadMoreError;
 
   @override
   void dispose() {
     _searchController.dispose();
     super.dispose();
+  }
+
+  Future<void> _loadMore(
+    List<QueryDocumentSnapshot<Map<String, dynamic>>> firstPage,
+  ) async {
+    if (_loadingMore || !_hasMore) return;
+    final loaded = [...firstPage, ..._additionalTeachers];
+    if (loaded.isEmpty) return;
+
+    setState(() {
+      _loadingMore = true;
+      _loadMoreError = null;
+    });
+    try {
+      final page = await _baseQuery
+          .startAfterDocument(loaded.last)
+          .limit(_pageSize)
+          .get();
+      if (!mounted) return;
+      setState(() {
+        _additionalTeachers.addAll(page.docs);
+        _hasLoadedAdditionalPage = true;
+        _hasMore = page.docs.length == _pageSize;
+        _loadingMore = false;
+      });
+    } catch (error) {
+      if (!mounted) return;
+      setState(() {
+        _loadMoreError = error;
+        _loadingMore = false;
+      });
+    }
   }
 
   @override
@@ -52,7 +90,7 @@ class _AdminTeacherDirectoryScreenState extends State<AdminTeacherDirectoryScree
               onChanged: (value) => setState(() => _search = value.trim().toLowerCase()),
               decoration: InputDecoration(
                 prefixIcon: const Icon(Icons.search),
-                hintText: 'Search teachers by name or email',
+                hintText: 'Search loaded teachers by name or email',
                 suffixIcon: _search.isEmpty
                     ? null
                     : IconButton(
@@ -69,7 +107,7 @@ class _AdminTeacherDirectoryScreenState extends State<AdminTeacherDirectoryScree
           ),
           Expanded(
             child: StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
-              stream: _teachers,
+              stream: _baseQuery.limit(_pageSize).snapshots(),
               builder: (context, snapshot) {
                 if (snapshot.hasError) {
                   return _state(
@@ -82,8 +120,15 @@ class _AdminTeacherDirectoryScreenState extends State<AdminTeacherDirectoryScree
                   return const Center(child: CircularProgressIndicator());
                 }
 
-                final teachers = snapshot.data?.docs ?? [];
-                final filtered = teachers.where((doc) {
+                final firstPage = snapshot.data?.docs ?? [];
+                final allTeachersById = <String, QueryDocumentSnapshot<Map<String, dynamic>>>{
+                  for (final teacher in [...firstPage, ..._additionalTeachers]) teacher.id: teacher,
+                };
+                final allTeachers = allTeachersById.values.toList();
+                if (!_hasLoadedAdditionalPage) {
+                  _hasMore = firstPage.length == _pageSize;
+                }
+                final filtered = allTeachers.where((doc) {
                   final data = doc.data();
                   final name = (data['fullName'] ?? '').toString().toLowerCase();
                   final email = (data['email'] ?? '').toString().toLowerCase();
@@ -94,44 +139,83 @@ class _AdminTeacherDirectoryScreenState extends State<AdminTeacherDirectoryScree
                       .toLowerCase()
                       .compareTo((b.data()['fullName'] ?? '').toString().toLowerCase()));
 
-                if (teachers.isEmpty) {
+                if (allTeachers.isEmpty) {
                   return _state(
                     icon: Icons.people_outline,
                     message: 'No teacher accounts are registered yet.',
                   );
                 }
-                if (filtered.isEmpty) {
-                  return _state(
-                    icon: Icons.search_off,
-                    message: 'No teachers match your search.',
-                  );
-                }
 
-                return ListView.separated(
+                return ListView(
                   padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
-                  itemCount: filtered.length,
-                  separatorBuilder: (_, __) => const SizedBox(height: 8),
-                  itemBuilder: (context, index) {
-                    final data = filtered[index].data();
-                    final name = (data['fullName'] ?? 'Unnamed teacher').toString().trim();
-                    final email = (data['email'] ?? '').toString().trim();
-                    final initials = name.isEmpty
-                        ? 'T'
-                        : name.split(RegExp(r'\s+')).where((part) => part.isNotEmpty).take(2).map((part) => part[0].toUpperCase()).join();
-                    return Card(
-                      child: ListTile(
-                        leading: CircleAvatar(child: Text(initials.isEmpty ? 'T' : initials)),
-                        title: Text(name.isEmpty ? 'Unnamed teacher' : name),
-                        subtitle: Text(email.isEmpty ? 'No email on profile' : email),
-                        trailing: const Icon(Icons.chevron_right),
-                        onTap: () => Navigator.pushNamed(
-                          context,
-                          AppRoutes.teacherProfileDetails,
-                          arguments: filtered[index].id,
+                  children: [
+                    if (filtered.isEmpty)
+                      Padding(
+                        padding: const EdgeInsets.symmetric(vertical: 24),
+                        child: _state(
+                          icon: Icons.search_off,
+                          message: _hasMore
+                              ? 'No matches in the loaded teachers. Load more records to continue searching.'
+                              : 'No teachers match your search.',
+                        ),
+                      )
+                    else
+                      ...filtered.map((teacher) {
+                        final data = teacher.data();
+                        final name = (data['fullName'] ?? 'Unnamed teacher').toString().trim();
+                        final email = (data['email'] ?? '').toString().trim();
+                        final initials = name.isEmpty
+                            ? 'T'
+                            : name.split(RegExp(r'\s+')).where((part) => part.isNotEmpty).take(2).map((part) => part[0].toUpperCase()).join();
+                        return Card(
+                          child: ListTile(
+                            leading: CircleAvatar(child: Text(initials.isEmpty ? 'T' : initials)),
+                            title: Text(name.isEmpty ? 'Unnamed teacher' : name),
+                            subtitle: Text(email.isEmpty ? 'No email on profile' : email),
+                            trailing: const Icon(Icons.chevron_right),
+                            onTap: () => Navigator.pushNamed(
+                              context,
+                              AppRoutes.teacherProfileDetails,
+                              arguments: teacher.id,
+                            ),
+                          ),
+                        );
+                      }),
+                    if (_loadMoreError != null)
+                      Padding(
+                        padding: const EdgeInsets.symmetric(vertical: 8),
+                        child: Text(
+                          'Could not load more teachers. Please try again.',
+                          style: TextStyle(color: theme.colorScheme.error),
+                          textAlign: TextAlign.center,
                         ),
                       ),
-                    );
-                  },
+                    if (_hasMore)
+                      Padding(
+                        padding: const EdgeInsets.only(top: 12),
+                        child: Center(
+                          child: OutlinedButton.icon(
+                            onPressed: _loadingMore ? null : () => _loadMore(firstPage),
+                            icon: _loadingMore
+                                ? const SizedBox(
+                                    width: 16,
+                                    height: 16,
+                                    child: CircularProgressIndicator(strokeWidth: 2),
+                                  )
+                                : const Icon(Icons.expand_more),
+                            label: Text(_loadingMore ? 'Loading...' : 'Load more teachers'),
+                          ),
+                        ),
+                      ),
+                    Padding(
+                      padding: const EdgeInsets.only(top: 8),
+                      child: Text(
+                        'Showing ${allTeachers.length} loaded teacher(s)',
+                        textAlign: TextAlign.center,
+                        style: theme.textTheme.bodySmall,
+                      ),
+                    ),
+                  ],
                 );
               },
             ),

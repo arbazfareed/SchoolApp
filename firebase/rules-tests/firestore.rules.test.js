@@ -1,5 +1,6 @@
 const { initializeTestEnvironment, assertSucceeds, assertFails } = require("@firebase/rules-unit-testing");
-const { doc, getDoc, setDoc, updateDoc, deleteDoc, collection, getDocs, query, where } = require("firebase/firestore");
+const { doc, getDoc, setDoc, updateDoc, deleteDoc, collection, getDocs, query, where, orderBy, limit, startAfter, documentId } = require("firebase/firestore");
+const assert = require("node:assert/strict");
 const fs = require("fs");
 const path = require("path");
 
@@ -210,3 +211,31 @@ test("courses, enrollments and assignments validate and remain admin-only", asyn
 
 test("assignment documents must use canonical course-class-section IDs", async()=>{await seedAdmin();const db=testEnv.authenticatedContext("admin").firestore();const a={teacherId:"teacher1",courseId:"c1",class:"9",section:"A",active:true,createdAt:new Date()};await assertSucceeds(setDoc(doc(db,"course_assignments/c1_9_A"),a));await assertFails(setDoc(doc(db,"course_assignments/teacher1_c1_9_A"),a));await assertFails(setDoc(doc(db,"course_assignments/c1_9_B"),a));});
 test("class registry is admin-only and schema checked", async()=>{await seedAdmin();const admin=testEnv.authenticatedContext("admin").firestore();const user=testEnv.authenticatedContext("student1").firestore();const c={className:"Grade 9",sections:["A","B"],active:true,createdAt:new Date(),updatedAt:new Date()};await assertSucceeds(setDoc(doc(admin,"school_classes/Grade 9"),c));await assertFails(setDoc(doc(admin,"school_classes/wrong-id"),c));await assertFails(setDoc(doc(admin,"school_classes/bad"),{...c,extra:true}));await assertFails(getDoc(doc(user,"school_classes/Grade 9")));});
+
+
+test("admin teacher directory supports bounded cursor pagination", async () => {
+  await seedAdmin();
+  await seedUser("teacher-a", "teacher");
+  await seedUser("teacher-b", "teacher");
+  await seedUser("teacher-c", "teacher");
+
+  const adminDb = testEnv.authenticatedContext("admin").firestore();
+  const firstPage = await assertSucceeds(getDocs(query(
+    collection(adminDb, "users"),
+    where("role", "==", "teacher"),
+    orderBy(documentId()),
+    limit(2)
+  )));
+  assert.equal(firstPage.size, 2);
+
+  const secondPage = await assertSucceeds(getDocs(query(
+    collection(adminDb, "users"),
+    where("role", "==", "teacher"),
+    orderBy(documentId()),
+    startAfter(firstPage.docs[firstPage.docs.length - 1]),
+    limit(2)
+  )));
+  assert.equal(secondPage.size, 1);
+  assert.notEqual(firstPage.docs[0].id, secondPage.docs[0].id);
+  assert.notEqual(firstPage.docs[1].id, secondPage.docs[0].id);
+});
