@@ -41,8 +41,18 @@ function createTeacherAccountHandler({ auth, firestore, serverTimestamp }) {
     const callerUid = request.auth && request.auth.uid;
     if (!callerUid) throw new HttpsError("unauthenticated", "Sign in with an administrator account.");
 
-    const callerProfile = await firestore.doc(`users/${callerUid}`).get();
-    if (!callerProfile.exists || callerProfile.data().role !== "admin") {
+    const directCallerProfile = await firestore.doc(`users/${callerUid}`).get();
+    let callerProfileData = directCallerProfile.exists ? directCallerProfile.data() : null;
+    // Backward compatibility: older admin profiles may use an auto-generated
+    // document ID and store the Firebase Auth UID in a separate uid field.
+    if (!callerProfileData) {
+      const legacyProfiles = await firestore.collection("users")
+        .where("uid", "==", callerUid)
+        .limit(1)
+        .get();
+      if (!legacyProfiles.empty) callerProfileData = legacyProfiles.docs[0].data();
+    }
+    if (!callerProfileData || callerProfileData.role !== "admin") {
       throw new HttpsError("permission-denied", "Only administrators can create teacher accounts.");
     }
 
