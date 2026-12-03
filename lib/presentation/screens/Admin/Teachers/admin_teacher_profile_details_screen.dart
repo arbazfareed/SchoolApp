@@ -106,7 +106,7 @@ class AdminTeacherProfileDetailsScreen extends StatelessWidget {
   }
 
   static String _initials(String name) {
-    final parts = name.trim().split(RegExp(r'\\s+')).where((part) => part.isNotEmpty);
+    final parts = name.trim().split(RegExp(r'\s+')).where((part) => part.isNotEmpty);
     final selected = parts.take(2).map((part) => part[0].toUpperCase()).join();
     return selected.isEmpty ? 'T' : selected;
   }
@@ -119,7 +119,7 @@ class AdminTeacherProfileDetailsScreen extends StatelessWidget {
     final local = date.toLocal();
     final day = local.day.toString().padLeft(2, '0');
     final month = local.month.toString().padLeft(2, '0');
-    return '\$day/\$month/\${local.year}';
+    return '$day/$month/${local.year}';
   }
 
   static IconData _iconFor(String key) {
