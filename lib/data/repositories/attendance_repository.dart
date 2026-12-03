@@ -9,6 +9,20 @@ class AttendanceRepository {
   CollectionReference<Map<String, dynamic>> get _records =>
       _db.collection('attendance_records');
 
+  /// Resolves the school student document linked to this authenticated UID.
+  /// The link document is readable only by its owner or an administrator.
+  Future<String?> studentIdForAuthUid(String authUid) async {
+    if (authUid.trim().isEmpty) {
+      throw ArgumentError('Authenticated user ID is required.');
+    }
+    final link = await _db.collection('student_auth_links').doc(authUid).get();
+    if (!link.exists) return null;
+    final studentId = link.data()?['studentId'];
+    return studentId is String && studentId.trim().isNotEmpty
+        ? studentId.trim()
+        : null;
+  }
+
   void _validateRecord(AttendanceRecord record) {
     if ([record.studentId, record.courseId, record.className, record.section, record.markedBy]
         .any((value) => value.trim().isEmpty)) {

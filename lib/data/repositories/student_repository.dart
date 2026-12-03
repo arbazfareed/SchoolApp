@@ -1,4 +1,5 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:firebase_auth/firebase_auth.dart';
 import 'package:school_system/data/models/student_data_model.dart';
 
 /// Student data access with validation, duplicate checks and cache invalidation.
@@ -61,6 +62,72 @@ class StudentRepository {
     if (id.trim().isEmpty) throw ArgumentError('Student ID is required.');
     final doc = await _firestore.collection('students').doc(id).get();
     return doc.exists ? StudentDataModel.fromFirestore(doc) : null;
+  }
+
+  /// Returns up to 100 student login accounts that are not linked to another
+  /// school record. Administrators explicitly select the intended account.
+  Future<List<Map<String, String>>> getAvailableStudentAuthAccounts(
+      {required String schoolStudentId}) async {
+    final accounts = await _firestore
+        .collection('users')
+        .where('role', isEqualTo: 'student')
+        .limit(100)
+        .get();
+    final candidates = await Future.wait(accounts.docs.map((account) async {
+      final mapping = await _firestore
+          .collection('student_auth_links')
+          .doc(account.id)
+          .get();
+      if (mapping.exists && mapping.data()?['studentId'] != schoolStudentId) {
+        return null;
+      }
+      return <String, String>{
+        'uid': account.id,
+        'fullName': (account.data()['fullName'] ?? '').toString(),
+        'email': (account.data()['email'] ?? '').toString(),
+      };
+    }));
+    return candidates.whereType<Map<String, String>>().toList(growable: false);
+  }
+
+  /// Creates an admin-controlled mapping from Firebase Auth UID to the
+  /// school's existing student document ID without changing attendance IDs.
+  Future<void> linkStudentAuthAccount({
+    required String schoolStudentId,
+    required String authUid,
+  }) async {
+    if (schoolStudentId.trim().isEmpty || authUid.trim().isEmpty) {
+      throw ArgumentError('Both student record and login account are required.');
+    }
+    final adminUid = FirebaseAuth.instance.currentUser?.uid;
+    if (adminUid == null) throw StateError('Please sign in again as an administrator.');
+
+    final studentRef = _firestore.collection('students').doc(schoolStudentId);
+    final userRef = _firestore.collection('users').doc(authUid);
+    final mappingRef = _firestore.collection('student_auth_links').doc(authUid);
+    final student = await studentRef.get();
+    if (!student.exists) throw StateError('School student record was not found.');
+    final account = await userRef.get();
+    if (!account.exists || account.data()?['role'] != 'student') {
+      throw StateError('Selected login is not an existing student account.');
+    }
+    final existing = await mappingRef.get();
+    if (existing.exists && existing.data()?['studentId'] != schoolStudentId) {
+      throw StateError('This login account is already linked to another student.');
+    }
+    final duplicate = await _firestore
+        .collection('student_auth_links')
+        .where('studentId', isEqualTo: schoolStudentId)
+        .limit(2)
+        .get();
+    if (duplicate.docs.any((doc) => doc.id != authUid)) {
+      throw StateError('This school student record is already linked to another login.');
+    }
+    await mappingRef.set({
+      'studentId': schoolStudentId,
+      'linkedAt': FieldValue.serverTimestamp(),
+      'linkedBy': adminUid,
+    });
   }
 
   Future<StudentResult> addStudent(StudentDataModel student) async {

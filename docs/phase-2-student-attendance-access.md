@@ -1,17 +1,18 @@
-# Phase 2 — Student attendance access design
+# Phase 2 — Student attendance access
 
-## Scope
-This branch adds a narrowly scoped Firestore permission and emulator tests to support a future student attendance dashboard.
+## Identity issue
+School attendance records use the Firestore school-student document ID as `studentId`. That ID is not guaranteed to equal the Firebase Authentication UID. Comparing the two directly denied legitimate student accounts and could not safely establish ownership for legacy records.
 
-## Identity assumption (must be confirmed/migrated)
-Student attendance documents store `studentId`. This rule grants self-read only when `studentId == request.auth.uid`. This is safe only if the school's enrollment and attendance record studentId values are Firebase Authentication UIDs. Existing records that use separate school student IDs will not match and will remain inaccessible to students until an admin-controlled mapping/migration is implemented. Do not change or expose student profiles to solve this.
+## Admin-managed mapping
+- Added `student_auth_links/{authUid}` as the explicit mapping from a Firebase Auth student account to one school student document ID.
+- Only administrators can create, update or delete mappings. Rules verify the target school student document and that the target Auth profile exists with role `student`.
+- A student can read only the mapping document at their own Auth UID. Students cannot list mappings or write them.
+- The Admin Dashboard → Manage → Students → Edit Student form now offers **Link student login account**. It lists up to 100 student-role Auth profiles and excludes accounts already linked to a different school student record. The admin explicitly selects the intended account.
+- Student Attendance resolves the authenticated UID through this mapping, then queries attendance by the existing school student ID. Firestore Rules permit only the mapped student to read those attendance records; admin and assigned-teacher access remains unchanged.
+- Existing attendance and enrollment IDs are not rewritten.
 
-## Security behavior
-- Admin reads remain unchanged.
-- Assigned teacher attendance reads remain unchanged.
-- Students can read attendance records only when their auth UID equals the record's studentId.
-- Student write/delete access remains denied.
-- No rules deployment or live-data migration is included.
-
-## Next
-Verify the school's studentId-to-auth UID mapping and implement the student dashboard UI against verified identity records. Emulator tests cover self-read and cross-student denial.
+## Verification and rollout
+- Firestore emulator tests cover own mapping reads, cross-account mapping denial, admin-only mapping writes, valid student-account targets, self attendance reads and cross-student query denial.
+- A student without a mapping receives a clear instruction to contact the school administrator; the dashboard does not silently show an empty attendance history.
+- The mapping must be created for each existing student account through the admin student edit screen. This PR does not bulk-migrate production records or deploy Firestore Rules.
+- CI verifies emulator rules, Flutter tests and Android packaging. Live Firebase deployment and real account/device verification remain outstanding.

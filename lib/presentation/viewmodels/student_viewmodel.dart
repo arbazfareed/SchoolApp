@@ -64,6 +64,39 @@ class StudentViewModel extends ChangeNotifier {
   bool get isLoadingClassRegistry => _isLoadingClassRegistry;
   String? get classRegistryError => _classRegistryError;
 
+  Future<List<Map<String, String>>> getAvailableStudentAuthAccounts() {
+    final studentId = _editingStudentId;
+    if (studentId == null || studentId.isEmpty) {
+      throw StateError('Save the school student record before linking a login.');
+    }
+    return _repository.getAvailableStudentAuthAccounts(
+      schoolStudentId: studentId,
+    );
+  }
+
+  Future<bool> linkStudentAuthAccount(String authUid) async {
+    final studentId = _editingStudentId;
+    if (studentId == null || studentId.isEmpty) {
+      _setError('Save the school student record before linking a login.');
+      return false;
+    }
+    _setSaving(true);
+    _clearMessages();
+    try {
+      await _repository.linkStudentAuthAccount(
+        schoolStudentId: studentId,
+        authUid: authUid,
+      );
+      _setSuccessMessage('Student login linked successfully.');
+      return true;
+    } catch (error) {
+      _setError(error.toString().replaceFirst('Bad state: ', ''));
+      return false;
+    } finally {
+      _setSaving(false);
+    }
+  }
+
   StudentViewModel({ClassRegistryRepository? classRegistryRepository})
       : _classRegistryRepository =
             classRegistryRepository ?? ClassRegistryRepository() {

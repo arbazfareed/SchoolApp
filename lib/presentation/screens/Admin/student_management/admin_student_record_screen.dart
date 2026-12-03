@@ -340,6 +340,20 @@ class _AdminStudentRecordScreenState extends State<AdminStudentRecordScreen> {
           ],
         ),
 
+        if (viewModel.isEditMode) ...[
+          const SizedBox(height: 12),
+          SizedBox(
+            width: double.infinity,
+            child: OutlinedButton.icon(
+              onPressed: viewModel.isSaving
+                  ? null
+                  : () => _showLinkStudentAccountDialog(context, viewModel),
+              icon: const Icon(Icons.link),
+              label: const Text('Link student login account'),
+            ),
+          ),
+        ],
+
         // Delete button (only in edit mode)
         if (viewModel.isEditMode) ...[
           const SizedBox(height: 12),
@@ -364,6 +378,73 @@ class _AdminStudentRecordScreenState extends State<AdminStudentRecordScreen> {
         ],
       ],
     );
+  }
+
+  Future<void> _showLinkStudentAccountDialog(
+    BuildContext context,
+    StudentViewModel viewModel,
+  ) async {
+    try {
+      final accounts = await viewModel.getAvailableStudentAuthAccounts();
+      if (!mounted) return;
+      if (accounts.isEmpty) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('No unlinked student login accounts were found.')),
+        );
+        return;
+      }
+      String? selectedUid;
+      await showDialog<void>(
+        context: context,
+        builder: (dialogContext) => StatefulBuilder(
+          builder: (dialogContext, setDialogState) => AlertDialog(
+            title: const Text('Link student login'),
+            content: DropdownButtonFormField<String>(
+              isExpanded: true,
+              value: selectedUid,
+              decoration: const InputDecoration(labelText: 'Student login account'),
+              items: accounts.map((account) {
+                final name = account['fullName'] ?? 'Student';
+                final email = account['email'] ?? '';
+                return DropdownMenuItem<String>(
+                  value: account['uid'],
+                  child: Text(email.isEmpty ? name : '$name • $email', overflow: TextOverflow.ellipsis),
+                );
+              }).toList(),
+              onChanged: (value) => setDialogState(() => selectedUid = value),
+            ),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.pop(dialogContext),
+                child: const Text('Cancel'),
+              ),
+              FilledButton(
+                onPressed: selectedUid == null
+                    ? null
+                    : () async {
+                        final uid = selectedUid!;
+                        Navigator.pop(dialogContext);
+                        final linked = await viewModel.linkStudentAuthAccount(uid);
+                        if (!mounted || linked) return;
+                        final error = viewModel.error;
+                        if (error != null) {
+                          ScaffoldMessenger.of(context).showSnackBar(
+                            SnackBar(content: Text(error)),
+                          );
+                        }
+                      },
+                child: const Text('Link account'),
+              ),
+            ],
+          ),
+        ),
+      );
+    } catch (error) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Could not load student login accounts: $error')),
+      );
+    }
   }
 
   Widget _buildTextField({
