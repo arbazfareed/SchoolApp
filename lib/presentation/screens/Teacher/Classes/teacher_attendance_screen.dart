@@ -3,6 +3,7 @@ import 'package:firebase_auth/firebase_auth.dart';
 import 'package:school_system/data/models/attendance_record.dart';
 import 'package:school_system/data/repositories/attendance_repository.dart';
 import 'package:school_system/data/repositories/course_repository.dart';
+import 'package:school_system/data/utils/teacher_attendance_save_policy.dart';
 
 class TeacherAttendanceScreen extends StatefulWidget {
   final Map<String, dynamic> classData;
@@ -21,6 +22,13 @@ class _TeacherAttendanceScreenState extends State<TeacherAttendanceScreen> {
   final Map<String, AttendanceStatus> _status = {};
   List<Map<String, dynamic>> _students = [];
   List<AttendanceRecord> _existing = [];
+
+  bool get _canSave => canSaveTeacherAttendance(
+        rosterCount: _students.length,
+        saving: _saving,
+        loadingExisting: _loadingExisting,
+        existingAttendanceLoadFailed: _loadError != null,
+      );
 
   String get _dateKey => AttendanceRecord.dateKeyFor(_date);
   String get _course => (widget.classData['courseId'] ?? '').toString();
@@ -74,7 +82,7 @@ class _TeacherAttendanceScreenState extends State<TeacherAttendanceScreen> {
   }
 
   Future<void> _save() async {
-    if (_students.isEmpty || _saving || _loadingExisting || _loadError != null) return;
+    if (!_canSave) return;
     final uid = FirebaseAuth.instance.currentUser?.uid;
     if (uid == null) {
       ScaffoldMessenger.of(context).showSnackBar(
@@ -207,7 +215,7 @@ class _TeacherAttendanceScreenState extends State<TeacherAttendanceScreen> {
                 child: SizedBox(
                   width: double.infinity,
                   child: ElevatedButton.icon(
-                    onPressed: _saving || _loadingExisting || _loadError != null ? null : _save,
+                    onPressed: _canSave ? _save : null,
                     icon: _saving ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2)) : const Icon(Icons.save),
                     label: Text(_saving ? 'Saving...' : 'Save Attendance'),
                   ),
