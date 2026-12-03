@@ -43,7 +43,7 @@ class AdminManageClassesScreen extends StatelessWidget {
               final data = doc.data();
               final rawSections = data['sections'];
               final sections = rawSections is List
-                  ? rawSections.whereType<String>().toList()..sort()
+                  ? (rawSections.whereType<String>().toList()..sort())
                   : <String>[];
               final rawName = data['className'];
               final name = rawName is String && rawName.trim().isNotEmpty
