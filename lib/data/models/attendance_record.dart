@@ -107,7 +107,7 @@ class AttendanceRecord {
       return null;
     }
 
-    final datePattern = RegExp(r'^\\d{4}-\\d{2}-\\d{2}$');
+    final datePattern = RegExp(r'^\d{4}-\\d{2}-\\d{2}$');
     final parsedDate = datePattern.hasMatch(dateKey)
         ? DateTime.tryParse(dateKey)
         : null;
