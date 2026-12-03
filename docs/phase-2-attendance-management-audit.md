@@ -60,3 +60,11 @@ All work remains in a PR. No production data migration, live audit, or Rules dep
 - Added a visible legend and unit coverage for present+late, all-absent, present+absent, attended+excused, absent+excused, all-excused, and empty days.
 - The overall and monthly percentages remain course-record based and are labeled as record counts; this change only corrects the per-day visual summary.
 - CI coverage does not replace verification against live Firestore data or a physical device.
+
+
+## Admin attendance report Firestore index coverage
+- The report screen already issues Firestore-backed class/section/date-range queries; it was not still using placeholder data.
+- The deployed index manifest previously contained only the student history index. The Admin report query filters by class and section, applies inclusive dateKey bounds, orders by dateKey, and optionally filters courseId. Those query shapes need dedicated composite indexes; without them, Firestore can reject report generation with a missing-index error in the live project.
+- Added separate composite indexes for class + section + dateKey and class + section + courseId + dateKey, preserving the ascending date order used by `AttendanceRepository.classRange`.
+- Added Jest regression tests that inspect the Firebase index manifest and fail if either supported report query loses its required index.
+- The manifest is registered in `firebase.json`; deploy the updated indexes to the target Firebase project before relying on the Admin report. Emulator Rules tests do not prove production composite indexes are deployed.
