@@ -24,7 +24,7 @@ dependencies:
   firebase_core: ^3.6.0
   firebase_auth: ^5.4.0
   cloud_firestore: ^5.4.0
-  firebase_storage: ^12.3.0
+  firebase_storage: ^12.3.0\n  cloud_functions: ^5.6.2
   dropdown_search: ^6.0.1
 
   # ✅ Shimmer effect (downgraded to compatible version)
