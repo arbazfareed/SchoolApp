@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:school_system/data/models/attendance_record.dart';
 import 'package:school_system/data/repositories/attendance_repository.dart';
+import 'package:school_system/data/utils/student_attendance_history.dart';
 import 'package:school_system/presentation/viewmodels/auth_viewmodel.dart';
 
 class StudentAttendanceScreen extends StatefulWidget {
@@ -114,10 +115,8 @@ class _StudentAttendanceScreenState extends State<StudentAttendanceScreen> with 
     final eligible = week.where((r) => r.status != AttendanceStatus.excused).toList();
     final count = eligible.where((r) => r.status == AttendanceStatus.present || r.status == AttendanceStatus.late).length;
     final rate = eligible.isEmpty ? null : count / eligible.length;
-    final absent = records.where((r) {
-      final date = DateTime.tryParse(r.dateKey);
-      return r.status == AttendanceStatus.absent && date != null && !date.isBefore(start);
-    }).toList();
+    // Absence history is historical, not limited to the current/future week.
+    final absent = studentAbsenceHistory(records);
 
     return ListView(
       padding: const EdgeInsets.all(16),
@@ -141,12 +140,23 @@ class _StudentAttendanceScreenState extends State<StudentAttendanceScreen> with 
                     final dayRecords = week.where((r) => r.dateKey == key);
                     final has = dayRecords.isNotEmpty;
                     final present = dayRecords.any((r) => r.status == AttendanceStatus.present || r.status == AttendanceStatus.late);
+                    final absent = dayRecords.any((r) => r.status == AttendanceStatus.absent);
+                    final excused = dayRecords.every((r) => r.status == AttendanceStatus.excused);
                     return Column(
                       children: [
                         Container(
                           width: 22,
-                          height: has ? (present ? 64.0 : 20.0) : 8,
-                          decoration: BoxDecoration(color: has ? (present ? Colors.green : Colors.red) : theme.disabledColor, borderRadius: BorderRadius.circular(4)),
+                          height: has ? (present ? 64.0 : (absent ? 20.0 : 12.0)) : 8,
+                          decoration: BoxDecoration(
+                            color: !has
+                                ? theme.disabledColor
+                                : present
+                                    ? Colors.green
+                                    : absent
+                                        ? Colors.red
+                                        : (excused ? theme.colorScheme.tertiary : theme.disabledColor),
+                            borderRadius: BorderRadius.circular(4),
+                          ),
                         ),
                         const SizedBox(height: 6),
                         Text(['M', 'T', 'W', 'T', 'F', 'S', 'S'][i]),
