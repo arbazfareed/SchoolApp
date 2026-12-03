@@ -10,6 +10,32 @@ class StudentRepository {
   List<StudentDataModel>? _cachedStudents;
   DateTime? _lastCacheUpdate;
   static const Duration _cacheExpiration = Duration(minutes: 10);
+  static const int defaultPageSize = 50;
+
+  /// Fetch a bounded page plus one sentinel record to detect another page.
+  Future<StudentPage> getStudentsPage({
+    DocumentSnapshot<Map<String, dynamic>>? startAfter,
+    int pageSize = defaultPageSize,
+  }) async {
+    if (pageSize < 1 || pageSize > 100) {
+      throw ArgumentError.value(pageSize, 'pageSize', 'Must be between 1 and 100.');
+    }
+    Query<Map<String, dynamic>> query = _firestore
+        .collection('students')
+        .orderBy('createdAt', descending: true)
+        .limit(pageSize + 1);
+    if (startAfter != null) query = query.startAfterDocument(startAfter);
+    final snapshot = await query.get();
+    final hasMore = snapshot.docs.length > pageSize;
+    final pageDocs = snapshot.docs.take(pageSize).toList(growable: false);
+    final students = pageDocs.map(StudentDataModel.fromFirestore).toList(growable: false);
+    if (startAfter == null && !hasMore) _cacheStudents(students);
+    return StudentPage(
+      students: students,
+      lastDocument: pageDocs.isEmpty ? startAfter : pageDocs.last,
+      hasMore: hasMore,
+    );
+  }
 
   String _validate(StudentDataModel s) {
     if (s.fullName.trim().isEmpty) return 'Student name is required.';
@@ -112,6 +138,18 @@ class StudentRepository {
       _cacheStudents(list); return list;
     });
   }
+}
+
+class StudentPage {
+  final List<StudentDataModel> students;
+  final DocumentSnapshot<Map<String, dynamic>>? lastDocument;
+  final bool hasMore;
+
+  const StudentPage({
+    required this.students,
+    required this.lastDocument,
+    required this.hasMore,
+  });
 }
 
 class StudentResult {
