@@ -250,7 +250,7 @@ class AdminTeacherProfileDetailsScreen extends StatelessWidget {
     );
     if (confirmed != true || !context.mounted) return;
     try {
-      await FirebaseFunctions.instanceFor(region: 'us-central1)
+      await FirebaseFunctions.instanceFor(region: 'us-central1')
           .httpsCallable('setTeacherAccountDisabled')
           .call({'teacherDocumentId': documentId, 'disabled': !currentlyDisabled});
       if (context.mounted) {
@@ -274,7 +274,7 @@ class AdminTeacherProfileDetailsScreen extends StatelessWidget {
   }
 
   static String _initials(String name) {
-    final parts = name.trim().split(RegExp(r'\\s+')).where((part) => part.isNotEmpty);
+    final parts = name.trim().split(RegExp(r'\s+')).where((part) => part.isNotEmpty);
     final selected = parts.take(2).map((part) => part[0].toUpperCase()).join();
     return selected.isEmpty ? 'T' : selected;
   }
