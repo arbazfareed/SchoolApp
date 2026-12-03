@@ -32,3 +32,10 @@ Use attendance_records/{recordId}, where recordId is a deterministic, normalized
 
 ## Safety / deployment
 All work remains in a PR. No production data migration, live audit, or Rules deployment without explicit approval.
+
+
+## Teacher attendance saved-record load failure protection
+- The teacher attendance screen previously enabled Save after a failed read of existing attendance. Since unselected students default to Present, a subsequent save could overwrite statuses that were already stored in Firestore.
+- Existing-attendance read failures now remain visible as a retryable error banner. Status chips and Save remain disabled until the saved records load successfully.
+- The save method also checks the failure state defensively, so bypassing the disabled button cannot write default statuses after a failed read.
+- Pure policy tests cover successful load, read failure, loading state, empty roster and an active save. This is source/CI coverage; live Firestore failure behavior still requires runtime verification.
