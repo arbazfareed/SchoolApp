@@ -18,7 +18,6 @@ class AdminManageSection extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        // Section Title
         if (isLoading)
           const ShimmerLoader(width: 100, height: 24)
         else
@@ -31,8 +30,6 @@ class AdminManageSection extends StatelessWidget {
             ),
           ),
         const SizedBox(height: 12),
-
-        // Manage Cards
         if (isLoading)
           _buildShimmerCards()
         else
@@ -67,18 +64,7 @@ class AdminManageSection extends StatelessWidget {
           icon: item['icon'] as IconData,
           bgColor: item['bgColor'] as Color,
           theme: theme,
-          onTap: () {
-            if (item['route'] != null) {
-              Navigator.pushNamed(context, item['route']!);
-            } else {
-              ScaffoldMessenger.of(context).showSnackBar(
-                SnackBar(
-                  content: Text('Opening ${item['title']} management'),
-                  duration: const Duration(seconds: 2),
-                ),
-              );
-            }
-          },
+          onTap: () => Navigator.pushNamed(context, item['route']!),
         );
       }).toList(),
     );
@@ -105,19 +91,12 @@ class AdminManageSection extends StatelessWidget {
           padding: const EdgeInsets.all(16),
           child: Row(
             children: [
-              // Icon
               CircleAvatar(
                 radius: 24,
                 backgroundColor: bgColor,
-                child: Icon(
-                  icon,
-                  color: Colors.white,
-                  size: 24,
-                ),
+                child: Icon(icon, color: Colors.white, size: 24),
               ),
               const SizedBox(width: 16),
-
-              // Content
               Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
@@ -143,8 +122,6 @@ class AdminManageSection extends StatelessWidget {
                   ],
                 ),
               ),
-
-              // Arrow Icon
               Icon(
                 Icons.chevron_right,
                 color: isDark
@@ -168,11 +145,11 @@ class AdminManageSection extends StatelessWidget {
         'route': AppRoutes.manageStudents,
       },
       {
-        'title': 'Teachers',
-        'subtitle': 'View and manage teacher profiles',
+        'title': 'Teacher Assignments',
+        'subtitle': 'Assign teachers to courses and manage teaching allocations',
         'icon': Icons.person,
         'bgColor': Colors.green[400]!,
-        'route': AppRoutes.assignTeacher,
+        'route': AppRoutes.manageEnrollments,
       },
       {
         'title': 'Classes',
@@ -182,8 +159,8 @@ class AdminManageSection extends StatelessWidget {
         'route': AppRoutes.manageClasses,
       },
       {
-        'title': 'Enrollment & Teacher Assignments',
-        'subtitle': 'Enroll students and assign teachers to courses',
+        'title': 'Student Enrollments',
+        'subtitle': 'Enroll students in available courses',
         'icon': Icons.assignment_ind,
         'bgColor': Colors.teal,
         'route': AppRoutes.manageEnrollments,

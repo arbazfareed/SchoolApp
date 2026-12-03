@@ -73,3 +73,11 @@ Track verified dashboard integration gaps after the admin identity and navigatio
 - A successful empty query displays a filter-specific no-records message instead of prompting the user to generate the report again.
 - The student report also explicitly reports an empty student registry after loading completes without results.
 - Errors remain separate from empty results; a failed Firestore request is not presented as proof that no records exist.
+
+
+## Admin dashboard action routing — implementation in progress
+- The admin Manage Students route previously resolved to the teacher class student-list widget because both screens exported a `StudentListScreen` name and the admin import was hidden. The route generator now aliases the admin screen explicitly and opens the admin registry-backed list.
+- The “Add Student” quick action now opens the dedicated student-entry form directly instead of first opening the student list.
+- The previous “Add Teacher” label pointed to the legacy assignment wrapper, which opens the enrollment/teacher-allocation workflow rather than a teacher-profile creation form. It is now accurately labelled “Assign Teacher”.
+- The Manage section now labels the teacher workflow as “Teacher Assignments” and distinguishes student course enrollment, avoiding the false claim that this screen manages teacher profiles.
+- This corrects dashboard labels and destinations only; a dedicated teacher-profile CRUD screen is still a separate feature gap.

@@ -18,7 +18,6 @@ class AdminQuickActions extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        // Section Title
         if (isLoading)
           const ShimmerLoader(width: 120, height: 24)
         else
@@ -31,8 +30,6 @@ class AdminQuickActions extends StatelessWidget {
             ),
           ),
         const SizedBox(height: 12),
-
-        // Actions Grid
         if (isLoading)
           _buildShimmerGrid()
         else
@@ -78,16 +75,16 @@ class AdminQuickActions extends StatelessWidget {
           icon: Icons.person_add,
           bgColor: Colors.blue[400]!,
           iconColor: Colors.white,
-          routeName: AppRoutes.manageStudents,
+          routeName: AppRoutes.addStudent,
           theme: theme,
         ),
         _quickAction(
           context,
-          title: 'Add Teacher',
+          title: 'Assign Teacher',
           icon: Icons.person_add_alt_1,
           bgColor: Colors.green[400]!,
           iconColor: Colors.white,
-          routeName: AppRoutes.assignTeacher,
+          routeName: AppRoutes.manageEnrollments,
           theme: theme,
         ),
         _quickAction(
@@ -96,7 +93,7 @@ class AdminQuickActions extends StatelessWidget {
           icon: Icons.campaign,
           bgColor: Colors.orange[400]!,
           iconColor: Colors.white,
-          routeName: AppRoutes.manageAnnouncements, // Updated to use the new route
+          routeName: AppRoutes.manageAnnouncements,
           theme: theme,
         ),
         _quickAction(
@@ -113,20 +110,18 @@ class AdminQuickActions extends StatelessWidget {
   }
 
   Widget _quickAction(
-      BuildContext context, {
-        required String title,
-        required IconData icon,
-        required Color bgColor,
-        required Color iconColor,
-        required String routeName,
-        required ThemeData theme,
-      }) {
+    BuildContext context, {
+    required String title,
+    required IconData icon,
+    required Color bgColor,
+    required Color iconColor,
+    required String routeName,
+    required ThemeData theme,
+  }) {
     final isDark = theme.brightness == Brightness.dark;
 
     return InkWell(
-      onTap: () {
-        Navigator.pushNamed(context, routeName);
-      },
+      onTap: () => Navigator.pushNamed(context, routeName),
       borderRadius: BorderRadius.circular(16),
       child: Container(
         padding: const EdgeInsets.all(12),
