@@ -50,6 +50,7 @@ function normalizeTeacherProfileUpdate(data) {
   }
   const additionalData = {};
   for (const [key, maxLength] of Object.entries(DETAIL_LIMITS)) {
+    if (!Object.prototype.hasOwnProperty.call(data, key)) continue;
     const value = data[key];
     if (value == null) { additionalData[key] = ""; continue; }
     if (typeof value !== "string" || value.trim().length > maxLength) {
