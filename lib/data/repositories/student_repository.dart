@@ -51,7 +51,7 @@ class StudentRepository {
   Future<List<StudentDataModel>> getAllStudents({bool forceRefresh = false}) async {
     if (!forceRefresh && _isCacheValid() && _cachedStudents != null) return _cachedStudents!;
     try {
-      final snap = await _firestore.collection('students').orderBy('createdAt', descending: true).get();
+      final snap = await _firestore.collection('students').orderBy(FieldPath.documentId).get();
       final list = snap.docs.map((d) => StudentDataModel.fromFirestore(d)).toList();
       _cacheStudents(list); return list;
     } catch (_) { if (_cachedStudents != null) return _cachedStudents!; rethrow; }
@@ -135,7 +135,7 @@ class StudentRepository {
   void _clearCache() { _cachedStudents = null; _lastCacheUpdate = null; }
 
   Stream<List<StudentDataModel>> getStudentsStream() {
-    return _firestore.collection('students').orderBy('createdAt', descending: true).snapshots().map((snap) {
+    return _firestore.collection('students').orderBy(FieldPath.documentId).snapshots().map((snap) {
       final list = snap.docs.map((d) => StudentDataModel.fromFirestore(d)).toList();
       _cacheStudents(list); return list;
     });
