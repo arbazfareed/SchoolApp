@@ -58,7 +58,7 @@ void main() {
       expect(record!.score, 42);
       expect(record.maxScore, 50);
       expect(record.percentage, 84);
-      expect(record.date, date);
+      expect(record.date.isAtSameMomentAs(date), isTrue);
     });
 
     test('accepts legacy DateTime and ISO timestamp values', () {
