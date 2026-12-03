@@ -11,6 +11,11 @@ School attendance records use the Firestore school-student document ID as `stude
 - Student Attendance resolves the authenticated UID through this mapping, then queries attendance by the existing school student ID. Firestore Rules permit only the mapped student to read those attendance records; admin and assigned-teacher access remains unchanged.
 - Existing attendance and enrollment IDs are not rewritten.
 
+## Student attendance history accuracy
+- The Student Attendance weekly view now shows the complete absence history, including absences from prior weeks, sorted newest first; it no longer filters history to dates on or after the current week.
+- Weekly day indicators distinguish excused-only days from absences so excused records are not shown as red absence markers.
+- Pure unit tests cover historical absence inclusion, status filtering and newest-first ordering.
+
 ## Verification and rollout
 - Firestore emulator tests cover own mapping reads, cross-account mapping denial, admin-only mapping writes, valid student-account targets, self attendance reads and cross-student query denial.
 - A student without a mapping receives a clear instruction to contact the school administrator; the dashboard does not silently show an empty attendance history.
