@@ -2,6 +2,7 @@
 import 'package:flutter/material.dart';
 import 'package:school_system/presentation/screens/Admin/Announcements/announcements_management_screen.dart';
 import 'package:school_system/presentation/screens/Admin/Reports/AttandanceReport/attendance_report.dart';
+import 'package:school_system/presentation/screens/Admin/Reports/absence_follow_up_screen.dart';
 import 'package:school_system/presentation/screens/Admin/Reports/StudentsReport/Student_Reports.dart';
 import 'package:school_system/presentation/screens/Admin/student_management/Student_List/student_list_screen.dart' as admin_student_management;
 
@@ -191,6 +192,8 @@ class RouteGenerator {
         return MaterialPageRoute(builder: (_) => const ReportsScreen());
       case AppRoutes.attendanceReport:
         return MaterialPageRoute(builder: (_) => const AttendanceReportScreen());
+      case AppRoutes.absenceFollowUp:
+        return MaterialPageRoute(builder: (_) => const AdminAbsenceFollowUpScreen());
       case AppRoutes.studentReport:
         return MaterialPageRoute(builder: (_) => const StudentReportScreen());
       case AppRoutes.settings:

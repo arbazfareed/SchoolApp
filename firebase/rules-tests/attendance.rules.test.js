@@ -45,3 +45,16 @@ test("admin student report query returns only the selected student's inclusive d
     "s1_math_2026-11-01"
   ]);
 });
+
+test("absence call follow-ups are admin-only and preserve student/date identity",async()=>{
+  await seed();
+  const admin=env.authenticatedContext("admin").firestore();
+  const student=env.authenticatedContext("s1").firestore();
+  const path="absence_followups/s1_2026-11-30";
+  const record={studentId:"s1",class:"Grade9",section:"A",dateKey:"2026-11-30",called:true,reason:"Parent reported fever",calledAt:new Date(),calledBy:"admin",createdAt:new Date(),updatedAt:new Date()};
+  await assertSucceeds(setDoc(doc(admin,path),record));
+  await assertFails(getDoc(doc(student,path)));
+  await assertFails(setDoc(doc(student,"absence_followups/s2_2026-11-30"),{...record,studentId:"s2",calledBy:"s1"}));
+  await assertSucceeds(updateDoc(doc(admin,path),{reason:"Parent confirmed fever",called:true,calledAt:new Date(),calledBy:"admin",updatedAt:new Date()}));
+  await assertFails(updateDoc(doc(admin,path),{studentId:"s2"}));
+});

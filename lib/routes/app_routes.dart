@@ -45,6 +45,7 @@ class AppRoutes {
   // Reports & Settings
   static const String reports = '/reports';
   static const String attendanceReport = '/attendance-report';
+  static const String absenceFollowUp = '/absence-follow-up';
   static const String studentReport = '/student-report';
   static const String settings = '/settings';
 

@@ -39,3 +39,11 @@ All work remains in a PR. No production data migration, live audit, or Rules dep
 - Existing-attendance read failures now remain visible as a retryable error banner. Status chips and Save remain disabled until the saved records load successfully.
 - The save method also checks the failure state defensively, so bypassing the disabled button cannot write default statuses after a failed read.
 - Pure policy tests cover successful load, read failure, loading state, empty roster and an active save. This is source/CI coverage; live Firestore failure behavior still requires runtime verification.
+
+## Admin absence call follow-up register
+- Added an Admin Dashboard → Manage → Absence Follow-up screen for a selected school-local date (defaults to today).
+- The register reads recorded absent attendance entries, de-duplicates students across courses, joins the existing student record, and displays the saved guardian phone number from `additionalData.phone`.
+- Admins can open the phone dialer and separately record that the call was completed, including the reason reported by the parent/guardian. The follow-up record is separate from attendance status and does not change an absence into an excused or present record.
+- Class and section filters use the active `school_classes` registry; no fixed class list or upper grade limit is embedded. Sorting places Nursery first, Prep/KG next, then numbered classes, followed by other configured class names.
+- Follow-up documents are admin-only under Firestore Rules. Deploy updated `firestore.rules` to the live Firebase project before using this screen.
+- This screen reports students already marked absent for the selected date. It does not automatically mark students absent, send SMS, or prove that a phone call was connected; the admin records the outcome after speaking with the family.
