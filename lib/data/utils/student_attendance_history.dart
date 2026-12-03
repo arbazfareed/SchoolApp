@@ -1,6 +1,45 @@
 import 'package:school_system/data/models/attendance_record.dart';
 
-/// Returns every recorded absence, newest first, independent of the current week.
+/// A day may contain several course-level attendance records. Summarize them
+/// without allowing one present course to hide an absence in another course.
+enum StudentAttendanceDayStatus {
+  noRecords,
+  attended,
+  absent,
+  excused,
+  mixed,
+}
+
+StudentAttendanceDayStatus studentAttendanceDayStatus(
+  Iterable<AttendanceRecord> records,
+) {
+  var hasAttended = false;
+  var hasAbsent = false;
+  var hasExcused = false;
+
+  for (final record in records) {
+    switch (record.status) {
+      case AttendanceStatus.present:
+      case AttendanceStatus.late:
+        hasAttended = true;
+      case AttendanceStatus.absent:
+        hasAbsent = true;
+      case AttendanceStatus.excused:
+        hasExcused = true;
+    }
+  }
+
+  final categories = [hasAttended, hasAbsent, hasExcused]
+      .where((value) => value)
+      .length;
+  if (categories == 0) return StudentAttendanceDayStatus.noRecords;
+  if (categories > 1) return StudentAttendanceDayStatus.mixed;
+  if (hasAbsent) return StudentAttendanceDayStatus.absent;
+  if (hasExcused) return StudentAttendanceDayStatus.excused;
+  return StudentAttendanceDayStatus.attended;
+}
+
+/// Returns every recorded course-level absence, newest first.
 List<AttendanceRecord> studentAbsenceHistory(
   Iterable<AttendanceRecord> records,
 ) {
