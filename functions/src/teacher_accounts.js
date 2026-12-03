@@ -6,7 +6,11 @@ function normalizeTeacherInput(data) {
   if (!data || typeof data !== "object" || Array.isArray(data)) {
     throw new HttpsError("invalid-argument", "Teacher details are required.");
   }
-  const allowedKeys = new Set(["fullName", "email", "temporaryPassword", "phone", "subject", "department", "qualification", "experience", "address"]);\n  if (Object.keys(data).some((key) => !allowedKeys.has(key))) {\n    throw new HttpsError("invalid-argument", "Unexpected teacher account field.");\n  }\n  const fullName = typeof data.fullName === "string" ? data.fullName.trim() : "";
+  const allowedKeys = new Set(["fullName", "email", "temporaryPassword", "phone", "subject", "department", "qualification", "experience", "address"]);
+  if (Object.keys(data).some((key) => !allowedKeys.has(key))) {
+    throw new HttpsError("invalid-argument", "Unexpected teacher account field.");
+  }
+  const fullName = typeof data.fullName === "string" ? data.fullName.trim() : "";
   const email = typeof data.email === "string" ? data.email.trim().toLowerCase() : "";
   const password = typeof data.temporaryPassword === "string" ? data.temporaryPassword : "";
   if (fullName.length < 2 || fullName.length > 50) {
@@ -76,7 +80,9 @@ function createTeacherAccountHandler({ auth, firestore, serverTimestamp }) {
         throw new HttpsError("already-exists", "An account already exists for this email.");
       }
       console.error("Teacher account provisioning failed", error);
-      throw new HttpsError("internal", rollbackFailed\n        ? "Teacher profile creation failed and the new Auth account could not be removed. Check Firebase Authentication before retrying."\n        : "Teacher account could not be created. The new Auth account was rolled back.");
+      throw new HttpsError("internal", rollbackFailed
+        ? "Teacher profile creation failed and the new Auth account could not be removed. Check Firebase Authentication before retrying."
+        : "Teacher account could not be created. The new Auth account was rolled back.");
     }
   };
 }
