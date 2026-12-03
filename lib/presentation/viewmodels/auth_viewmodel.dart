@@ -128,7 +128,7 @@ class AuthViewModel extends ChangeNotifier {
     try {
       final normalizedRole = role.trim().toLowerCase();
       if (!AuthInputValidator.isAllowedSignupRole(normalizedRole)) {
-        _setError('Only student and teacher accounts can be created here.');
+        _setError('Only student accounts can be created through public sign-up. Teacher accounts must be created by an administrator.');
         _setLoading(false);
         return false;
       }
