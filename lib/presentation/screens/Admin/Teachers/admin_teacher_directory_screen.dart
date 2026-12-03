@@ -25,6 +25,7 @@ class _AdminTeacherDirectoryScreenState extends State<AdminTeacherDirectoryScree
   String _search = '';
   bool _loadingMore = false;
   bool _hasMore = true;
+  bool _hasLoadedAdditionalPage = false;
   Object? _loadMoreError;
 
   @override
@@ -52,6 +53,7 @@ class _AdminTeacherDirectoryScreenState extends State<AdminTeacherDirectoryScree
       if (!mounted) return;
       setState(() {
         _additionalTeachers.addAll(page.docs);
+        _hasLoadedAdditionalPage = true;
         _hasMore = page.docs.length == _pageSize;
         _loadingMore = false;
       });
@@ -120,7 +122,9 @@ class _AdminTeacherDirectoryScreenState extends State<AdminTeacherDirectoryScree
 
                 final firstPage = snapshot.data?.docs ?? [];
                 final allTeachers = [...firstPage, ..._additionalTeachers];
-                _hasMore = firstPage.length == _pageSize || _additionalTeachers.length >= _pageSize;
+                if (!_hasLoadedAdditionalPage) {
+                  _hasMore = firstPage.length == _pageSize;
+                }
                 final filtered = allTeachers.where((doc) {
                   final data = doc.data();
                   final name = (data['fullName'] ?? '').toString().toLowerCase();
