@@ -142,3 +142,12 @@ Track verified dashboard integration gaps after the admin identity and navigatio
 - Changing the course resets the picker and its cursor, and stale page responses are ignored.
 - Added Firestore Rules emulator coverage for bounded first-page reads, cursor continuation, and exclusion of other grades.
 - Search is not full-text/server-side; the current picker narrows by grade and registered sections. Live Firebase query/index behavior and device interaction still require runtime verification.
+
+
+## Student form class/section registry integration
+- Replaced the Add/Edit Student form's hard-coded Grade 1–10 and A–E dropdown options with the active `school_classes` registry managed by Admin → Class & Section Registry.
+- The selected class now controls the available sections; changing class clears the previous section so an invalid class/section pair cannot be submitted.
+- Class registry loading and permission/network errors are distinct from an empty registry. Saving remains disabled until a valid registered class and section are selected.
+- Existing student records with legacy class/section values remain visible in edit mode so administrators can review and repair them instead of losing the stored selection.
+- Added parser unit coverage for inactive classes, malformed sections, duplicates and legacy document IDs, plus Firestore Rules coverage for admin-only registry list reads.
+- This is a source/CI integration change. It does not deploy Firestore Rules or verify the live Firebase project/device.
