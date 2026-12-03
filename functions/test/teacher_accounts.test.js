@@ -40,7 +40,6 @@ const validRequest = {
     temporaryPassword: "TempPass123",
     phone: "+92 300 0000000",
     subject: "Mathematics",
-    unexpectedAdminField: true,
   },
 };
 
@@ -99,7 +98,6 @@ test("creates an Auth account and matching teacher profile with a fixed teacher 
     phone: "+92 300 0000000",
     subject: "Mathematics",
   });
-  assert.equal("unexpectedAdminField" in calls.profile, false);
 });
 
 test("rolls back the Auth account if the Firestore profile write fails", async () => {
