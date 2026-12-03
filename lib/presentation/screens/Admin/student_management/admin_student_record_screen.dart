@@ -220,6 +220,25 @@ class _AdminStudentRecordScreenState extends State<AdminStudentRecordScreen> {
           ),
           const SizedBox(height: 12),
 
+          if (viewModel.isLoadingClassRegistry)
+            const LinearProgressIndicator(),
+          if (viewModel.classRegistryError != null)
+            Padding(
+              padding: const EdgeInsets.only(bottom: 8),
+              child: Text(
+                viewModel.classRegistryError!,
+                style: TextStyle(color: theme.colorScheme.error),
+              ),
+            ),
+          if (!viewModel.isLoadingClassRegistry &&
+              viewModel.classRegistryError == null &&
+              viewModel.classOptions.isEmpty)
+            const Padding(
+              padding: EdgeInsets.only(bottom: 8),
+              child: Text(
+                'No active classes are registered. Add a class and sections in Class & Section Registry before saving a student.',
+              ),
+            ),
           Row(
             children: [
               Expanded(
@@ -228,6 +247,9 @@ class _AdminStudentRecordScreenState extends State<AdminStudentRecordScreen> {
                   value: viewModel.selectedClass,
                   options: viewModel.classOptions,
                   onChanged: viewModel.updateClassSelection,
+                  enabled: !viewModel.isLoadingClassRegistry &&
+                      viewModel.classRegistryError == null &&
+                      viewModel.classOptions.isNotEmpty,
                   theme: theme,
                 ),
               ),
@@ -238,6 +260,8 @@ class _AdminStudentRecordScreenState extends State<AdminStudentRecordScreen> {
                   value: viewModel.selectedSection,
                   options: viewModel.sectionOptions,
                   onChanged: viewModel.updateSectionSelection,
+                  enabled: viewModel.selectedClass != null &&
+                      viewModel.sectionOptions.isNotEmpty,
                   theme: theme,
                 ),
               ),
@@ -439,6 +463,7 @@ class _AdminStudentRecordScreenState extends State<AdminStudentRecordScreen> {
     required String? value,
     required List<String> options,
     required Function(String?) onChanged,
+    bool enabled = true,
     required ThemeData theme,
   }) {
     return Column(
@@ -480,7 +505,7 @@ class _AdminStudentRecordScreenState extends State<AdminStudentRecordScreen> {
                 child: Text(option),
               ))
               .toList(),
-          onChanged: onChanged,
+          onChanged: enabled ? onChanged : null,
         ),
       ],
     );
