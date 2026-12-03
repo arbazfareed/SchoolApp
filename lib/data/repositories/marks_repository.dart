@@ -123,11 +123,33 @@ class MarksRepository {
     }
 
     final now = Timestamp.now();
+    final refs = validated
+        .map((entry) => _marks.doc(
+              '${entry.studentId}_${courseId.trim()}_${assessmentId.trim()}',
+            ))
+        .toList(growable: false);
+
+    // Firestore Rules make createdAt immutable on updates. Read the target
+    // documents first so corrections retain their original creation time.
+    // A malformed existing record is rejected explicitly rather than sending
+    // a write that is guaranteed to fail the immutable-field rule.
+    final existingSnapshots = await Future.wait(refs.map((ref) => ref.get()));
+    final createdAtById = <String, Timestamp>{};
+    for (final snapshot in existingSnapshots) {
+      if (!snapshot.exists) continue;
+      final createdAt = snapshot.data()?['createdAt'];
+      if (createdAt is! Timestamp) {
+        throw FormatException(
+          'Cannot update mark "${snapshot.id}": its createdAt timestamp is missing or invalid.',
+        );
+      }
+      createdAtById[snapshot.id] = createdAt;
+    }
+
     final batch = _db.batch();
-    for (final entry in validated) {
-      final ref = _marks.doc(
-        '${entry.studentId}_${courseId.trim()}_${assessmentId.trim()}',
-      );
+    for (var index = 0; index < validated.length; index++) {
+      final entry = validated[index];
+      final ref = refs[index];
       batch.set(ref, {
         'studentId': entry.studentId,
         'courseId': courseId.trim(),
@@ -140,7 +162,7 @@ class MarksRepository {
         'score': entry.score,
         'maxScore': maxScore,
         'date': Timestamp.fromDate(date),
-        'createdAt': now,
+        'createdAt': createdAtById[ref.id] ?? now,
         'updatedAt': now,
       }, SetOptions(merge: true));
     }
