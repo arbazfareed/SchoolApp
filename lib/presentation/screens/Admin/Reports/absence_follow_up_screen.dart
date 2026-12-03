@@ -79,10 +79,16 @@ class _AdminAbsenceFollowUpScreenState extends State<AdminAbsenceFollowUpScreen>
         }
       }
 
+      final followUpSnapshot = await _db.collection('absence_followups')
+          .where('dateKey', isEqualTo: _dateKey).get();
+      final followUpsByStudent = <String, Map<String, dynamic>>{
+        for (final doc in followUpSnapshot.docs)
+          (doc.data()['studentId'] ?? '').toString(): doc.data(),
+      };
       final entries = <_AbsenceEntry>[];
       for (final entry in byStudent.values) {
         final id = entry['studentId'] as String;
-        final followUp = await _db.collection('absence_followups').doc('${id}_$_dateKey').get();
+        final followUp = followUpsByStudent[id];
         entries.add(_AbsenceEntry(
           studentId: id,
           name: (entry['name'] ?? 'Student record unavailable').toString(),
@@ -91,8 +97,8 @@ class _AdminAbsenceFollowUpScreenState extends State<AdminAbsenceFollowUpScreen>
           section: entry['section'] as String,
           phone: (entry['phone'] ?? '').toString(),
           courses: (entry['courses'] as Set<String>).where((e) => e.isNotEmpty).toList()..sort(),
-          called: followUp.data()?['called'] == true,
-          reason: (followUp.data()?['reason'] ?? '').toString(),
+          called: followUp?['called'] == true,
+          reason: (followUp?['reason'] ?? '').toString(),
         ));
       }
       entries.sort((a, b) {
