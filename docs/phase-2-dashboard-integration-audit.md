@@ -81,3 +81,12 @@ Track verified dashboard integration gaps after the admin identity and navigatio
 - The previous “Add Teacher” label pointed to the legacy assignment wrapper, which opens the enrollment/teacher-allocation workflow rather than a teacher-profile creation form. It is now accurately labelled “Assign Teacher”.
 - The Manage section now labels the teacher workflow as “Teacher Assignments” and distinguishes student course enrollment, avoiding the false claim that this screen manages teacher profiles.
 - This corrects dashboard labels and destinations only; a dedicated teacher-profile CRUD screen is still a separate feature gap.
+
+
+## Admin teacher directory — implementation in progress
+- Added a dedicated read-only Teacher Directory backed by the existing `users` collection filtered to `role == teacher`.
+- The directory supports live updates, name/email search, deterministic name sorting, loading, empty, no-match and permission/error states.
+- Registered the previously declared but unrouted `manageTeachers` route, added it to the Manage section, and changed the admin Teachers bottom-navigation destination to the directory.
+- Kept teacher assignment and student enrollment in the existing enrollment workflow. This directory intentionally does not create/delete Firebase Authentication accounts or mutate teacher roles; those operations require a separate, secure account-provisioning lifecycle.
+- Added Firestore Rules emulator coverage asserting that admins can query teacher profiles and non-admin teachers cannot query the directory.
+- CI must pass before merge. The app still requires a live Firebase/device check to confirm the deployed rules and existing teacher profile data.
