@@ -170,3 +170,11 @@ Track verified dashboard integration gaps after the admin identity and navigatio
 - Trade-off: the list is now ordered by document ID, not newest-created first. Existing client-side search and filters still apply only to loaded pages.
 - Added Firestore Rules emulator coverage that seeds a student without `createdAt` and verifies it appears in the first page with no duplicates across the next page.
 - This does not migrate legacy documents or change report ordering. Live Firebase query behavior and device scrolling still require runtime verification.
+
+
+## Student repository legacy-read compatibility
+- The remaining unbounded `getAllStudents` and `getStudentsStream` reads no longer order by `createdAt`, because Firestore excludes documents that do not contain an ordered field.
+- Both reads now use deterministic document-ID ordering, matching the paginated Admin Student List and including legacy student documents without `createdAt`.
+- The trade-off is that these repository reads no longer promise newest-first ordering; callers should not assume creation-date order.
+- The student model continues to supply its existing fallback timestamp for legacy documents; this change does not rewrite or migrate stored records.
+- Firestore emulator coverage already exercises the legacy missing-`createdAt` query behavior in the student registry pagination test. CI and any additional call-site-specific tests must pass before merge; live Firebase/device behavior remains unverified.
