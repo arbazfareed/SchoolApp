@@ -20,6 +20,7 @@ class StudentRepository {
     if (pageSize < 1 || pageSize > 100) {
       throw ArgumentError.value(pageSize, 'pageSize', 'Must be between 1 and 100.');
     }
+    if (startAfter == null) _clearCache();
     Query<Map<String, dynamic>> query = _firestore
         .collection('students')
         .orderBy('createdAt', descending: true)
