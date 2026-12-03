@@ -121,7 +121,10 @@ class _AdminTeacherDirectoryScreenState extends State<AdminTeacherDirectoryScree
                 }
 
                 final firstPage = snapshot.data?.docs ?? [];
-                final allTeachers = [...firstPage, ..._additionalTeachers];
+                final allTeachersById = <String, QueryDocumentSnapshot<Map<String, dynamic>>>{
+                  for (final teacher in [...firstPage, ..._additionalTeachers]) teacher.id: teacher,
+                };
+                final allTeachers = allTeachersById.values.toList();
                 if (!_hasLoadedAdditionalPage) {
                   _hasMore = firstPage.length == _pageSize;
                 }
@@ -163,7 +166,7 @@ class _AdminTeacherDirectoryScreenState extends State<AdminTeacherDirectoryScree
                         final email = (data['email'] ?? '').toString().trim();
                         final initials = name.isEmpty
                             ? 'T'
-                            : name.split(RegExp(r'\\s+')).where((part) => part.isNotEmpty).take(2).map((part) => part[0].toUpperCase()).join();
+                            : name.split(RegExp(r'\s+')).where((part) => part.isNotEmpty).take(2).map((part) => part[0].toUpperCase()).join();
                         return Card(
                           child: ListTile(
                             leading: CircleAvatar(child: Text(initials.isEmpty ? 'T' : initials)),
