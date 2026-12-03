@@ -32,7 +32,7 @@ void main() {
         record('2026-12-02', AttendanceStatus.late),
         record('2026-12-03', AttendanceStatus.excused),
       ]);
-n      expect(result, isEmpty);
+      expect(result, isEmpty);
     });
 
     test('returns an empty list when there are no records', () {
