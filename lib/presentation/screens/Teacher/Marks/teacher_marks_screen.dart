@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:school_system/data/repositories/course_repository.dart';
+import 'package:school_system/data/utils/assessment_identifier.dart';
 import 'package:school_system/data/repositories/marks_repository.dart';
 import 'package:school_system/presentation/viewmodels/auth_viewmodel.dart';
 
@@ -174,7 +175,7 @@ class _TeacherMarksScreenState extends State<TeacherMarksScreen> {
         courseId: course,
         className: cls,
         section: section,
-        assessmentId: '${DateTime.now().millisecondsSinceEpoch}_${title.toLowerCase().replaceAll(RegExp(r'[^a-z0-9]+'), '_')}',
+        assessmentId: assessmentIdentifier(title: title, type: type, date: _date),
         assessmentTitle: title,
         assessmentType: type,
         date: _date,
