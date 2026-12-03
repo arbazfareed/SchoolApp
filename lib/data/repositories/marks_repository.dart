@@ -33,6 +33,19 @@ class MarksRepository {
     return records;
   }
 
+  /// Resolves the school student document ID linked to the signed-in account.
+  /// Mark records use students/{studentId} IDs, not Firebase Auth UIDs.
+  Future<String?> studentIdForAuthUid(String authUid) async {
+    final normalizedUid = authUid.trim();
+    if (normalizedUid.isEmpty) {
+      throw ArgumentError('Authenticated user ID is required.');
+    }
+    final link = await _db.collection('student_auth_links').doc(normalizedUid).get();
+    if (!link.exists) return null;
+    final value = link.data()?['studentId'];
+    return value is String && value.trim().isNotEmpty ? value.trim() : null;
+  }
+
   Stream<List<MarkRecord>> watchStudentMarks(String studentId) {
     if (studentId.trim().isEmpty) {
       throw ArgumentError('Student ID is required.');
