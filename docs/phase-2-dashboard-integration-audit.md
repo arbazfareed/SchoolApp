@@ -151,3 +151,5 @@ Track verified dashboard integration gaps after the admin identity and navigatio
 - Existing student records with legacy class/section values remain visible in edit mode so administrators can review and repair them instead of losing the stored selection.
 - Added parser unit coverage for inactive classes, malformed sections, duplicates and legacy document IDs, plus Firestore Rules coverage for admin-only registry list reads.
 - This is a source/CI integration change. It does not deploy Firestore Rules or verify the live Firebase project/device.
+
+- Follow-up correction: edit mode is established before the class-registry stream can refresh the form, and registry updates preserve a student's existing legacy class/section display values. Such legacy pairs remain non-submittable until replaced with an active registered pair.
