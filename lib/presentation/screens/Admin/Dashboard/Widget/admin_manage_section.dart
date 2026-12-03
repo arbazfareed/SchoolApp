@@ -152,6 +152,13 @@ class AdminManageSection extends StatelessWidget {
         'route': AppRoutes.createTeacherAccount,
       },
       {
+        'title': 'Absence Follow-up',
+        'subtitle': 'Call families of absent students and record reasons',
+        'icon': Icons.phone_callback,
+        'bgColor': Colors.deepOrange,
+        'route': AppRoutes.absenceFollowUp,
+      },
+      {
         'title': 'Teacher Directory',
         'subtitle': 'View registered teacher accounts and contact details',
         'icon': Icons.people,
