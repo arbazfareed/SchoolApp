@@ -150,6 +150,8 @@ class RouteGenerator {
             builder: (_) => AdminStudentRecordScreen(studentId: studentId));
 
     // Admin: Teacher Directory and Assignment
+      case AppRoutes.createTeacherAccount:
+        return MaterialPageRoute(builder: (_) => const AdminCreateTeacherAccountScreen());
       case AppRoutes.manageTeachers:
         return MaterialPageRoute(builder: (_) => const AdminTeacherDirectoryScreen());
       case AppRoutes.teacherProfileDetails:
