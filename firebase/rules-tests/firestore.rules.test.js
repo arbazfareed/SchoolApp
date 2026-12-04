@@ -532,9 +532,9 @@ test("teacher-published marks are readable by the linked student and isolated fr
   expect(correctedMarks.docs).toHaveLength(1);
   expect(correctedMarks.docs[0].data().score).toBe(47);
   expect(correctedMarks.docs[0].data().maxScore).toBe(50);
-  expect(correctedMarks.docs[0].data().createdAt).toEqual(createdAt);
+  expect(correctedMarks.docs[0].data().createdAt.toDate().toISOString()).toBe(createdAt.toISOString());
   expect(correctedMarks.docs[0].data().teacherId).toBe("assignedTeacher");
-  expect(correctedMarks.docs[0].data().updatedAt).toEqual(correctedAt);
+  expect(correctedMarks.docs[0].data().updatedAt.toDate().toISOString()).toBe(correctedAt.toISOString());
 
   // A different student cannot read this record, even when querying the collection.
   await assertFails(getDocs(query(
