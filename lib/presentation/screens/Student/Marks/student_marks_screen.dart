@@ -97,19 +97,19 @@ class _StudentMarksScreenState extends State<StudentMarksScreen> {
                     return Column(
                       children: [
                         if (result.invalidRecordCount > 0)
-                          MaterialBanner(
-                            content: Text(
-                              result.invalidRecordCount == 1
-                                  ? '1 mark record could not be displayed because its saved data is incomplete or invalid. Please contact your school administrator.'
-                                  : '${result.invalidRecordCount} mark records could not be displayed because their saved data is incomplete or invalid. Please contact your school administrator.',
-                            ),
-                            leading: const Icon(Icons.warning_amber_rounded),
-                            actions: [
-                              TextButton(
-                                onPressed: () {},
-                                child: const Text('OK'),
+                          Card(
+                            margin: const EdgeInsets.all(12),
+                            child: ListTile(
+                              leading: const Icon(Icons.warning_amber_rounded),
+                              title: Text(
+                                result.invalidRecordCount == 1
+                                    ? '1 mark could not be displayed'
+                                    : '${result.invalidRecordCount} marks could not be displayed',
                               ),
-                            ],
+                              subtitle: const Text(
+                                'Some saved mark data is incomplete or invalid. Your displayed totals include only valid records. Please contact your school administrator.',
+                              ),
+                            ),
                           ),
                         if (records.isNotEmpty) Card(
                           child: ListTile(
