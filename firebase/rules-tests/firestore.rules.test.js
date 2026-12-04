@@ -479,7 +479,7 @@ test("teacher-published marks are readable by the linked student and isolated fr
       teacherId: "assignedTeacher", courseId: "math", class: "Grade 5",
       section: "A", active: true, createdAt
     });
-    await setDoc(doc(db, "enrollments/enrollment-42-math"), {
+    await setDoc(doc(db, "enrollments/school-student-42_math"), {
       studentId: "school-student-42", courseId: "math", class: "Grade 5",
       section: "A", active: true, createdAt,
       studentName: "Student Forty Two", rollNumber: "042"
