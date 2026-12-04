@@ -66,23 +66,9 @@ class MarksRepository {
     return _marks
         .where('studentId', isEqualTo: studentId.trim())
         .snapshots()
-        .map((snapshot) {
-      final records = <MarkRecord>[];
-      var invalidRecordCount = 0;
-      for (final doc in snapshot.docs) {
-        final record = MarkRecord.tryFromFirestore(doc);
-        if (record == null) {
-          invalidRecordCount++;
-        } else {
-          records.add(record);
-        }
-      }
-      records.sort((a, b) => b.date.compareTo(a.date));
-      return StudentMarksResult(
-        records: List.unmodifiable(records),
-        invalidRecordCount: invalidRecordCount,
-      );
-    });
+        .map((snapshot) => StudentMarksResult.fromDocuments(
+              snapshot.docs.map((doc) => MapEntry(doc.id, doc.data())),
+            ));
   }
 
   Stream<List<MarkRecord>> watchClassMarks({
