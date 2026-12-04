@@ -14,7 +14,7 @@ void main() {
           required String assessmentId,
         }) {
           subscriptionsCreated++;
-          return const Stream<List<MarkRecord>>.empty();
+          return Stream<List<MarkRecord>>.multi((_) {});
         },
       );
 
