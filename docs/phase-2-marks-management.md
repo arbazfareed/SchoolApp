@@ -48,3 +48,9 @@ Rules constrain marks access to student's own records, admins, or assigned teach
 - Teacher updates to an existing mark record must preserve its `maxScore`; a client cannot bypass the Teacher Marks Entry lock or repository validation by writing directly to Firestore.
 - The rules emulator regression test confirms score corrections remain allowed when the maximum is unchanged, while attempts to change the maximum are denied.
 - Firestore Rules deployment is required before this protection applies to the live project. No live Firebase or physical-device test is claimed.
+
+## Preserve assessment identity and authorship on mark corrections
+- Teacher updates may correct a student's score and `updatedAt`, but cannot rewrite the saved assessment title, type, date, original teacher ID, maximum score or creation timestamp.
+- To change assessment identity details, create a new assessment identity rather than changing metadata on only selected student records.
+- Firestore Rules emulator tests cover attempts to alter each protected metadata field while retaining the valid score-correction path.
+- Deploy Firestore Rules before relying on this protection in production; no live Firebase or physical-device test is claimed.
