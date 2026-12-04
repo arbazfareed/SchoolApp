@@ -67,7 +67,12 @@ class _SplashScreenState extends State<SplashScreen> {
             child: LayoutBuilder(
               builder: (context, constraints) {
                 return Padding(
-                  padding: const EdgeInsets.fromLTRB(24, 8, 24, 18),
+                  padding: EdgeInsets.fromLTRB(
+                    constraints.maxWidth < 400 ? 20 : 32,
+                    8,
+                    constraints.maxWidth < 400 ? 20 : 32,
+                    18,
+                  ),
                   child: Column(
                     children: [
                       Align(
@@ -102,7 +107,7 @@ class _SplashScreenState extends State<SplashScreen> {
                       Expanded(
                         child: Center(
                           child: SingleChildScrollView(
-                            physics: const NeverScrollableScrollPhysics(),
+                            
                             child: ConstrainedBox(
                               constraints: const BoxConstraints(maxWidth: 360),
                               child: Column(
