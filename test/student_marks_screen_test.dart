@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:school_system/data/models/mark_record.dart';
+import 'package:school_system/data/models/student_marks_result.dart';
 import 'package:school_system/data/utils/student_marks_data_source.dart';
 import 'package:school_system/presentation/screens/Student/Marks/student_marks_screen.dart';
 
@@ -30,7 +31,7 @@ MarkRecord _mark({
 
 Future<void> _pumpScreen(
   WidgetTester tester,
-  Stream<List<MarkRecord>> marks,
+  Stream<StudentMarksResult> marks,
 ) async {
   final source = StudentMarksDataSource(
     resolveStudentId: (_) async => 'student-1',
@@ -44,7 +45,6 @@ Future<void> _pumpScreen(
       ),
     ),
   );
-  // Let the identity FutureBuilder resolve and attach the marks subscription.
   await tester.pump();
   await tester.pump();
   await tester.pump();
@@ -53,16 +53,19 @@ Future<void> _pumpScreen(
 void main() {
   testWidgets('renders corrected score and correction date from marks stream',
       (tester) async {
-    final controller = StreamController<List<MarkRecord>>.broadcast();
+    final controller = StreamController<StudentMarksResult>.broadcast();
     addTearDown(controller.close);
 
     await _pumpScreen(tester, controller.stream);
-    controller.add([
-      _mark(
-        createdAt: DateTime(2026, 12, 1, 9),
-        updatedAt: DateTime(2026, 12, 2, 10),
-      ),
-    ]);
+    controller.add(StudentMarksResult(
+      records: [
+        _mark(
+          createdAt: DateTime(2026, 12, 1, 9),
+          updatedAt: DateTime(2026, 12, 2, 10),
+        ),
+      ],
+      invalidRecordCount: 0,
+    ));
     await tester.pump();
 
     expect(find.text('Algebra Test'), findsOneWidget);
@@ -72,18 +75,37 @@ void main() {
 
   testWidgets('does not show correction indicator for a newly published mark',
       (tester) async {
-    final controller = StreamController<List<MarkRecord>>.broadcast();
+    final controller = StreamController<StudentMarksResult>.broadcast();
     addTearDown(controller.close);
 
     await _pumpScreen(tester, controller.stream);
     final createdAt = DateTime(2026, 12, 1, 9);
-    controller.add([
-      _mark(createdAt: createdAt, updatedAt: createdAt),
-    ]);
+    controller.add(StudentMarksResult(
+      records: [_mark(createdAt: createdAt, updatedAt: createdAt)],
+      invalidRecordCount: 0,
+    ));
     await tester.pump();
 
     expect(find.text('Algebra Test'), findsOneWidget);
     expect(find.text('8.0 / 10.0'), findsOneWidget);
     expect(find.textContaining('Corrected:'), findsNothing);
+  });
+
+  testWidgets('warns when malformed marks are omitted, including when none remain',
+      (tester) async {
+    final controller = StreamController<StudentMarksResult>.broadcast();
+    addTearDown(controller.close);
+
+    await _pumpScreen(tester, controller.stream);
+    controller.add(const StudentMarksResult(
+      records: [],
+      invalidRecordCount: 2,
+    ));
+    await tester.pump();
+
+    expect(find.text('2 marks could not be displayed'), findsOneWidget);
+    expect(find.textContaining('incomplete or invalid'), findsOneWidget);
+    expect(find.text('No marks published yet.'), findsNothing);
+    expect(find.text('Overall score'), findsNothing);
   });
 }

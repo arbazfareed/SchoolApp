@@ -118,3 +118,10 @@ Rules constrain marks access to student's own records, admins, or assigned teach
 - Student Marks accepts optional injected identity and marks data-source dependencies; production continues to construct its normal Firestore-backed repository when no test dependencies are supplied.
 - Widget tests now exercise the rendered screen with streamed mark records, verifying that a corrected mark displays both its current score and correction date, while a newly published mark displays no correction indicator.
 - These tests cover Flutter rendering and stream consumption without initializing Firebase; they do not claim a live Firebase or physical-device test.
+
+## Warn students when malformed mark records are omitted
+- The student-only marks query now returns valid records together with a count of documents rejected by the tolerant parser.
+- Student Marks displays a warning when one or more of the signed-in student's records cannot be parsed; the warning remains visible even if every returned record is invalid, rather than incorrectly showing the ordinary no-marks empty state.
+- The warning exposes only a count, not document IDs or record contents. Overall totals are calculated from valid records only and the warning makes that limitation explicit.
+- The existing list-only repository stream remains available for callers that do not need diagnostics.
+- Added widget coverage for the invalid-only state alongside existing corrected/new mark rendering tests. No live Firebase or physical-device test is claimed.
