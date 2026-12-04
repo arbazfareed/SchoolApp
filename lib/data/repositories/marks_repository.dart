@@ -3,6 +3,7 @@ import 'package:flutter/foundation.dart';
 import '../models/mark_record.dart';
 import '../utils/assessment_max_score_policy.dart';
 import '../utils/assessment_metadata_policy.dart';
+import '../utils/assessment_identity_policy.dart';
 import '../utils/mark_teacher_id_policy.dart';
 
 class MarksRepository {
@@ -135,6 +136,13 @@ class MarksRepository {
         .where('section', isEqualTo: section.trim())
         .where('assessmentId', isEqualTo: assessmentId.trim())
         .get();
+    // assessmentIdentifier preserves the legacy 80-character slug. Two
+    // longer titles/types can therefore share an ID; never merge their marks.
+    validateExistingAssessmentMetadata(
+      title: assessmentTitle,
+      type: assessmentType,
+      existingRecords: existingAssessment.docs.map((doc) => doc.data()),
+    );
     validateAssessmentMaxScoreConsistency(
       requestedMaxScore: maxScore,
       existingMaxScores: existingAssessment.docs
