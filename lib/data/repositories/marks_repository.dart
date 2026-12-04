@@ -1,6 +1,7 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/foundation.dart';
 import '../models/mark_record.dart';
+import '../models/student_marks_result.dart';
 import '../utils/assessment_max_score_policy.dart';
 import '../utils/assessment_metadata_policy.dart';
 import '../utils/assessment_identity_policy.dart';
@@ -50,7 +51,15 @@ class MarksRepository {
     return value is String && value.trim().isNotEmpty ? value.trim() : null;
   }
 
-  Stream<List<MarkRecord>> watchStudentMarks(String studentId) {
+  Stream<List<MarkRecord>> watchStudentMarks(String studentId) =>
+      watchStudentMarksWithDiagnostics(studentId)
+          .map((result) => result.records);
+
+  /// Student-only query that reports how many returned documents could not
+  /// be parsed, without exposing malformed document IDs to the UI.
+  Stream<StudentMarksResult> watchStudentMarksWithDiagnostics(
+    String studentId,
+  ) {
     if (studentId.trim().isEmpty) {
       throw ArgumentError('Student ID is required.');
     }
@@ -58,9 +67,21 @@ class MarksRepository {
         .where('studentId', isEqualTo: studentId.trim())
         .snapshots()
         .map((snapshot) {
-      final records = _parseRecords(snapshot.docs);
+      final records = <MarkRecord>[];
+      var invalidRecordCount = 0;
+      for (final doc in snapshot.docs) {
+        final record = MarkRecord.tryFromFirestore(doc);
+        if (record == null) {
+          invalidRecordCount++;
+        } else {
+          records.add(record);
+        }
+      }
       records.sort((a, b) => b.date.compareTo(a.date));
-      return records;
+      return StudentMarksResult(
+        records: List.unmodifiable(records),
+        invalidRecordCount: invalidRecordCount,
+      );
     });
   }
 
