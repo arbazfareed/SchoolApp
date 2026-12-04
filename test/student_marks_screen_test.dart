@@ -91,7 +91,8 @@ void main() {
     expect(find.textContaining('Corrected:'), findsNothing);
   });
 
-  testWidgets('keeps valid marks and accurate totals visible alongside invalid warning',
+  testWidgets(
+      'keeps valid marks and accurate totals visible alongside invalid warning',
       (tester) async {
     final controller = StreamController<StudentMarksResult>.broadcast();
     addTearDown(controller.close);
@@ -112,7 +113,8 @@ void main() {
     expect(find.text('Algebra Test'), findsOneWidget);
     expect(find.text('8.0 / 10.0'), findsOneWidget);
     expect(find.text('Overall score'), findsOneWidget);
-    expect(find.text('80.0%'), findsOneWidget);
+    // The percentage is intentionally rendered in both the summary and chart.
+    expect(find.text('80.0%'), findsNWidgets(2));
     expect(find.text('No marks published yet.'), findsNothing);
   });
 
