@@ -92,3 +92,10 @@ Rules constrain marks access to student's own records, admins, or assigned teach
 - MarksRepository independently checks all records for the assessment ID and rejects a conflicting title/type before any mark writes.
 - This is a fail-closed compatibility guard: it prevents existing marks from being displayed as or overwritten by a different long assessment. It does not migrate legacy IDs or change the existing identifier format.
 - Added unit tests for matching metadata, title/type collisions and the no-existing-record path. No live Firebase or physical-device test is claimed.
+
+## Stabilize Teacher Marks subscriptions and retry failed lookups
+- Teacher Marks now reuses the same Firestore assessment stream for the same course, class, section and assessment ID across widget rebuilds instead of constructing a new stream on every build.
+- Stream cache keys include all four assessment scope fields so a different class or section cannot accidentally reuse another class's stream.
+- A failed existing-marks lookup now offers an explicit Retry loading marks action that invalidates only that assessment stream and starts a fresh subscription.
+- Assessment identity collisions remain a non-retryable validation state; retry is not offered for conflicting saved metadata.
+- Added unit tests for stream reuse, query isolation and targeted retry. No live Firebase or physical-device test is claimed.
