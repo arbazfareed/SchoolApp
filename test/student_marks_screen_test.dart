@@ -91,6 +91,33 @@ void main() {
     expect(find.textContaining('Corrected:'), findsNothing);
   });
 
+  testWidgets(
+      'keeps valid marks and accurate totals visible alongside invalid warning',
+      (tester) async {
+    final controller = StreamController<StudentMarksResult>.broadcast();
+    addTearDown(controller.close);
+
+    await _pumpScreen(tester, controller.stream);
+    controller.add(StudentMarksResult(
+      records: [
+        _mark(
+          createdAt: DateTime(2026, 12, 1, 9),
+          updatedAt: DateTime(2026, 12, 1, 9),
+        ),
+      ],
+      invalidRecordCount: 1,
+    ));
+    await tester.pump();
+
+    expect(find.text('1 mark could not be displayed'), findsOneWidget);
+    expect(find.text('Algebra Test'), findsOneWidget);
+    expect(find.text('8.0 / 10.0'), findsOneWidget);
+    expect(find.text('Overall score'), findsOneWidget);
+    // The percentage is intentionally rendered in both the summary and chart.
+    expect(find.text('80.0%'), findsNWidgets(2));
+    expect(find.text('No marks published yet.'), findsNothing);
+  });
+
   testWidgets('warns when malformed marks are omitted, including when none remain',
       (tester) async {
     final controller = StreamController<StudentMarksResult>.broadcast();

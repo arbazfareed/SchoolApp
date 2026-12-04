@@ -131,3 +131,9 @@ Rules constrain marks access to student's own records, admins, or assigned teach
 - Extracted the student-query document-to-result transformation into `StudentMarksResult.fromDocuments`, keeping it independent of Firestore snapshot objects while still using the production `MarkRecord` parser.
 - Added unit tests for mixed valid/malformed records, invalid score ranges, all-invalid results, empty query results, newest-first ordering, and immutable returned records.
 - The repository now delegates the student-scoped snapshot mapping to this tested transformation. This verifies parsing and counting behavior without claiming a live Firestore query or physical-device test.
+
+
+## Verify mixed valid and malformed marks in the student screen
+- Added a Student Marks widget regression with one valid mark and one rejected record.
+- Confirms the invalid-record warning and valid assessment remain visible together, the score is retained, and the overall percentage is calculated from valid records only.
+- This is a Flutter widget test using an injected stream; it does not claim a live Firestore or physical-device test.
