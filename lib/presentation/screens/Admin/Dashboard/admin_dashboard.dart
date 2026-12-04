@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:school_system/presentation/viewmodels/auth_viewmodel.dart';
 import 'package:school_system/presentation/screens/Admin/Dashboard/admin_dashboard_identity.dart';
+import 'package:school_system/presentation/screens/Admin/Dashboard/admin_dashboard_overview.dart';
 import 'package:school_system/presentation/screens/Admin/Dashboard/Widget/admin_announcements_section.dart';
 import 'package:school_system/presentation/screens/Admin/Dashboard/Widget/admin_manage_section.dart';
 import 'package:school_system/presentation/screens/Admin/Dashboard/Widget/admin_quick_actions.dart';
@@ -28,7 +29,8 @@ class AdminDashboard extends StatelessWidget {
         actions: [IconButton(tooltip: 'Settings', onPressed: () => _navigateToSettings(context), icon: Icon(Icons.settings_outlined, color: theme.colorScheme.onSurface)), const SizedBox(width: 8)]),
       body: SafeArea(top: false, child: SingleChildScrollView(padding: const EdgeInsets.fromLTRB(16,12,16,28),
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          _DashboardWelcomeCard(accent: accent), const SizedBox(height: 24),
+          _DashboardWelcomeCard(accent: accent), const SizedBox(height: 20),
+          const AdminDashboardOverview(), const SizedBox(height: 24),
           const AdminQuickActions(), const SizedBox(height: 24),
           _sectionSurface(context, child: const AdminAnnouncementsSection()), const SizedBox(height: 20),
           _sectionSurface(context, child: const AdminManageSection()), const SizedBox(height: 20),
