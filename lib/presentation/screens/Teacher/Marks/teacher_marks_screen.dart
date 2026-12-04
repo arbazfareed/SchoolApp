@@ -5,6 +5,7 @@ import 'package:school_system/data/repositories/course_repository.dart';
 import 'package:school_system/data/repositories/marks_repository.dart';
 import 'package:school_system/data/utils/assessment_identifier.dart';
 import 'package:school_system/data/utils/assessment_score_prefill.dart';
+import 'package:school_system/data/utils/teacher_marks_data_source.dart';
 import 'package:school_system/presentation/viewmodels/auth_viewmodel.dart';
 
 class TeacherMarksScreen extends StatefulWidget {
@@ -24,6 +25,17 @@ class _TeacherMarksScreenState extends State<TeacherMarksScreen> {
   DateTime _date = DateTime.now();
   String? _loadedAssessmentId;
   bool _lookupRequested = false;
+  late final MarksRepository _marksRepository;
+  late final TeacherMarksDataSource _marksDataSource;
+
+  @override
+  void initState() {
+    super.initState();
+    _marksRepository = MarksRepository();
+    _marksDataSource = TeacherMarksDataSource(
+      watchMarks: _marksRepository.watchClassMarks,
+    );
+  }
 
   @override
   void dispose() {
@@ -125,12 +137,13 @@ class _TeacherMarksScreenState extends State<TeacherMarksScreen> {
               loading: false,
               loadError: false,
               identityMismatch: false,
+              onRetryMarks: null,
             );
           }
 
           return StreamBuilder<List<MarkRecord>>(
             key: ValueKey(assessmentId),
-            stream: MarksRepository().watchClassMarks(
+            stream: _marksDataSource.marksFor(
               courseId: course,
               className: cls,
               section: section,
@@ -158,6 +171,16 @@ class _TeacherMarksScreenState extends State<TeacherMarksScreen> {
                 loading: loading,
                 loadError: loadError,
                 identityMismatch: identityMismatch,
+                onRetryMarks: identityMismatch
+                    ? null
+                    : () {
+                        setState(() => _marksDataSource.retryMarks(
+                              courseId: course,
+                              className: cls,
+                              section: section,
+                              assessmentId: assessmentId,
+                            ));
+                      },
               );
             },
           );
@@ -177,6 +200,7 @@ class _TeacherMarksScreenState extends State<TeacherMarksScreen> {
     required bool loading,
     required bool loadError,
     required bool identityMismatch,
+    required VoidCallback? onRetryMarks,
   }) {
     final hasExisting = marks.isNotEmpty;
     return ListView(
@@ -263,19 +287,23 @@ class _TeacherMarksScreenState extends State<TeacherMarksScreen> {
           ),
         const SizedBox(height: 8),
         OutlinedButton.icon(
-          onPressed: _currentAssessmentId == null || loading || _saving
+          onPressed: _saving || loading || _currentAssessmentId == null
               ? null
-              : () {
-                  setState(() {
-                    _lookupRequested = true;
-                    _loadedAssessmentId = null;
-                    for (final controller in _scores.values) {
-                      controller.clear();
-                    }
-                  });
-                },
-          icon: const Icon(Icons.manage_search),
-          label: const Text('Load existing marks'),
+              : loadError && onRetryMarks != null
+                  ? onRetryMarks
+                  : () {
+                      setState(() {
+                        _lookupRequested = true;
+                        _loadedAssessmentId = null;
+                        for (final controller in _scores.values) {
+                          controller.clear();
+                        }
+                      });
+                    },
+          icon: Icon(loadError && onRetryMarks != null ? Icons.refresh : Icons.manage_search),
+          label: Text(loadError && onRetryMarks != null
+              ? 'Retry loading marks'
+              : 'Load existing marks'),
         ),
         const SizedBox(height: 12),
         Text('Student scores', style: Theme.of(context).textTheme.titleLarge),
