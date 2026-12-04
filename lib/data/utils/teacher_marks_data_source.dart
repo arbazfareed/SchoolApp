@@ -21,7 +21,8 @@ class TeacherMarksDataSource {
     required String assessmentId,
   }) _watchMarks;
 
-  final Map<String, Stream<List<MarkRecord>>> _streams = {};
+  String? _cachedKey;
+  Stream<List<MarkRecord>>? _cachedStream;
 
   String _key({
     required String courseId,
@@ -43,14 +44,13 @@ class TeacherMarksDataSource {
       section: section,
       assessmentId: assessmentId,
     );
-    return _streams.putIfAbsent(
-      key,
-      () => _watchMarks(
-        courseId: courseId,
-        className: className,
-        section: section,
-        assessmentId: assessmentId,
-      ),
+    if (_cachedKey == key && _cachedStream != null) return _cachedStream!;
+    _cachedKey = key;
+    return _cachedStream = _watchMarks(
+      courseId: courseId,
+      className: className,
+      section: section,
+      assessmentId: assessmentId,
     );
   }
 
@@ -60,11 +60,15 @@ class TeacherMarksDataSource {
     required String section,
     required String assessmentId,
   }) {
-    _streams.remove(_key(
+    final key = _key(
       courseId: courseId,
       className: className,
       section: section,
       assessmentId: assessmentId,
-    ));
+    );
+    if (_cachedKey == key) {
+      _cachedKey = null;
+      _cachedStream = null;
+    }
   }
 }
