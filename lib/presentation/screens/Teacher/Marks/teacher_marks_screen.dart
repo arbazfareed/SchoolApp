@@ -11,7 +11,21 @@ import 'package:school_system/presentation/viewmodels/auth_viewmodel.dart';
 
 class TeacherMarksScreen extends StatefulWidget {
   final Map<String, dynamic> classData;
-  const TeacherMarksScreen({super.key, required this.classData});
+  final TeacherMarksDataSource? marksDataSource;
+  final Stream<List<Map<String, dynamic>>> Function({
+    required String courseId,
+    required String className,
+    required String section,
+  })? watchRoster;
+  final String? teacherId;
+
+  const TeacherMarksScreen({
+    super.key,
+    required this.classData,
+    this.marksDataSource,
+    this.watchRoster,
+    this.teacherId,
+  });
 
   @override
   State<TeacherMarksScreen> createState() => _TeacherMarksScreenState();
@@ -26,16 +40,33 @@ class _TeacherMarksScreenState extends State<TeacherMarksScreen> {
   DateTime _date = DateTime.now();
   String? _loadedAssessmentId;
   bool _lookupRequested = false;
-  late final MarksRepository _marksRepository;
+  late final MarksRepository? _marksRepository;
   late final TeacherMarksDataSource _marksDataSource;
+  late final Stream<List<Map<String, dynamic>>> _rosterStream;
 
   @override
   void initState() {
     super.initState();
-    _marksRepository = MarksRepository();
-    _marksDataSource = TeacherMarksDataSource(
-      watchMarks: _marksRepository.watchClassMarksWithDiagnostics,
-    );
+    if (widget.marksDataSource == null) {
+      _marksRepository = MarksRepository();
+    } else {
+      _marksRepository = null;
+    }
+    _marksDataSource = widget.marksDataSource ??
+        TeacherMarksDataSource(
+          watchMarks: _marksRepository!.watchClassMarksWithDiagnostics,
+        );
+    final data = widget.classData;
+    _rosterStream = widget.watchRoster?.call(
+          courseId: (data['courseId'] ?? '').toString(),
+          className: (data['class'] ?? data['className'] ?? '').toString(),
+          section: (data['section'] ?? '').toString(),
+        ) ??
+        CourseRepository().watchAssignedRoster(
+          courseId: (data['courseId'] ?? '').toString(),
+          className: (data['class'] ?? data['className'] ?? '').toString(),
+          section: (data['section'] ?? '').toString(),
+        );
   }
 
   @override
@@ -89,7 +120,7 @@ class _TeacherMarksScreenState extends State<TeacherMarksScreen> {
     final course = (data['courseId'] ?? '').toString();
     final cls = (data['class'] ?? data['className'] ?? '').toString();
     final section = (data['section'] ?? '').toString();
-    final teacher = context.watch<AuthViewModel>().userData?.uid;
+    final teacher = widget.teacherId ?? context.watch<AuthViewModel>().userData?.uid;
 
     if (course.isEmpty || cls.isEmpty || section.isEmpty || teacher == null) {
       return const Scaffold(
@@ -100,11 +131,7 @@ class _TeacherMarksScreenState extends State<TeacherMarksScreen> {
     return Scaffold(
       appBar: AppBar(title: Text('Marks • $cls $section')),
       body: StreamBuilder<List<Map<String, dynamic>>>(
-        stream: CourseRepository().watchAssignedRoster(
-          courseId: course,
-          className: cls,
-          section: section,
-        ),
+        stream: _rosterStream,
         builder: (context, snapshot) {
           if (snapshot.hasError) {
             return const Center(
