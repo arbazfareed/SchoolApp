@@ -1,5 +1,4 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
-import 'package:flutter/foundation.dart';
 import '../models/mark_record.dart';
 import '../models/student_marks_result.dart';
 import '../models/teacher_marks_result.dart';
@@ -17,27 +16,6 @@ class MarksRepository {
   CollectionReference<Map<String, dynamic>> get _marks =>
       _db.collection('marks_records');
 
-  List<MarkRecord> _parseRecords(
-    Iterable<QueryDocumentSnapshot<Map<String, dynamic>>> docs,
-  ) {
-    final records = <MarkRecord>[];
-    final invalidIds = <String>[];
-    for (final doc in docs) {
-      final record = MarkRecord.tryFromFirestore(doc);
-      if (record == null) {
-        invalidIds.add(doc.id);
-      } else {
-        records.add(record);
-      }
-    }
-    if (invalidIds.isNotEmpty) {
-      debugPrint(
-        'MarksRepository: skipped ${invalidIds.length} invalid mark '
-        'record(s): ${invalidIds.join(', ')}',
-      );
-    }
-    return records;
-  }
 
   /// Resolves the school student document ID linked to the signed-in account.
   /// Mark records use students/{studentId} IDs, not Firebase Auth UIDs.
