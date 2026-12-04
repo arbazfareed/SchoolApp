@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:school_system/data/models/mark_record.dart';
@@ -132,5 +134,75 @@ void main() {
       findsOneWidget,
     );
     expect(find.text('No saved marks found for this assessment. Enter scores below.'), findsOneWidget);
+  });
+
+  testWidgets('retries the class roster after a stream failure', (tester) async {
+    final rosterControllers = <StreamController<List<Map<String, dynamic>>>>[];
+    Stream<List<Map<String, dynamic>>> watchRoster({
+      required String courseId,
+      required String className,
+      required String section,
+    }) {
+      final controller = StreamController<List<Map<String, dynamic>>>.broadcast();
+      rosterControllers.add(controller);
+      return controller.stream;
+    }
+
+    addTearDown(() async {
+      for (final controller in rosterControllers) {
+        await controller.close();
+      }
+    });
+
+    final source = TeacherMarksDataSource(
+      watchMarks: ({
+        required String courseId,
+        required String className,
+        required String section,
+        required String assessmentId,
+      }) => const Stream<TeacherMarksResult>.empty(),
+    );
+
+    await tester.pumpWidget(
+      MaterialApp(
+        home: TeacherMarksScreen(
+          classData: {
+            'courseId': 'math',
+            'class': 'Grade 8',
+            'section': 'A',
+          },
+          teacherId: 'teacher-1',
+          marksDataSource: source,
+          watchRoster: watchRoster,
+        ),
+      ),
+    );
+    await tester.pump();
+    expect(rosterControllers, hasLength(1));
+
+    rosterControllers.first.addError(StateError('temporary roster failure'));
+    await tester.pump();
+    expect(
+      find.text('Roster access failed. Check teacher assignment and enrollment permissions.'),
+      findsOneWidget,
+    );
+    expect(find.text('Retry roster'), findsOneWidget);
+
+    await tester.tap(find.text('Retry roster'));
+    await tester.pump();
+    expect(rosterControllers, hasLength(2));
+
+    rosterControllers[1].add([
+      {
+        'studentId': 'student-1',
+        'studentName': 'Student One',
+        'rollNumber': '08',
+      },
+    ]);
+    await tester.pump();
+    await tester.pumpAndSettle();
+
+    expect(find.text('Student One'), findsOneWidget);
+    expect(find.text('Roster access failed. Check teacher assignment and enrollment permissions.'), findsNothing);
   });
 }
