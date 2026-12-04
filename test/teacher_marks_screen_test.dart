@@ -1,5 +1,3 @@
-import 'dart:async';
-
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:school_system/data/models/mark_record.dart';
@@ -26,7 +24,7 @@ MarkRecord _mark() => MarkRecord(
 
 Future<void> _openAssessment(
   WidgetTester tester,
-  Stream<TeacherMarksResult> marksStream,
+  TeacherMarksResult marksResult,
 ) async {
   final source = TeacherMarksDataSource(
     watchMarks: ({
@@ -35,7 +33,7 @@ Future<void> _openAssessment(
       required String section,
       required String assessmentId,
     }) =>
-        marksStream,
+        Stream.value(marksResult),
   );
 
   await tester.pumpWidget(
@@ -75,14 +73,10 @@ void main() {
   testWidgets(
     'shows malformed-record warning while retaining valid student scores',
     (tester) async {
-      final marks = StreamController<TeacherMarksResult>.broadcast();
-      addTearDown(marks.close);
-
-      await _openAssessment(tester, marks.stream);
-      marks.add(TeacherMarksResult(
-        records: [_mark()],
-        invalidRecordCount: 1,
-      ));
+      await _openAssessment(
+        tester,
+        TeacherMarksResult(records: [_mark()], invalidRecordCount: 1),
+      );
       await tester.pump();
       await tester.pump();
 
@@ -102,11 +96,10 @@ void main() {
   );
 
   testWidgets('does not show malformed-record warning for clean assessment', (tester) async {
-    final marks = StreamController<TeacherMarksResult>.broadcast();
-    addTearDown(marks.close);
-
-    await _openAssessment(tester, marks.stream);
-    marks.add(TeacherMarksResult(records: [_mark()], invalidRecordCount: 0));
+    await _openAssessment(
+      tester,
+      TeacherMarksResult(records: [_mark()], invalidRecordCount: 0),
+    );
     await tester.pump();
     await tester.pump();
 
@@ -117,11 +110,10 @@ void main() {
   });
 
   testWidgets('shows warning count when every saved record is malformed', (tester) async {
-    final marks = StreamController<TeacherMarksResult>.broadcast();
-    addTearDown(marks.close);
-
-    await _openAssessment(tester, marks.stream);
-    marks.add(TeacherMarksResult(records: const [], invalidRecordCount: 3));
+    await _openAssessment(
+      tester,
+      TeacherMarksResult(records: const [], invalidRecordCount: 3),
+    );
     await tester.pump();
     await tester.pump();
 
