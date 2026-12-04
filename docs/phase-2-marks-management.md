@@ -76,3 +76,11 @@ Rules constrain marks access to student's own records, admins, or assigned teach
 - While a teacher's mark batch is being saved, the assessment title, type and date controls are disabled alongside score inputs and the save action.
 - This prevents the form identity from changing while a write is in progress, avoiding a success message that appears to apply to a different assessment currently shown on screen.
 - The repository write continues using the assessment details captured when Save was pressed; no live Firebase or physical-device test is claimed.
+
+
+## Validate assessment metadata before saving
+- Firestore Rules limit assessment titles to 200 characters and assessment types to 50 characters.
+- Teacher Marks Entry now displays matching character limits, and MarksRepository validates the same limits before issuing Firestore reads or writes.
+- Oversized metadata now produces a clear local validation error instead of a generic Firestore permission-denied failure.
+- Added unit tests for boundary values, blank values and over-limit title/type values.
+- The client-side validation mirrors the deployed rules contract but does not replace deploying Firestore Rules; no live Firebase or physical-device test is claimed.
