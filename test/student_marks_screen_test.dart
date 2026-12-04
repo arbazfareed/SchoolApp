@@ -27,24 +27,6 @@ MarkRecord _mark({
     createdAt: createdAt,
     updatedAt: updatedAt,
   );
-  testWidgets('warns when malformed marks are omitted, including when none remain',
-      (tester) async {
-    final controller = StreamController<StudentMarksResult>.broadcast();
-    addTearDown(controller.close);
-
-    await _pumpScreen(tester, controller.stream);
-    controller.add(const StudentMarksResult(
-      records: [],
-      invalidRecordCount: 2,
-    ));
-    await tester.pump();
-
-    expect(find.text('2 marks could not be displayed'), findsOneWidget);
-    expect(find.textContaining('incomplete or invalid'), findsOneWidget);
-    expect(find.text('No marks published yet.'), findsNothing);
-    expect(find.text('Overall score'), findsNothing);
-  });
-
 }
 
 Future<void> _pumpScreen(
@@ -63,7 +45,6 @@ Future<void> _pumpScreen(
       ),
     ),
   );
-  // Let the identity FutureBuilder resolve and attach the marks subscription.
   await tester.pump();
   await tester.pump();
   await tester.pump();
@@ -76,12 +57,15 @@ void main() {
     addTearDown(controller.close);
 
     await _pumpScreen(tester, controller.stream);
-    controller.add(StudentMarksResult(records: [
-      _mark(
-        createdAt: DateTime(2026, 12, 1, 9),
-        updatedAt: DateTime(2026, 12, 2, 10),
-      ),
-    ], invalidRecordCount: 0));
+    controller.add(StudentMarksResult(
+      records: [
+        _mark(
+          createdAt: DateTime(2026, 12, 1, 9),
+          updatedAt: DateTime(2026, 12, 2, 10),
+        ),
+      ],
+      invalidRecordCount: 0,
+    ));
     await tester.pump();
 
     expect(find.text('Algebra Test'), findsOneWidget);
@@ -105,5 +89,23 @@ void main() {
     expect(find.text('Algebra Test'), findsOneWidget);
     expect(find.text('8.0 / 10.0'), findsOneWidget);
     expect(find.textContaining('Corrected:'), findsNothing);
+  });
+
+  testWidgets('warns when malformed marks are omitted, including when none remain',
+      (tester) async {
+    final controller = StreamController<StudentMarksResult>.broadcast();
+    addTearDown(controller.close);
+
+    await _pumpScreen(tester, controller.stream);
+    controller.add(const StudentMarksResult(
+      records: [],
+      invalidRecordCount: 2,
+    ));
+    await tester.pump();
+
+    expect(find.text('2 marks could not be displayed'), findsOneWidget);
+    expect(find.textContaining('incomplete or invalid'), findsOneWidget);
+    expect(find.text('No marks published yet.'), findsNothing);
+    expect(find.text('Overall score'), findsNothing);
   });
 }
