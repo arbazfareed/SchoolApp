@@ -61,18 +61,23 @@ class _TeacherMarksScreenState extends State<TeacherMarksScreen> {
     final courseId = (data['courseId'] ?? '').toString();
     final className = (data['class'] ?? data['className'] ?? '').toString();
     final section = (data['section'] ?? '').toString();
-    final repository = CourseRepository();
-    _createRosterStream = () =>
-        widget.watchRoster?.call(
-          courseId: courseId,
-          className: className,
-          section: section,
-        ) ??
-        repository.watchAssignedRoster(
-          courseId: courseId,
-          className: className,
-          section: section,
-        );
+    final injectedRoster = widget.watchRoster;
+    if (injectedRoster != null) {
+      _createRosterStream = () => injectedRoster(
+            courseId: courseId,
+            className: className,
+            section: section,
+          );
+    } else {
+      // Construct Firestore-backed dependencies only on the production path.
+      // Widget tests can inject a roster stream without initializing Firebase.
+      final repository = CourseRepository();
+      _createRosterStream = () => repository.watchAssignedRoster(
+            courseId: courseId,
+            className: className,
+            section: section,
+          );
+    }
     _rosterStream = _createRosterStream();
   }
 
