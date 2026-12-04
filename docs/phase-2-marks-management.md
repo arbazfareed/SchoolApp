@@ -84,3 +84,11 @@ Rules constrain marks access to student's own records, admins, or assigned teach
 - Oversized metadata now produces a clear local validation error instead of a generic Firestore permission-denied failure.
 - Added unit tests for boundary values, blank values and over-limit title/type values.
 - The client-side validation mirrors the deployed rules contract but does not replace deploying Firestore Rules; no live Firebase or physical-device test is claimed.
+
+
+## Guard against truncated assessment ID collisions
+- Deterministic assessment IDs retain the legacy 80-character suffix cap. Distinct long titles or types can therefore produce the same ID.
+- The teacher form now detects when records returned for an ID have different saved title/type metadata, withholds those scores and disables saving.
+- MarksRepository independently checks all records for the assessment ID and rejects a conflicting title/type before any mark writes.
+- This is a fail-closed compatibility guard: it prevents existing marks from being displayed as or overwritten by a different long assessment. It does not migrate legacy IDs or change the existing identifier format.
+- Added unit tests for matching metadata, title/type collisions and the no-existing-record path. No live Firebase or physical-device test is claimed.

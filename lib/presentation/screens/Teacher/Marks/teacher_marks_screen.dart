@@ -124,6 +124,7 @@ class _TeacherMarksScreenState extends State<TeacherMarksScreen> {
               marks: const [],
               loading: false,
               loadError: false,
+              identityMismatch: false,
             );
           }
 
@@ -138,8 +139,11 @@ class _TeacherMarksScreenState extends State<TeacherMarksScreen> {
             builder: (context, marksSnapshot) {
               final loading = marksSnapshot.connectionState == ConnectionState.waiting &&
                   !marksSnapshot.hasData;
-              final loadError = marksSnapshot.hasError;
               final records = marksSnapshot.data ?? const <MarkRecord>[];
+              final identityMismatch = records.any((record) =>
+                  record.assessmentTitle.trim() != _title.text.trim() ||
+                  record.assessmentType.trim() != _type.text.trim());
+              final loadError = marksSnapshot.hasError || identityMismatch;
               if (!loading && !loadError && marksSnapshot.hasData) {
                 _loadExistingScores(assessmentId, records);
               }
@@ -153,6 +157,7 @@ class _TeacherMarksScreenState extends State<TeacherMarksScreen> {
                 marks: records,
                 loading: loading,
                 loadError: loadError,
+                identityMismatch: identityMismatch,
               );
             },
           );
@@ -171,6 +176,7 @@ class _TeacherMarksScreenState extends State<TeacherMarksScreen> {
     required List<MarkRecord> marks,
     required bool loading,
     required bool loadError,
+    required bool identityMismatch,
   }) {
     final hasExisting = marks.isNotEmpty;
     return ListView(
@@ -238,6 +244,11 @@ class _TeacherMarksScreenState extends State<TeacherMarksScreen> {
           )
         else if (loading)
           const LinearProgressIndicator()
+        else if (identityMismatch)
+          const Text(
+            'This long assessment title/type shares an ID with a different saved assessment. Change the title or type to make it unique; existing marks have not been loaded or changed.',
+            style: TextStyle(color: Colors.red),
+          )
         else if (loadError)
           const Text(
             'Could not load existing marks. Saving is disabled to avoid overwriting an assessment without checking its current scores.',
