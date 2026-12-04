@@ -54,3 +54,11 @@ Rules constrain marks access to student's own records, admins, or assigned teach
 - To change assessment identity details, create a new assessment identity rather than changing metadata on only selected student records.
 - Firestore Rules emulator tests cover attempts to alter each protected metadata field while retaining the valid score-correction path.
 - Deploy Firestore Rules before relying on this protection in production; no live Firebase or physical-device test is claimed.
+
+
+## Preserve mark corrections after teacher reassignment
+- The immutable `teacherId` on a mark record remains the original author, not the teacher currently assigned to the class.
+- New mark records must still identify the signed-in assigned teacher as their author.
+- When an assignment is transferred, the newly assigned active teacher can correct existing scores without rewriting the original author; the former teacher loses correction access because the assignment now belongs to someone else.
+- Firestore Rules emulator coverage verifies both sides of the reassignment and confirms the original `teacherId` remains unchanged.
+- Deploy Firestore Rules before relying on this behavior in production; no live Firebase or physical-device test is claimed.
