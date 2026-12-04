@@ -287,7 +287,7 @@ class _TeacherMarksScreenState extends State<TeacherMarksScreen> {
           ),
         const SizedBox(height: 8),
         OutlinedButton.icon(
-          onPressed: _saving || loading || _currentAssessmentId == null
+          onPressed: _saving || loading || identityMismatch || _currentAssessmentId == null
               ? null
               : loadError && onRetryMarks != null
                   ? onRetryMarks
