@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:school_system/data/models/mark_record.dart';
+import 'package:school_system/data/models/student_marks_result.dart';
 import 'package:school_system/data/utils/student_marks_data_source.dart';
 
 void main() {
@@ -14,7 +15,7 @@ void main() {
           calls++;
           return completer.future;
         },
-        watchMarks: (_) => const Stream.empty(),
+        watchMarks: (_) => const Stream<StudentMarksResult>.empty(),
       );
 
       final first = source.identityFor('auth-a');
@@ -54,7 +55,7 @@ void main() {
 
     test('reuses a marks stream until explicitly retried', () {
       var calls = 0;
-      final controller = StreamController<List<MarkRecord>>.broadcast();
+      final controller = StreamController<StudentMarksResult>.broadcast();
       final source = StudentMarksDataSource(
         resolveStudentId: (_) async => 'student-a',
         watchMarks: (_) {
