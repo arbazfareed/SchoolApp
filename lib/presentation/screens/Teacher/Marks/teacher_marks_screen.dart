@@ -42,7 +42,8 @@ class _TeacherMarksScreenState extends State<TeacherMarksScreen> {
   bool _lookupRequested = false;
   late final MarksRepository? _marksRepository;
   late final TeacherMarksDataSource _marksDataSource;
-  late final Stream<List<Map<String, dynamic>>> _rosterStream;
+  late Stream<List<Map<String, dynamic>>> _rosterStream;
+  late final Stream<List<Map<String, dynamic>>> Function() _createRosterStream;
 
   @override
   void initState() {
@@ -57,16 +58,31 @@ class _TeacherMarksScreenState extends State<TeacherMarksScreen> {
           watchMarks: _marksRepository!.watchClassMarksWithDiagnostics,
         );
     final data = widget.classData;
-    _rosterStream = widget.watchRoster?.call(
-          courseId: (data['courseId'] ?? '').toString(),
-          className: (data['class'] ?? data['className'] ?? '').toString(),
-          section: (data['section'] ?? '').toString(),
-        ) ??
-        CourseRepository().watchAssignedRoster(
-          courseId: (data['courseId'] ?? '').toString(),
-          className: (data['class'] ?? data['className'] ?? '').toString(),
-          section: (data['section'] ?? '').toString(),
-        );
+    final courseId = (data['courseId'] ?? '').toString();
+    final className = (data['class'] ?? data['className'] ?? '').toString();
+    final section = (data['section'] ?? '').toString();
+    final injectedRoster = widget.watchRoster;
+    if (injectedRoster != null) {
+      _createRosterStream = () => injectedRoster(
+            courseId: courseId,
+            className: className,
+            section: section,
+          );
+    } else {
+      // Construct Firestore-backed dependencies only on the production path.
+      // Widget tests can inject a roster stream without initializing Firebase.
+      final repository = CourseRepository();
+      _createRosterStream = () => repository.watchAssignedRoster(
+            courseId: courseId,
+            className: className,
+            section: section,
+          );
+    }
+    _rosterStream = _createRosterStream();
+  }
+
+  void _retryRoster() {
+    setState(() => _rosterStream = _createRosterStream());
   }
 
   @override
@@ -134,8 +150,25 @@ class _TeacherMarksScreenState extends State<TeacherMarksScreen> {
         stream: _rosterStream,
         builder: (context, snapshot) {
           if (snapshot.hasError) {
-            return const Center(
-              child: Text('Roster access failed. Check teacher assignment and enrollment permissions.'),
+            return Center(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  const Padding(
+                    padding: EdgeInsets.symmetric(horizontal: 24),
+                    child: Text(
+                      'Roster access failed. Check teacher assignment and enrollment permissions.',
+                      textAlign: TextAlign.center,
+                    ),
+                  ),
+                  const SizedBox(height: 12),
+                  OutlinedButton.icon(
+                    onPressed: _retryRoster,
+                    icon: const Icon(Icons.refresh),
+                    label: const Text('Retry roster'),
+                  ),
+                ],
+              ),
             );
           }
           if (!snapshot.hasData) {

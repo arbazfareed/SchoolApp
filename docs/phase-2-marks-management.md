@@ -151,3 +151,10 @@ Rules constrain marks access to student's own records, admins, or assigned teach
 - Added injectable teacher identity, class-roster stream and marks data source seams to `TeacherMarksScreen`, allowing widget tests to exercise the real screen without initializing Firebase.
 - Added widget coverage for mixed valid/malformed results (warning plus retained student score), clean results (no warning), and all-invalid results (warning count remains visible).
 - The production defaults still use the authenticated teacher, assigned roster repository and Firestore-backed marks repository.
+
+
+## Retry Teacher Marks when the assigned roster stream fails
+- A roster read failure now shows an explicit **Retry roster** action instead of leaving the Teacher Marks screen in a terminal error state.
+- Retrying creates a fresh subscription for the same assigned course, class and section; the original roster scope is preserved.
+- Added a widget regression that forces the first roster stream to fail, retries, and verifies that the student roster renders after the replacement stream emits data.
+- This covers the Flutter retry state with injected streams; it does not verify deployed Firestore permissions, live Firebase data, or physical-device behavior.
