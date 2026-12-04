@@ -125,3 +125,9 @@ Rules constrain marks access to student's own records, admins, or assigned teach
 - The warning exposes only a count, not document IDs or record contents. Overall totals are calculated from valid records only and the warning makes that limitation explicit.
 - The existing list-only repository stream remains available for callers that do not need diagnostics.
 - Added widget coverage for the invalid-only state alongside existing corrected/new mark rendering tests. No live Firebase or physical-device test is claimed.
+
+
+## Test malformed student-mark diagnostics at the parsing boundary
+- Extracted the student-query document-to-result transformation into `StudentMarksResult.fromDocuments`, keeping it independent of Firestore snapshot objects while still using the production `MarkRecord` parser.
+- Added unit tests for mixed valid/malformed records, invalid score ranges, all-invalid results, empty query results, newest-first ordering, and immutable returned records.
+- The repository now delegates the student-scoped snapshot mapping to this tested transformation. This verifies parsing and counting behavior without claiming a live Firestore query or physical-device test.
