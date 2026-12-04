@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:school_system/data/models/mark_record.dart';
+import 'package:school_system/data/models/student_marks_result.dart';
 import 'package:school_system/data/repositories/marks_repository.dart';
 import 'package:school_system/data/utils/student_marks_data_source.dart';
 import 'package:school_system/data/utils/mark_correction_label.dart';
@@ -30,7 +31,7 @@ class _StudentMarksScreenState extends State<StudentMarksScreen> {
       final repository = MarksRepository();
       _dataSource = StudentMarksDataSource(
         resolveStudentId: repository.studentIdForAuthUid,
-        watchMarks: repository.watchStudentMarks,
+        watchMarks: repository.watchStudentMarksWithDiagnostics,
       );
     }
   }
@@ -70,7 +71,7 @@ class _StudentMarksScreenState extends State<StudentMarksScreen> {
                     ),
                   );
                 }
-                return StreamBuilder<List<MarkRecord>>(
+                return StreamBuilder<StudentMarksResult>(
                   key: ValueKey(studentId),
                   stream: _dataSource.marksFor(studentId),
                   builder: (context, snapshot) {
@@ -85,8 +86,9 @@ class _StudentMarksScreenState extends State<StudentMarksScreen> {
                     if (!snapshot.hasData) {
                       return const Center(child: CircularProgressIndicator());
                     }
-                    final records = snapshot.data!;
-                    if (records.isEmpty) {
+                    final result = snapshot.data!;
+                    final records = result.records;
+                    if (records.isEmpty && result.invalidRecordCount == 0) {
                       return const Center(child: Text('No marks published yet.'));
                     }
                     final earned = records.fold<double>(0, (sum, record) => sum + record.score);
@@ -94,7 +96,22 @@ class _StudentMarksScreenState extends State<StudentMarksScreen> {
                     final percent = possible > 0 ? earned / possible * 100 : null;
                     return Column(
                       children: [
-                        Card(
+                        if (result.invalidRecordCount > 0)
+                          MaterialBanner(
+                            content: Text(
+                              result.invalidRecordCount == 1
+                                  ? '1 mark record could not be displayed because its saved data is incomplete or invalid. Please contact your school administrator.'
+                                  : '${result.invalidRecordCount} mark records could not be displayed because their saved data is incomplete or invalid. Please contact your school administrator.',
+                            ),
+                            leading: const Icon(Icons.warning_amber_rounded),
+                            actions: [
+                              TextButton(
+                                onPressed: () {},
+                                child: const Text('OK'),
+                              ),
+                            ],
+                          ),
+                        if (records.isNotEmpty) Card(
                           child: ListTile(
                             title: const Text('Overall score'),
                             subtitle: Text('${records.length} assessments'),
@@ -104,7 +121,7 @@ class _StudentMarksScreenState extends State<StudentMarksScreen> {
                             ),
                           ),
                         ),
-                        Expanded(
+                        if (records.isNotEmpty) Expanded(
                           child: ListView.builder(
                             itemCount: records.length,
                             itemBuilder: (context, index) {
