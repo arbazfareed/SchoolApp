@@ -1,5 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:school_system/data/models/mark_record.dart';
+import 'package:school_system/data/models/teacher_marks_result.dart';
 import 'package:school_system/data/utils/teacher_marks_data_source.dart';
 
 void main() {
@@ -14,7 +14,7 @@ void main() {
           required String assessmentId,
         }) {
           subscriptionsCreated++;
-          return Stream<List<MarkRecord>>.multi((_) {});
+          return Stream<TeacherMarksResult>.multi((_) {});
         },
       );
 
@@ -45,7 +45,7 @@ void main() {
           required String assessmentId,
         }) {
           subscriptionsCreated++;
-          return const Stream<List<MarkRecord>>.empty();
+          return const Stream<TeacherMarksResult>.empty();
         },
       );
 
@@ -75,7 +75,7 @@ void main() {
           required String assessmentId,
         }) {
           subscriptionsCreated++;
-          return Stream<List<MarkRecord>>.multi((_) {});
+          return Stream<TeacherMarksResult>.multi((_) {});
         },
       );
 
