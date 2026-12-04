@@ -519,6 +519,23 @@ test("teacher-published marks are readable by the linked student and isolated fr
   ]);
   expect(ownMarks.docs[0].data().score).toBe(42);
 
+  // A score correction by the assigned teacher is visible to the linked student.
+  const correctedAt = new Date("2026-12-02T08:00:00.000Z");
+  await assertSucceeds(updateDoc(
+    doc(teacherDb, "marks_records/school-student-42_math_midterm-2026"),
+    { score: 47, updatedAt: correctedAt }
+  ));
+  const correctedMarks = await assertSucceeds(getDocs(query(
+    collection(studentDb, "marks_records"),
+    where("studentId", "==", "school-student-42")
+  )));
+  expect(correctedMarks.docs).toHaveLength(1);
+  expect(correctedMarks.docs[0].data().score).toBe(47);
+  expect(correctedMarks.docs[0].data().maxScore).toBe(50);
+  expect(correctedMarks.docs[0].data().createdAt).toEqual(createdAt);
+  expect(correctedMarks.docs[0].data().teacherId).toBe("assignedTeacher");
+  expect(correctedMarks.docs[0].data().updatedAt).toEqual(correctedAt);
+
   // A different student cannot read this record, even when querying the collection.
   await assertFails(getDocs(query(
     collection(otherStudentDb, "marks_records"),
