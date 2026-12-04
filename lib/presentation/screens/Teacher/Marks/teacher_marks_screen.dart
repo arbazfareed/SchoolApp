@@ -4,7 +4,6 @@ import 'package:school_system/data/models/mark_record.dart';
 import 'package:school_system/data/repositories/course_repository.dart';
 import 'package:school_system/data/repositories/marks_repository.dart';
 import 'package:school_system/data/utils/assessment_identifier.dart';
-import 'package:school_system/data/utils/assessment_identity_policy.dart';
 import 'package:school_system/data/utils/assessment_score_prefill.dart';
 import 'package:school_system/presentation/viewmodels/auth_viewmodel.dart';
 
