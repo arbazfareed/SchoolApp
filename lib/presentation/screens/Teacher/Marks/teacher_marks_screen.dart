@@ -40,16 +40,20 @@ class _TeacherMarksScreenState extends State<TeacherMarksScreen> {
   DateTime _date = DateTime.now();
   String? _loadedAssessmentId;
   bool _lookupRequested = false;
-  late final MarksRepository _marksRepository;
+  late final MarksRepository? _marksRepository;
   late final TeacherMarksDataSource _marksDataSource;
 
   @override
   void initState() {
     super.initState();
-    _marksRepository = MarksRepository();
+    if (widget.marksDataSource == null) {
+      _marksRepository = MarksRepository();
+    } else {
+      _marksRepository = null;
+    }
     _marksDataSource = widget.marksDataSource ??
         TeacherMarksDataSource(
-          watchMarks: _marksRepository.watchClassMarksWithDiagnostics,
+          watchMarks: _marksRepository!.watchClassMarksWithDiagnostics,
         );
   }
 
