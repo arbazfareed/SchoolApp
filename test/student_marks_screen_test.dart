@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:school_system/data/models/mark_record.dart';
+import 'package:school_system/data/models/student_marks_result.dart';
 import 'package:school_system/data/utils/student_marks_data_source.dart';
 import 'package:school_system/presentation/screens/Student/Marks/student_marks_screen.dart';
 
@@ -30,7 +31,7 @@ MarkRecord _mark({
 
 Future<void> _pumpScreen(
   WidgetTester tester,
-  Stream<List<MarkRecord>> marks,
+  Stream<StudentMarksResult> marks,
 ) async {
   final source = StudentMarksDataSource(
     resolveStudentId: (_) async => 'student-1',
@@ -53,16 +54,16 @@ Future<void> _pumpScreen(
 void main() {
   testWidgets('renders corrected score and correction date from marks stream',
       (tester) async {
-    final controller = StreamController<List<MarkRecord>>.broadcast();
+    final controller = StreamController<StudentMarksResult>.broadcast();
     addTearDown(controller.close);
 
     await _pumpScreen(tester, controller.stream);
-    controller.add([
+    controller.add(StudentMarksResult(records: [
       _mark(
         createdAt: DateTime(2026, 12, 1, 9),
         updatedAt: DateTime(2026, 12, 2, 10),
       ),
-    ]);
+    ], invalidRecordCount: 0));
     await tester.pump();
 
     expect(find.text('Algebra Test'), findsOneWidget);
