@@ -2,6 +2,7 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/foundation.dart';
 import '../models/mark_record.dart';
 import '../models/student_marks_result.dart';
+import '../models/teacher_marks_result.dart';
 import '../utils/assessment_max_score_policy.dart';
 import '../utils/assessment_metadata_policy.dart';
 import '../utils/assessment_identity_policy.dart';
@@ -81,13 +82,35 @@ class MarksRepository {
         .any((value) => value.trim().isEmpty)) {
       throw ArgumentError('Course, class, section and assessment are required.');
     }
+    return watchClassMarksWithDiagnostics(
+      courseId: courseId,
+      className: className,
+      section: section,
+      assessmentId: assessmentId,
+    ).map((result) => result.records);
+  }
+
+  /// Class assessment query that retains valid marks and reports rejected
+  /// documents as a count, without exposing document IDs to the UI.
+  Stream<TeacherMarksResult> watchClassMarksWithDiagnostics({
+    required String courseId,
+    required String className,
+    required String section,
+    required String assessmentId,
+  }) {
+    if ([courseId, className, section, assessmentId]
+        .any((value) => value.trim().isEmpty)) {
+      throw ArgumentError('Course, class, section and assessment are required.');
+    }
     return _marks
         .where('courseId', isEqualTo: courseId.trim())
         .where('class', isEqualTo: className.trim())
         .where('section', isEqualTo: section.trim())
         .where('assessmentId', isEqualTo: assessmentId.trim())
         .snapshots()
-        .map((snapshot) => _parseRecords(snapshot.docs));
+        .map((snapshot) => TeacherMarksResult.fromDocuments(
+              snapshot.docs.map((doc) => MapEntry(doc.id, doc.data())),
+            ));
   }
 
   Future<void> saveAssessment({
