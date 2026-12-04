@@ -42,6 +42,7 @@ class _TeacherMarksScreenState extends State<TeacherMarksScreen> {
   bool _lookupRequested = false;
   late final MarksRepository? _marksRepository;
   late final TeacherMarksDataSource _marksDataSource;
+  late final Stream<List<Map<String, dynamic>>> _rosterStream;
 
   @override
   void initState() {
@@ -54,6 +55,17 @@ class _TeacherMarksScreenState extends State<TeacherMarksScreen> {
     _marksDataSource = widget.marksDataSource ??
         TeacherMarksDataSource(
           watchMarks: _marksRepository!.watchClassMarksWithDiagnostics,
+        );
+    final data = widget.classData;
+    _rosterStream = widget.watchRoster?.call(
+          courseId: (data['courseId'] ?? '').toString(),
+          className: (data['class'] ?? data['className'] ?? '').toString(),
+          section: (data['section'] ?? '').toString(),
+        ) ??
+        CourseRepository().watchAssignedRoster(
+          courseId: (data['courseId'] ?? '').toString(),
+          className: (data['class'] ?? data['className'] ?? '').toString(),
+          section: (data['section'] ?? '').toString(),
         );
   }
 
@@ -119,16 +131,7 @@ class _TeacherMarksScreenState extends State<TeacherMarksScreen> {
     return Scaffold(
       appBar: AppBar(title: Text('Marks • $cls $section')),
       body: StreamBuilder<List<Map<String, dynamic>>>(
-        stream: widget.watchRoster?.call(
-              courseId: course,
-              className: cls,
-              section: section,
-            ) ??
-            CourseRepository().watchAssignedRoster(
-              courseId: course,
-              className: cls,
-              section: section,
-            ),
+        stream: _rosterStream,
         builder: (context, snapshot) {
           if (snapshot.hasError) {
             return const Center(
