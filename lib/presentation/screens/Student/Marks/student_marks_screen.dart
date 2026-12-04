@@ -3,6 +3,7 @@ import 'package:provider/provider.dart';
 import 'package:school_system/data/models/mark_record.dart';
 import 'package:school_system/data/repositories/marks_repository.dart';
 import 'package:school_system/data/utils/student_marks_data_source.dart';
+import 'package:school_system/data/utils/mark_correction_label.dart';
 import 'package:school_system/presentation/viewmodels/auth_viewmodel.dart';
 
 class StudentMarksScreen extends StatefulWidget {
@@ -103,7 +104,13 @@ class _StudentMarksScreenState extends State<StudentMarksScreen> {
                                 child: ListTile(
                                   title: Text(record.assessmentTitle),
                                   subtitle: Text(
-                                    '${record.assessmentType} • ${record.className} ${record.section} • ${record.date.toLocal().toString().split(' ')[0]}',
+                                    [
+                                      '${record.assessmentType} • ${record.className} ${record.section} • ${record.date.toLocal().toString().split(' ')[0]}',
+                                      markCorrectionLabel(
+                                        createdAt: record.createdAt,
+                                        updatedAt: record.updatedAt,
+                                      ),
+                                    ].whereType<String>().join(' • '),
                                   ),
                                   trailing: Column(
                                     mainAxisAlignment: MainAxisAlignment.center,

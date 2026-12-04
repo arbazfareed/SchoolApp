@@ -105,3 +105,11 @@ Rules constrain marks access to student's own records, admins, or assigned teach
 - The test also confirms correction preserves the maximum score, original creation timestamp and original teacher author while updating only the score and update timestamp.
 - A different student's query remains denied.
 - This verifies Firestore Rules and emulator data visibility, not the Flutter student screen against a live Firebase project; no physical-device test is claimed.
+
+
+## Show students when a published mark was corrected
+- Student Marks now displays a `Corrected: YYYY-MM-DD` indicator when a record's `updatedAt` is later than its original `createdAt`.
+- Newly published marks do not show the indicator because their creation and update timestamps match.
+- The label uses the student's local date and does not alter the score, percentage or overall calculation.
+- Added unit coverage for corrected, newly published and inconsistent older-update timestamp cases.
+- The indicator appears when the existing Firestore marks stream emits the corrected record; no live Firebase or physical-device test is claimed.
