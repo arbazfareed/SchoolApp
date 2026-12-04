@@ -2,6 +2,7 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/foundation.dart';
 import '../models/mark_record.dart';
 import '../utils/assessment_max_score_policy.dart';
+import '../utils/mark_teacher_id_policy.dart';
 
 class MarksRepository {
   MarksRepository({FirebaseFirestore? firestore})
@@ -151,6 +152,7 @@ class MarksRepository {
     // a write that is guaranteed to fail the immutable-field rule.
     final existingSnapshots = await Future.wait(refs.map((ref) => ref.get()));
     final createdAtById = <String, Timestamp>{};
+    final originalTeacherIdById = <String, String>{};
     for (final snapshot in existingSnapshots) {
       if (!snapshot.exists) continue;
       final createdAt = snapshot.data()?['createdAt'];
@@ -160,6 +162,13 @@ class MarksRepository {
         );
       }
       createdAtById[snapshot.id] = createdAt;
+      final originalTeacherId = snapshot.data()?['teacherId'];
+      if (originalTeacherId is! String || originalTeacherId.trim().isEmpty) {
+        throw FormatException(
+          'Cannot update mark "${snapshot.id}": its original teacherId is missing or invalid.',
+        );
+      }
+      originalTeacherIdById[snapshot.id] = originalTeacherId.trim();
     }
 
     final batch = _db.batch();
@@ -174,7 +183,10 @@ class MarksRepository {
         'assessmentId': assessmentId.trim(),
         'assessmentTitle': assessmentTitle.trim(),
         'assessmentType': assessmentType.trim(),
-        'teacherId': teacherId.trim(),
+        'teacherId': markTeacherIdForWrite(
+          currentTeacherId: teacherId,
+          existingTeacherId: originalTeacherIdById[ref.id],
+        ),
         'score': entry.score,
         'maxScore': maxScore,
         'date': Timestamp.fromDate(date),

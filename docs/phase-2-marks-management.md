@@ -62,3 +62,11 @@ Rules constrain marks access to student's own records, admins, or assigned teach
 - When an assignment is transferred, the newly assigned active teacher can correct existing scores without rewriting the original author; the former teacher loses correction access because the assignment now belongs to someone else.
 - Firestore Rules emulator coverage verifies both sides of the reassignment and confirms the original `teacherId` remains unchanged.
 - Deploy Firestore Rules before relying on this behavior in production; no live Firebase or physical-device test is claimed.
+
+
+## Preserve original mark authorship in the repository after reassignment
+- When correcting an existing mark, the repository now reuses the record's original `teacherId` rather than writing the currently assigned teacher's UID into the immutable author field.
+- New mark records still use the signed-in teacher UID.
+- Existing records with a missing or invalid author ID fail closed with a clear format error instead of attempting an update that Firestore Rules will reject.
+- Added unit tests for new-record author assignment, preserving the original author after reassignment, and malformed stored authorship.
+- No live Firebase or physical-device test is claimed.
