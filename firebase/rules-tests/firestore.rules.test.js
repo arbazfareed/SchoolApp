@@ -417,3 +417,48 @@ test("students can read marks through their admin-managed school student link on
   await assertFails(getDoc(doc(unlinkedDb, "marks_records/school-student-42_math_exam-1")));
   await assertFails(getDoc(doc(unlinkedDb, "marks_records/other-school-student_math_exam-1")));
 });
+
+
+test("currently assigned teacher can correct marks originally entered by a reassigned teacher", async () => {
+  await seedUser("formerTeacher", "teacher");
+  await seedUser("currentTeacher", "teacher");
+  const createdAt = new Date("2026-10-01T08:00:00.000Z");
+  await testEnv.withSecurityRulesDisabled(async context => {
+    const db = context.firestore();
+    await setDoc(doc(db, "course_assignments/c1_Grade 5_A"), {
+      teacherId: "currentTeacher", courseId: "c1", class: "Grade 5",
+      section: "A", active: true, createdAt
+    });
+    await setDoc(doc(db, "enrollments/student1_c1"), {
+      studentId: "student1", courseId: "c1", class: "Grade 5",
+      section: "A", active: true, createdAt,
+      studentName: "Student One", rollNumber: "001"
+    });
+    await setDoc(doc(db, "marks_records/student1_c1_exam-reassigned"), {
+      studentId: "student1", courseId: "c1", class: "Grade 5",
+      section: "A", assessmentId: "exam-reassigned",
+      assessmentTitle: "Midterm", assessmentType: "exam",
+      teacherId: "formerTeacher", score: 35, maxScore: 50,
+      date: createdAt, createdAt, updatedAt: createdAt
+    });
+  });
+
+  const currentDb = testEnv.authenticatedContext("currentTeacher", {
+    email: "currentTeacher@example.com"
+  }).firestore();
+  const formerDb = testEnv.authenticatedContext("formerTeacher", {
+    email: "formerTeacher@example.com"
+  }).firestore();
+  const markPath = "marks_records/student1_c1_exam-reassigned";
+
+  await assertSucceeds(updateDoc(doc(currentDb, markPath), {
+    score: 42, updatedAt: new Date("2026-10-02T08:00:00.000Z")
+  }));
+  await assertFails(updateDoc(doc(formerDb, markPath), {
+    score: 44, updatedAt: new Date("2026-10-02T09:00:00.000Z")
+  }));
+
+  const saved = await getDoc(doc(currentDb, markPath));
+  expect(saved.data().teacherId).toBe("formerTeacher");
+  expect(saved.data().score).toBe(42);
+});
