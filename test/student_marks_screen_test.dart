@@ -27,6 +27,24 @@ MarkRecord _mark({
     createdAt: createdAt,
     updatedAt: updatedAt,
   );
+  testWidgets('warns when malformed marks are omitted, including when none remain',
+      (tester) async {
+    final controller = StreamController<StudentMarksResult>.broadcast();
+    addTearDown(controller.close);
+
+    await _pumpScreen(tester, controller.stream);
+    controller.add(const StudentMarksResult(
+      records: [],
+      invalidRecordCount: 2,
+    ));
+    await tester.pump();
+
+    expect(find.text('2 marks could not be displayed'), findsOneWidget);
+    expect(find.textContaining('incomplete or invalid'), findsOneWidget);
+    expect(find.text('No marks published yet.'), findsNothing);
+    expect(find.text('Overall score'), findsNothing);
+  });
+
 }
 
 Future<void> _pumpScreen(
@@ -73,14 +91,15 @@ void main() {
 
   testWidgets('does not show correction indicator for a newly published mark',
       (tester) async {
-    final controller = StreamController<List<MarkRecord>>.broadcast();
+    final controller = StreamController<StudentMarksResult>.broadcast();
     addTearDown(controller.close);
 
     await _pumpScreen(tester, controller.stream);
     final createdAt = DateTime(2026, 12, 1, 9);
-    controller.add([
-      _mark(createdAt: createdAt, updatedAt: createdAt),
-    ]);
+    controller.add(StudentMarksResult(
+      records: [_mark(createdAt: createdAt, updatedAt: createdAt)],
+      invalidRecordCount: 0,
+    ));
     await tester.pump();
 
     expect(find.text('Algebra Test'), findsOneWidget);
