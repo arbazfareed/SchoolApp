@@ -145,3 +145,9 @@ Rules constrain marks access to student's own records, admins, or assigned teach
 - The warning does not expose malformed document IDs or raw stored data. The repository's existing list-only `watchClassMarks` API remains available for callers that do not need diagnostics.
 - Added parser-boundary tests for mixed valid/malformed records, out-of-range scores, all-invalid results, empty assessments, newest-first ordering and immutable returned records. Updated the teacher stream-cache tests for the diagnostics result.
 - No live Firebase or physical-device test is claimed.
+
+
+## Teacher Marks malformed-record warning UI tests
+- Added injectable teacher identity, class-roster stream and marks data source seams to `TeacherMarksScreen`, allowing widget tests to exercise the real screen without initializing Firebase.
+- Added widget coverage for mixed valid/malformed results (warning plus retained student score), clean results (no warning), and all-invalid results (warning count remains visible).
+- The production defaults still use the authenticated teacher, assigned roster repository and Firestore-backed marks repository.
