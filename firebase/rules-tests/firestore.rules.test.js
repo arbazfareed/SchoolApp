@@ -462,3 +462,66 @@ test("currently assigned teacher can correct marks originally entered by a reass
   expect(saved.data().teacherId).toBe("formerTeacher");
   expect(saved.data().score).toBe(42);
 });
+
+
+test("teacher-published marks are readable by the linked student and isolated from other students", async () => {
+  await seedUser("assignedTeacher", "teacher");
+  await seedUser("auth-student-42", "student");
+  await seedUser("auth-student-99", "student");
+  const createdAt = new Date("2026-12-01T08:00:00.000Z");
+
+  await testEnv.withSecurityRulesDisabled(async context => {
+    const db = context.firestore();
+    await setDoc(doc(db, "student_auth_links/auth-student-42"), {
+      studentId: "school-student-42", linkedAt: createdAt, linkedBy: "admin"
+    });
+    await setDoc(doc(db, "course_assignments/math_Grade 5_A"), {
+      teacherId: "assignedTeacher", courseId: "math", class: "Grade 5",
+      section: "A", active: true, createdAt
+    });
+    await setDoc(doc(db, "enrollments/enrollment-42-math"), {
+      studentId: "school-student-42", courseId: "math", class: "Grade 5",
+      section: "A", active: true, createdAt,
+      studentName: "Student Forty Two", rollNumber: "042"
+    });
+  });
+
+  const teacherDb = testEnv.authenticatedContext("assignedTeacher", {
+    email: "assignedTeacher@example.com"
+  }).firestore();
+  const studentDb = testEnv.authenticatedContext("auth-student-42", {
+    email: "auth-student-42@example.com"
+  }).firestore();
+  const otherStudentDb = testEnv.authenticatedContext("auth-student-99", {
+    email: "auth-student-99@example.com"
+  }).firestore();
+
+  const publishedMark = {
+    studentId: "school-student-42", courseId: "math", class: "Grade 5",
+    section: "A", assessmentId: "midterm-2026", assessmentTitle: "Midterm",
+    assessmentType: "exam", teacherId: "assignedTeacher", score: 42,
+    maxScore: 50, date: createdAt, createdAt, updatedAt: createdAt
+  };
+
+  // This is the same canonical document shape used by MarksRepository.
+  await assertSucceeds(setDoc(
+    doc(teacherDb, "marks_records/school-student-42_math_midterm-2026"),
+    publishedMark
+  ));
+
+  // The linked account can query and read its school-student records.
+  const ownMarks = await assertSucceeds(getDocs(query(
+    collection(studentDb, "marks_records"),
+    where("studentId", "==", "school-student-42")
+  )));
+  expect(ownMarks.docs.map(snapshot => snapshot.id)).toEqual([
+    "school-student-42_math_midterm-2026"
+  ]);
+  expect(ownMarks.docs[0].data().score).toBe(42);
+
+  // A different student cannot read this record, even when querying the collection.
+  await assertFails(getDocs(query(
+    collection(otherStudentDb, "marks_records"),
+    where("studentId", "==", "school-student-42")
+  )));
+});
