@@ -88,6 +88,14 @@ void main() {
         ),
         findsOneWidget,
       );
+      // The warning card can push the student row below the ListView viewport.
+      // Scroll it into view before asserting the lazily-built row and score field.
+      await tester.scrollUntilVisible(
+        find.text('Student One'),
+        300,
+        scrollable: find.byType(Scrollable).first,
+      );
+      await tester.pumpAndSettle();
       expect(find.text('Student One'), findsOneWidget);
       expect(find.text('Existing assessment loaded — edit scores and save your changes.'), findsOneWidget);
 
