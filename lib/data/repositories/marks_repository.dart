@@ -2,6 +2,7 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/foundation.dart';
 import '../models/mark_record.dart';
 import '../utils/assessment_max_score_policy.dart';
+import '../utils/assessment_metadata_policy.dart';
 import '../utils/mark_teacher_id_policy.dart';
 
 class MarksRepository {
@@ -93,10 +94,11 @@ class MarksRepository {
     required List<Map<String, dynamic>> studentScores,
     required double maxScore,
   }) async {
-    if ([teacherId, courseId, className, section, assessmentId,
-      assessmentTitle, assessmentType].any((value) => value.trim().isEmpty)) {
+    if ([teacherId, courseId, className, section, assessmentId]
+        .any((value) => value.trim().isEmpty)) {
       throw ArgumentError('Assessment and class details are required.');
     }
+    validateAssessmentMetadata(title: assessmentTitle, type: assessmentType);
     if (studentScores.isEmpty) {
       throw ArgumentError('No scores provided.');
     }
