@@ -61,12 +61,14 @@ Future<void> _openAssessment(
       ),
     ),
   );
-  await tester.pump();
-  await tester.pump();
+  // Let the roster StreamBuilder receive its one-shot stream before interacting.
+  await tester.pumpAndSettle();
 
   await tester.enterText(find.byType(TextField).first, 'Unit Test');
+  await tester.pumpAndSettle();
   await tester.tap(find.text('Load existing marks'));
-  await tester.pump();
+  // Loading the assessment creates a second StreamBuilder asynchronously.
+  await tester.pumpAndSettle();
 }
 
 void main() {
