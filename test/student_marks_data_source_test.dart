@@ -1,7 +1,6 @@
 import 'dart:async';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:school_system/data/models/mark_record.dart';
 import 'package:school_system/data/models/student_marks_result.dart';
 import 'package:school_system/data/utils/student_marks_data_source.dart';
 
@@ -33,7 +32,7 @@ void main() {
           requested.add(uid);
           return 'student-for-$uid';
         },
-        watchMarks: (_) => const Stream.empty(),
+        watchMarks: (_) => const Stream<StudentMarksResult>.empty(),
       );
 
       expect(await source.identityFor('auth-a'), 'student-for-auth-a');
