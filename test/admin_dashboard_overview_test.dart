@@ -1,0 +1,90 @@
+import 'dart:async';
+
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:school_system/presentation/screens/Admin/Dashboard/admin_dashboard_overview.dart';
+
+class _FakeStatsSource implements AdminDashboardStatsSource {
+  _FakeStatsSource(this.responses);
+
+  final List<Future<AdminDashboardStats> Function()> responses;
+  int calls = 0;
+
+  @override
+  Future<AdminDashboardStats> load() {
+    return responses[calls++]();
+  }
+}
+
+void main() {
+  Widget buildSubject(AdminDashboardStatsSource source) {
+    return MaterialApp(
+      home: Scaffold(
+        body: AdminDashboardOverview(source: source),
+      ),
+    );
+  }
+
+  testWidgets('shows loading state while overview counts are loading',
+      (tester) async {
+    final completer = Completer<AdminDashboardStats>();
+    final source = _FakeStatsSource([() => completer.future]);
+
+    await tester.pumpWidget(buildSubject(source));
+
+    expect(find.byType(CircularProgressIndicator), findsNWidgets(2));
+    expect(find.text('School overview'), findsOneWidget);
+
+    completer.complete(const AdminDashboardStats(
+      studentCount: 12,
+      teacherCount: 3,
+    ));
+    await tester.pumpAndSettle();
+
+    expect(find.text('12'), findsOneWidget);
+    expect(find.text('3'), findsOneWidget);
+  });
+
+  testWidgets('shows successful zero counts as zero, not as an empty state',
+      (tester) async {
+    final source = _FakeStatsSource([
+      () async => const AdminDashboardStats(
+            studentCount: 0,
+            teacherCount: 0,
+          ),
+    ]);
+
+    await tester.pumpWidget(buildSubject(source));
+    await tester.pumpAndSettle();
+
+    expect(find.text('0'), findsNWidgets(2));
+    expect(find.text('Students'), findsOneWidget);
+    expect(find.text('Teachers'), findsOneWidget);
+    expect(find.text('Overview data could not be loaded.'), findsNothing);
+  });
+
+  testWidgets('shows read errors and retries the overview query',
+      (tester) async {
+    final source = _FakeStatsSource([
+      () async => throw StateError('permission-denied'),
+      () async => const AdminDashboardStats(
+            studentCount: 25,
+            teacherCount: 5,
+          ),
+    ]);
+
+    await tester.pumpWidget(buildSubject(source));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Overview data could not be loaded.'), findsOneWidget);
+    expect(find.text('0'), findsNothing);
+
+    await tester.tap(find.text('Retry'));
+    await tester.pumpAndSettle();
+
+    expect(source.calls, 2);
+    expect(find.text('25'), findsOneWidget);
+    expect(find.text('5'), findsOneWidget);
+    expect(find.text('Overview data could not be loaded.'), findsNothing);
+  });
+}
