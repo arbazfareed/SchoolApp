@@ -11,7 +11,21 @@ import 'package:school_system/presentation/viewmodels/auth_viewmodel.dart';
 
 class TeacherMarksScreen extends StatefulWidget {
   final Map<String, dynamic> classData;
-  const TeacherMarksScreen({super.key, required this.classData});
+  final TeacherMarksDataSource? marksDataSource;
+  final Stream<List<Map<String, dynamic>>> Function({
+    required String courseId,
+    required String className,
+    required String section,
+  })? watchRoster;
+  final String? teacherId;
+
+  const TeacherMarksScreen({
+    super.key,
+    required this.classData,
+    this.marksDataSource,
+    this.watchRoster,
+    this.teacherId,
+  });
 
   @override
   State<TeacherMarksScreen> createState() => _TeacherMarksScreenState();
@@ -33,9 +47,10 @@ class _TeacherMarksScreenState extends State<TeacherMarksScreen> {
   void initState() {
     super.initState();
     _marksRepository = MarksRepository();
-    _marksDataSource = TeacherMarksDataSource(
-      watchMarks: _marksRepository.watchClassMarksWithDiagnostics,
-    );
+    _marksDataSource = widget.marksDataSource ??
+        TeacherMarksDataSource(
+          watchMarks: _marksRepository.watchClassMarksWithDiagnostics,
+        );
   }
 
   @override
@@ -89,7 +104,7 @@ class _TeacherMarksScreenState extends State<TeacherMarksScreen> {
     final course = (data['courseId'] ?? '').toString();
     final cls = (data['class'] ?? data['className'] ?? '').toString();
     final section = (data['section'] ?? '').toString();
-    final teacher = context.watch<AuthViewModel>().userData?.uid;
+    final teacher = widget.teacherId ?? context.watch<AuthViewModel>().userData?.uid;
 
     if (course.isEmpty || cls.isEmpty || section.isEmpty || teacher == null) {
       return const Scaffold(
@@ -100,11 +115,16 @@ class _TeacherMarksScreenState extends State<TeacherMarksScreen> {
     return Scaffold(
       appBar: AppBar(title: Text('Marks • $cls $section')),
       body: StreamBuilder<List<Map<String, dynamic>>>(
-        stream: CourseRepository().watchAssignedRoster(
-          courseId: course,
-          className: cls,
-          section: section,
-        ),
+        stream: widget.watchRoster?.call(
+              courseId: course,
+              className: cls,
+              section: section,
+            ) ??
+            CourseRepository().watchAssignedRoster(
+              courseId: course,
+              className: cls,
+              section: section,
+            ),
         builder: (context, snapshot) {
           if (snapshot.hasError) {
             return const Center(
