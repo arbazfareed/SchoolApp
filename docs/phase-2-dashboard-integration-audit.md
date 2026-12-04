@@ -178,3 +178,11 @@ Track verified dashboard integration gaps after the admin identity and navigatio
 - The trade-off is that these repository reads no longer promise newest-first ordering; callers should not assume creation-date order.
 - The student model continues to supply its existing fallback timestamp for legacy documents; this change does not rewrite or migrate stored records.
 - Firestore emulator coverage already exercises the legacy missing-`createdAt` query behavior in the student registry pagination test. CI and any additional call-site-specific tests must pass before merge; live Firebase/device behavior remains unverified.
+
+
+## Admin dashboard live overview metrics — implementation in progress
+- Added a compact School Overview section with Firestore aggregate counts for registered student records and teacher accounts.
+- Counts are fetched independently of the welcome-card identity display and are sourced from the existing `students` and `users` collections; teacher totals are filtered by `role == teacher`.
+- Loading, successful zero-count, missing-result and read-error states are distinct. A failed or permission-denied query is never displayed as a zero count, and administrators can retry.
+- Added a source interface and widget tests for loading, populated results, successful zero results, error handling and retry.
+- The queries rely on existing admin read permissions. CI can validate compilation and tests but does not prove that deployed Firestore Rules or live project data are configured correctly.
