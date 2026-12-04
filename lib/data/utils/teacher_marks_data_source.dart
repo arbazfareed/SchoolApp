@@ -1,12 +1,12 @@
 import 'dart:convert';
 
-import 'package:school_system/data/models/mark_record.dart';
+import 'package:school_system/data/models/teacher_marks_result.dart';
 
 /// Reuses an assessment stream across widget rebuilds and allows an explicit
 /// retry to replace only the failed assessment subscription.
 class TeacherMarksDataSource {
   TeacherMarksDataSource({
-    required Stream<List<MarkRecord>> Function({
+    required Stream<TeacherMarksResult> Function({
       required String courseId,
       required String className,
       required String section,
@@ -14,7 +14,7 @@ class TeacherMarksDataSource {
     }) watchMarks,
   }) : _watchMarks = watchMarks;
 
-  final Stream<List<MarkRecord>> Function({
+  final Stream<TeacherMarksResult> Function({
     required String courseId,
     required String className,
     required String section,
@@ -22,7 +22,7 @@ class TeacherMarksDataSource {
   }) _watchMarks;
 
   String? _cachedKey;
-  Stream<List<MarkRecord>>? _cachedStream;
+  Stream<TeacherMarksResult>? _cachedStream;
 
   String _key({
     required String courseId,
@@ -32,7 +32,7 @@ class TeacherMarksDataSource {
   }) =>
       jsonEncode([courseId, className, section, assessmentId]);
 
-  Stream<List<MarkRecord>> marksFor({
+  Stream<TeacherMarksResult> marksFor({
     required String courseId,
     required String className,
     required String section,
