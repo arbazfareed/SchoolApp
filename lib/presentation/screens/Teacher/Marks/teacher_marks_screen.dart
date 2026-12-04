@@ -178,12 +178,14 @@ class _TeacherMarksScreenState extends State<TeacherMarksScreen> {
       children: [
         TextField(
           controller: _title,
+          enabled: !_saving,
           onChanged: (_) => _assessmentDetailsChanged(),
           decoration: const InputDecoration(labelText: 'Assessment title', border: OutlineInputBorder()),
         ),
         const SizedBox(height: 12),
         TextField(
           controller: _type,
+          enabled: !_saving,
           onChanged: (_) => _assessmentDetailsChanged(),
           decoration: const InputDecoration(labelText: 'Assessment type (Quiz, Exam, etc.)', border: OutlineInputBorder()),
         ),
@@ -206,7 +208,7 @@ class _TeacherMarksScreenState extends State<TeacherMarksScreen> {
         ListTile(
           title: Text('Date: ${_date.toLocal().toString().split(' ')[0]}'),
           trailing: const Icon(Icons.calendar_month),
-          onTap: () async {
+          onTap: _saving ? null : () async {
             final picked = await showDatePicker(
               context: context,
               initialDate: _date,

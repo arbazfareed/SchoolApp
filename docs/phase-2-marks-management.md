@@ -70,3 +70,9 @@ Rules constrain marks access to student's own records, admins, or assigned teach
 - Existing records with a missing or invalid author ID fail closed with a clear format error instead of attempting an update that Firestore Rules will reject.
 - Added unit tests for new-record author assignment, preserving the original author after reassignment, and malformed stored authorship.
 - No live Firebase or physical-device test is claimed.
+
+
+## Prevent assessment changes during an in-flight save
+- While a teacher's mark batch is being saved, the assessment title, type and date controls are disabled alongside score inputs and the save action.
+- This prevents the form identity from changing while a write is in progress, avoiding a success message that appears to apply to a different assessment currently shown on screen.
+- The repository write continues using the assessment details captured when Save was pressed; no live Firebase or physical-device test is claimed.
