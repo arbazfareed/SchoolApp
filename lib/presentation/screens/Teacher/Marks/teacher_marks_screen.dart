@@ -6,6 +6,7 @@ import 'package:school_system/data/repositories/marks_repository.dart';
 import 'package:school_system/data/utils/assessment_identifier.dart';
 import 'package:school_system/data/utils/assessment_score_prefill.dart';
 import 'package:school_system/data/utils/teacher_marks_data_source.dart';
+import 'package:school_system/data/models/teacher_marks_result.dart';
 import 'package:school_system/presentation/viewmodels/auth_viewmodel.dart';
 
 class TeacherMarksScreen extends StatefulWidget {
@@ -33,7 +34,7 @@ class _TeacherMarksScreenState extends State<TeacherMarksScreen> {
     super.initState();
     _marksRepository = MarksRepository();
     _marksDataSource = TeacherMarksDataSource(
-      watchMarks: _marksRepository.watchClassMarks,
+      watchMarks: _marksRepository.watchClassMarksWithDiagnostics,
     );
   }
 
@@ -134,6 +135,7 @@ class _TeacherMarksScreenState extends State<TeacherMarksScreen> {
               students: students,
               assessmentId: null,
               marks: const [],
+              invalidRecordCount: 0,
               loading: false,
               loadError: false,
               identityMismatch: false,
@@ -141,7 +143,7 @@ class _TeacherMarksScreenState extends State<TeacherMarksScreen> {
             );
           }
 
-          return StreamBuilder<List<MarkRecord>>(
+          return StreamBuilder<TeacherMarksResult>(
             key: ValueKey(assessmentId),
             stream: _marksDataSource.marksFor(
               courseId: course,
@@ -152,7 +154,9 @@ class _TeacherMarksScreenState extends State<TeacherMarksScreen> {
             builder: (context, marksSnapshot) {
               final loading = marksSnapshot.connectionState == ConnectionState.waiting &&
                   !marksSnapshot.hasData;
-              final records = marksSnapshot.data ?? const <MarkRecord>[];
+              final result = marksSnapshot.data;
+              final records = result?.records ?? const <MarkRecord>[];
+              final invalidRecordCount = result?.invalidRecordCount ?? 0;
               final identityMismatch = records.any((record) =>
                   record.assessmentTitle.trim() != _title.text.trim() ||
                   record.assessmentType.trim() != _type.text.trim());
@@ -168,6 +172,7 @@ class _TeacherMarksScreenState extends State<TeacherMarksScreen> {
                 students: students,
                 assessmentId: assessmentId,
                 marks: records,
+                invalidRecordCount: invalidRecordCount,
                 loading: loading,
                 loadError: loadError,
                 identityMismatch: identityMismatch,
@@ -197,6 +202,7 @@ class _TeacherMarksScreenState extends State<TeacherMarksScreen> {
     required List<Map<String, dynamic>> students,
     required String? assessmentId,
     required List<MarkRecord> marks,
+    required int invalidRecordCount,
     required bool loading,
     required bool loadError,
     required bool identityMismatch,
@@ -260,6 +266,17 @@ class _TeacherMarksScreenState extends State<TeacherMarksScreen> {
           },
         ),
         const Divider(),
+        if (invalidRecordCount > 0)
+          Card(
+            color: Theme.of(context).colorScheme.errorContainer,
+            child: Padding(
+              padding: const EdgeInsets.all(12),
+              child: Text(
+                '$invalidRecordCount saved mark record(s) could not be displayed because their data is invalid. Valid student scores remain available; review the affected records before relying on this assessment.',
+                style: TextStyle(color: Theme.of(context).colorScheme.onErrorContainer),
+              ),
+            ),
+          ),
         if (assessmentId == null)
           Text(
             _currentAssessmentId == null

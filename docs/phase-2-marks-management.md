@@ -137,3 +137,11 @@ Rules constrain marks access to student's own records, admins, or assigned teach
 - Added a Student Marks widget regression with one valid mark and one rejected record.
 - Confirms the invalid-record warning and valid assessment remain visible together, the score is retained, and the overall percentage is calculated from valid records only.
 - This is a Flutter widget test using an injected stream; it does not claim a live Firestore or physical-device test.
+
+
+## Warn teachers when malformed class marks are omitted
+- The teacher's class-and-assessment query now returns valid mark records together with a count of documents rejected by the shared tolerant parser.
+- Teacher Marks displays a count-only warning while preserving valid student scores and existing assessment editing behavior.
+- The warning does not expose malformed document IDs or raw stored data. The repository's existing list-only `watchClassMarks` API remains available for callers that do not need diagnostics.
+- Added parser-boundary tests for mixed valid/malformed records, out-of-range scores, all-invalid results, empty assessments, newest-first ordering and immutable returned records. Updated the teacher stream-cache tests for the diagnostics result.
+- No live Firebase or physical-device test is claimed.
