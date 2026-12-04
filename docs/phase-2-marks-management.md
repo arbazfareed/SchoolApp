@@ -113,3 +113,8 @@ Rules constrain marks access to student's own records, admins, or assigned teach
 - The label uses the student's local date and does not alter the score, percentage or overall calculation.
 - Added unit coverage for corrected, newly published and inconsistent older-update timestamp cases.
 - The indicator appears when the existing Firestore marks stream emits the corrected record; no live Firebase or physical-device test is claimed.
+
+## Verify the Student Marks correction indicator in the widget
+- Student Marks accepts optional injected identity and marks data-source dependencies; production continues to construct its normal Firestore-backed repository when no test dependencies are supplied.
+- Widget tests now exercise the rendered screen with streamed mark records, verifying that a corrected mark displays both its current score and correction date, while a newly published mark displays no correction indicator.
+- These tests cover Flutter rendering and stream consumption without initializing Firebase; they do not claim a live Firebase or physical-device test.

@@ -7,29 +7,39 @@ import 'package:school_system/data/utils/mark_correction_label.dart';
 import 'package:school_system/presentation/viewmodels/auth_viewmodel.dart';
 
 class StudentMarksScreen extends StatefulWidget {
-  const StudentMarksScreen({super.key});
+  const StudentMarksScreen({super.key, this.dataSource, this.authUidProvider});
+
+  /// Optional seams keep the screen testable without initializing Firebase.
+  final StudentMarksDataSource? dataSource;
+  final String? Function()? authUidProvider;
 
   @override
   State<StudentMarksScreen> createState() => _StudentMarksScreenState();
 }
 
 class _StudentMarksScreenState extends State<StudentMarksScreen> {
-  late final MarksRepository _repository;
   late final StudentMarksDataSource _dataSource;
 
   @override
   void initState() {
     super.initState();
-    _repository = MarksRepository();
-    _dataSource = StudentMarksDataSource(
-      resolveStudentId: _repository.studentIdForAuthUid,
-      watchMarks: _repository.watchStudentMarks,
-    );
+    final injectedDataSource = widget.dataSource;
+    if (injectedDataSource != null) {
+      _dataSource = injectedDataSource;
+    } else {
+      final repository = MarksRepository();
+      _dataSource = StudentMarksDataSource(
+        resolveStudentId: repository.studentIdForAuthUid,
+        watchMarks: repository.watchStudentMarks,
+      );
+    }
   }
 
   @override
   Widget build(BuildContext context) {
-    final uid = context.watch<AuthViewModel>().userData?.uid;
+    final uid = widget.authUidProvider != null
+        ? widget.authUidProvider!()
+        : context.watch<AuthViewModel>().userData?.uid;
     return Scaffold(
       appBar: AppBar(title: const Text('Marks & Performance')),
       body: uid == null
