@@ -99,3 +99,9 @@ Rules constrain marks access to student's own records, admins, or assigned teach
 - A failed existing-marks lookup now offers an explicit Retry loading marks action that invalidates only that assessment stream and starts a fresh subscription.
 - Assessment identity collisions remain a non-retryable validation state; retry is not offered for conflicting saved metadata.
 - Added unit tests for stream reuse, query isolation and targeted retry. No live Firebase or physical-device test is claimed.
+
+## Verify corrected marks remain visible to linked students
+- Extend the teacher-to-student publishing emulator regression: after the assigned teacher corrects a saved score, the linked student's next query returns the corrected score.
+- The test also confirms correction preserves the maximum score, original creation timestamp and original teacher author while updating only the score and update timestamp.
+- A different student's query remains denied.
+- This verifies Firestore Rules and emulator data visibility, not the Flutter student screen against a live Firebase project; no physical-device test is claimed.
