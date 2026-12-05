@@ -48,7 +48,9 @@ class FirestoreAdminDashboardClassStudentsSource
       0,
       (total, classCounts) => total + classCounts.total,
     );
-    return ((totalResult.count ?? 0) - activeClassTotal).clamp(0, 1 << 31);
+    return ((totalResult.count ?? 0) - activeClassTotal)
+        .clamp(0, 1 << 31)
+        .toInt();
   }
 
   @override
