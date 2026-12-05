@@ -96,6 +96,104 @@ class AttendanceRepository {
     return AttendanceRecord.tryFromFirestore(snapshot);
   }
 
+  /// Loads all recorded attendance for one class on a calendar date.
+  /// Section and course are intentionally not constrained so the admin
+  /// dashboard can show a complete class-wide daily summary.
+  Future<List<AttendanceRecord>> classDateForClass(
+    String className,
+    String dateKey,
+  ) async {
+    final normalizedClass = className.trim();
+    if (normalizedClass.isEmpty) {
+      throw ArgumentError('Class is required.');
+    }
+    if (!RegExp(r'^\\d{4}-\\d{2}-\\d{2}
+    final snapshot = await _records
+        .where('courseId', isEqualTo: courseId)
+        .where('class', isEqualTo: className)
+        .where('section', isEqualTo: section)
+        .where('dateKey', isEqualTo: dateKey)
+        .get();
+    return _parseRecords(snapshot.docs);
+  }
+
+  Future<List<AttendanceRecord>> classRange({
+    required String className,
+    required String section,
+    required DateTime start,
+    required DateTime end,
+    String? courseId,
+  }) async {
+    final normalizedClass = className.trim();
+    final normalizedSection = section.trim();
+    if (normalizedClass.isEmpty || normalizedSection.isEmpty) {
+      throw ArgumentError('Class and section are required.');
+    }
+    final startKey = AttendanceRecord.dateKeyFor(start);
+    final endKey = AttendanceRecord.dateKeyFor(end);
+    if (startKey.compareTo(endKey) > 0) {
+      throw ArgumentError('Start date cannot be after end date.');
+    }
+    Query<Map<String, dynamic>> query = _records
+        .where('class', isEqualTo: normalizedClass)
+        .where('section', isEqualTo: normalizedSection)
+        .where('dateKey', isGreaterThanOrEqualTo: startKey)
+        .where('dateKey', isLessThanOrEqualTo: endKey);
+    if (courseId != null && courseId.trim().isNotEmpty) {
+      query = query.where('courseId', isEqualTo: courseId.trim());
+    }
+    final snapshot = await query.orderBy('dateKey').get();
+    return _parseRecords(snapshot.docs);
+  }
+
+  /// Loads a student's attendance history, optionally constrained to an
+  /// inclusive calendar-date range. Supplying only one boundary is invalid.
+  Future<List<AttendanceRecord>> studentHistory(
+    String studentId, {
+    String? courseId,
+    DateTime? start,
+    DateTime? end,
+  }) async {
+    if (studentId.trim().isEmpty) {
+      throw ArgumentError('Student ID is required.');
+    }
+    if ((start == null) != (end == null)) {
+      throw ArgumentError('Both start and end dates are required for a range query.');
+    }
+    if (start != null && end != null && start.isAfter(end)) {
+      throw ArgumentError('Start date cannot be after end date.');
+    }
+
+    Query<Map<String, dynamic>> query =
+        _records.where('studentId', isEqualTo: studentId.trim());
+    if (courseId != null && courseId.trim().isNotEmpty) {
+      query = query.where('courseId', isEqualTo: courseId.trim());
+    }
+    if (start != null && end != null) {
+      query = query
+          .where('dateKey',
+              isGreaterThanOrEqualTo: AttendanceRecord.dateKeyFor(start))
+          .where('dateKey',
+              isLessThanOrEqualTo: AttendanceRecord.dateKeyFor(end));
+    }
+    final snapshot = await query.orderBy('dateKey', descending: true).get();
+    return _parseRecords(snapshot.docs);
+  }
+}
+).hasMatch(dateKey)) {
+      throw ArgumentError('Date key must be YYYY-MM-DD.');
+    }
+    final parsedDate = DateTime.tryParse(dateKey);
+    if (parsedDate == null || AttendanceRecord.dateKeyFor(parsedDate) != dateKey) {
+      throw ArgumentError('Date key must be a valid calendar date.');
+    }
+    final snapshot = await _records
+        .where('class', isEqualTo: normalizedClass)
+        .where('dateKey', isEqualTo: dateKey)
+        .get();
+    return _parseRecords(snapshot.docs);
+  }
+
   Future<List<AttendanceRecord>> classDate(
       String courseId, String className, String section, String dateKey) async {
     final snapshot = await _records
