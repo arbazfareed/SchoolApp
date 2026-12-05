@@ -3,16 +3,26 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:school_system/presentation/screens/Admin/Dashboard/admin_dashboard_class_students.dart';
 
 class _FakeClassStudentsSource implements AdminDashboardClassStudentsSource {
-  _FakeClassStudentsSource(this.classResponses, this.counts);
+  _FakeClassStudentsSource(this.classResponses, this.counts, {this.outsideCount = 0});
 
   final List<Stream<Map<String, List<String>>>> classResponses;
   final Map<String, AdminDashboardClassStudentCounts> counts;
+  final int outsideCount;
+  int outsideCountCalls = 0;
   int watchCalls = 0;
   int countCalls = 0;
 
   @override
   Stream<Map<String, List<String>>> watchClasses() =>
       classResponses[watchCalls++];
+
+  @override
+  Future<int> loadOutsideActiveClassCount(
+    Map<String, AdminDashboardClassStudentCounts> counts,
+  ) async {
+    outsideCountCalls++;
+    return outsideCount;
+  }
 
   @override
   Future<Map<String, AdminDashboardClassStudentCounts>> loadCounts(
@@ -40,6 +50,7 @@ void main() {
     final source = _FakeClassStudentsSource(
       [Stream.value({'Class 1': ['A', 'B'], 'Nursery': ['Blue']})],
       counts,
+      outsideCount: 3,
     );
 
     await tester.pumpWidget(MaterialApp(
@@ -54,7 +65,10 @@ void main() {
     expect(find.text('8'), findsOneWidget);
     expect(find.text('A: 5'), findsOneWidget);
     expect(find.text('B: 3'), findsOneWidget);
+    expect(find.text('Students outside active class registry'), findsOneWidget);
+    expect(find.text('3'), findsOneWidget);
     expect(source.countCalls, 1);
+    expect(source.outsideCountCalls, 1);
   });
 
   testWidgets('shows empty state when no active classes exist',
@@ -70,7 +84,9 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('No active classes are configured yet.'), findsOneWidget);
-    expect(source.countCalls, 0);
+    expect(find.text('Students outside active class registry'), findsOneWidget);
+    expect(source.countCalls, 1);
+    expect(source.outsideCountCalls, 1);
   });
 
   testWidgets('shows read failures and retries class registry loading',
