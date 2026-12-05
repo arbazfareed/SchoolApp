@@ -245,6 +245,14 @@ test("class timetable and weekday lock are admin-only with validated period fiel
     teacherId: "teacher1", startMinute: 540, endMinute: 580,
     room: "Room 2", active: true
   };
+  await setDoc(doc(adminDb, "course_assignments/math_Grade 5_A"), {
+    teacherId: "teacher1", courseId: "math", class: "Grade 5", section: "A",
+    active: true, createdAt: new Date()
+  });
+  await setDoc(doc(adminDb, "course_assignments/science_Grade 5_A"), {
+    teacherId: "teacher2", courseId: "science", class: "Grade 5", section: "A",
+    active: false, createdAt: new Date()
+  });
   await assertSucceeds(setDoc(doc(adminDb, "class_schedules/period-1"), validPeriod));
   await assertSucceeds(getDoc(doc(adminDb, "class_schedules/period-1")));
   await testEnv.withSecurityRulesDisabled(async context => {
@@ -273,6 +281,15 @@ test("class timetable and weekday lock are admin-only with validated period fiel
   await assertFails(getDoc(doc(disabledTeacherDb, "class_schedules/period-1")));
   await assertFails(setDoc(doc(adminDb, "class_schedules/bad-time"), {
     ...validPeriod, startMinute: 600, endMinute: 600
+  }));
+  await assertFails(setDoc(doc(adminDb, "class_schedules/unassigned-teacher"), {
+    ...validPeriod, teacherId: "teacher2"
+  }));
+  await assertFails(setDoc(doc(adminDb, "class_schedules/unassigned-course"), {
+    ...validPeriod, courseId: "science"
+  }));
+  await assertFails(setDoc(doc(adminDb, "class_schedules/inactive-assignment"), {
+    ...validPeriod, teacherId: "teacher2", courseId: "science"
   }));
   await assertFails(setDoc(doc(adminDb, "class_schedules/extra-field"), {
     ...validPeriod, unexpected: true

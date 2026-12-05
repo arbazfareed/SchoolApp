@@ -348,3 +348,11 @@ Track verified dashboard integration gaps after the admin identity and navigatio
 - Edits reuse the repository's validation and weekday transaction/conflict checks, excluding the period being edited from its own collision scan. Conflicts with another period for the same class/section, teacher or room remain blocked; adjacent periods remain allowed.
 - If a previously selected class, course or teacher is no longer in the active picker results, the current assignment remains visible as a legacy/current option rather than silently changing it. Existing sections missing from the active registry are likewise preserved while editing.
 - CI and source tests are required. This does not verify production Firestore Rules, live timetable records or physical-device interaction.
+
+
+## Admin timetable — teacher/course assignment validation
+- Saving or editing a timetable period now requires an active `course_assignments/{courseId}_{class}_{section}` record whose teacher, course, class and section all match the selected period.
+- The repository checks the assignment inside the Firestore transaction before writing. Missing, inactive, reassigned or mismatched assignments are rejected with an actionable message to update Teacher Assignments first.
+- Firestore Rules independently enforce the same assignment relationship for admin schedule creates and updates, so a modified client cannot bypass the validation. Existing read permissions for students and teachers are unchanged.
+- Rules emulator coverage now seeds a valid assignment and verifies schedule creation succeeds for the matching teacher while mismatched teacher/course and inactive assignment cases are denied.
+- Deploy the updated Firestore Rules before production use. Existing timetable periods are not automatically rewritten; this change applies to new saves and edits. Live Firebase deployment and device behavior remain unverified.

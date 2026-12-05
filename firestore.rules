@@ -147,6 +147,15 @@ service cloud.firestore {
         && data.room is string && data.room.size() <= 40
         && data.active is bool;
     }
+    function validScheduleAssignment(data) {
+      let assignmentPath = /databases/$(database)/documents/course_assignments/$(data.courseId + '_' + data.class + '_' + data.section);
+      return exists(assignmentPath)
+        && get(assignmentPath).data.active == true
+        && get(assignmentPath).data.teacherId == data.teacherId
+        && get(assignmentPath).data.courseId == data.courseId
+        && get(assignmentPath).data.class == data.class
+        && get(assignmentPath).data.section == data.section;
+    }
     function studentOwnsSchedule(data) {
       let linkPath = /databases/$(database)/documents/student_auth_links/$(request.auth.uid);
       return isStudent() && exists(linkPath)
@@ -156,7 +165,7 @@ service cloud.firestore {
     }
     match /class_schedules/{scheduleId} {
       allow read: if isAdmin() || (isActiveTeacher() && resource.data.teacherId == request.auth.uid) || studentOwnsSchedule(resource.data);
-      allow create, update: if isAdmin() && validClassSchedule(request.resource.data);
+      allow create, update: if isAdmin() && validClassSchedule(request.resource.data) && validScheduleAssignment(request.resource.data);
       allow delete: if isAdmin();
     }
     match /class_schedule_day_locks/{lockId} {
