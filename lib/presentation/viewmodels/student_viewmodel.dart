@@ -37,6 +37,7 @@ class StudentViewModel extends ChangeNotifier {
   String? _loadMoreError;
   DocumentSnapshot<Map<String, dynamic>>? _lastStudentDocument;
   int _studentRequestGeneration = 0;
+  String? _studentClassFilter;
   static const int _studentPageSize = 50;
   String? _error;
   String? _successMessage;
@@ -152,8 +153,11 @@ class StudentViewModel extends ChangeNotifier {
   }
 
   /// Loads the first bounded page. Older requests cannot overwrite a refresh.
-  Future<void> loadStudents() async {
+  Future<void> loadStudents({String? studentClass}) async {
     final request = ++_studentRequestGeneration;
+    _studentClassFilter = studentClass?.trim().isNotEmpty == true
+        ? studentClass!.trim()
+        : null;
     _setLoading(true);
     _isLoadingMore = false;
     _hasMoreStudents = false;
@@ -163,7 +167,10 @@ class StudentViewModel extends ChangeNotifier {
     _clearMessages();
     notifyListeners();
     try {
-      final page = await _repository.getStudentsPage(pageSize: _studentPageSize);
+      final page = await _repository.getStudentsPage(
+        pageSize: _studentPageSize,
+        studentClass: _studentClassFilter,
+      );
       if (request != _studentRequestGeneration) return;
       _students = page.students;
       _lastStudentDocument = page.lastDocument;
@@ -189,6 +196,7 @@ class StudentViewModel extends ChangeNotifier {
       final page = await _repository.getStudentsPage(
         startAfter: _lastStudentDocument,
         pageSize: _studentPageSize,
+        studentClass: _studentClassFilter,
       );
       if (request != _studentRequestGeneration) return;
       final existingIds = _students.map((student) => student.uid).toSet();
