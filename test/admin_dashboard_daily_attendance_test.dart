@@ -5,10 +5,12 @@ import 'package:school_system/presentation/screens/Admin/Dashboard/admin_dashboa
 
 class _FakeDailyAttendanceSource
     implements AdminDashboardDailyAttendanceSource {
-  _FakeDailyAttendanceSource(this.responses, this.rows);
+  _FakeDailyAttendanceSource(this.responses, this.rows, {this.outsideCount = 0});
 
   final List<Stream<Map<String, List<String>>>> responses;
   final Map<String, AdminClassDailyAttendance> rows;
+  final int outsideCount;
+  int outsideCountCalls = 0;
   int watchCalls = 0;
   int loadCalls = 0;
   String? lastDateKey;
@@ -16,6 +18,15 @@ class _FakeDailyAttendanceSource
   @override
   Stream<Map<String, List<String>>> watchClasses() =>
       responses[watchCalls++];
+
+  @override
+  Future<int> loadOutsideActiveClassCount({
+    required String dateKey,
+    required Map<String, AdminClassDailyAttendance> summaries,
+  }) async {
+    outsideCountCalls++;
+    return outsideCount;
+  }
 
   @override
   Future<Map<String, AdminClassDailyAttendance>> loadForDate({
@@ -71,6 +82,7 @@ void main() {
           records: records.where((r) => r.className == 'Grade 2'),
         ),
       },
+      outsideCount: 2,
     );
 
     await tester.pumpWidget(MaterialApp(
@@ -87,6 +99,9 @@ void main() {
     expect(find.text('Excused: 1'), findsOneWidget);
     expect(find.text('A'), findsOneWidget);
     expect(find.text('B'), findsOneWidget);
+    expect(find.text('Attendance outside active classes'), findsOneWidget);
+    expect(find.text('2'), findsOneWidget);
+    expect(source.outsideCountCalls, 1);
     expect(source.lastDateKey, AttendanceRecord.dateKeyFor(DateTime.now()));
   });
 
@@ -106,6 +121,26 @@ void main() {
 
     expect(find.textContaining('No attendance has been recorded for'), findsOneWidget);
     expect(find.text('Grade 4'), findsNothing);
+  });
+
+
+  testWidgets('shows outside-class attendance when no active classes exist',
+      (tester) async {
+    final source = _FakeDailyAttendanceSource(
+      [Stream.value(<String, List<String>>{})],
+      const {},
+      outsideCount: 4,
+    );
+
+    await tester.pumpWidget(MaterialApp(
+      home: Scaffold(body: AdminDashboardDailyAttendance(source: source)),
+    ));
+    await tester.pumpAndSettle();
+
+    expect(find.text('No active classes are configured yet.'), findsOneWidget);
+    expect(find.text('Attendance outside active classes'), findsOneWidget);
+    expect(find.text('4'), findsOneWidget);
+    expect(source.outsideCountCalls, 1);
   });
 
   testWidgets('shows registry errors and retries the read',
