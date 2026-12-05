@@ -188,8 +188,20 @@ class _AdminDashboardDailyAttendanceState
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-        Text('Daily attendance by class',
-            style: theme.textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w700)),
+        Row(
+          children: [
+            Expanded(
+              child: Text('Daily attendance by class',
+                  style: theme.textTheme.titleMedium
+                      ?.copyWith(fontWeight: FontWeight.w700)),
+            ),
+            IconButton(
+              tooltip: 'Refresh daily attendance',
+              onPressed: _retry,
+              icon: const Icon(Icons.refresh),
+            ),
+          ],
+        ),
         const SizedBox(height: 4),
         Text('Review attendance for every active class on a selected date.',
             style: theme.textTheme.bodySmall?.copyWith(
