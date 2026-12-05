@@ -99,6 +99,9 @@ class AttendanceRepository {
   /// Loads all recorded attendance for one class on a calendar date.
   /// Section and course are intentionally not constrained so the admin
   /// dashboard can show a complete class-wide daily summary.
+  /// Loads all recorded attendance for one class on a calendar date.
+  /// Section and course are intentionally not constrained so the admin
+  /// dashboard can show a complete class-wide daily summary.
   Future<List<AttendanceRecord>> classDateForClass(
     String className,
     String dateKey,
@@ -107,7 +110,25 @@ class AttendanceRepository {
     if (normalizedClass.isEmpty) {
       throw ArgumentError('Class is required.');
     }
-    if (!RegExp(r'^\\d{4}-\\d{2}-\\d{2}
+    final parsedDate = DateTime.tryParse(dateKey);
+    if (dateKey.length != 10 ||
+        parsedDate == null ||
+        AttendanceRecord.dateKeyFor(parsedDate) != dateKey) {
+      throw ArgumentError('Date key must be a valid YYYY-MM-DD calendar date.');
+    }
+    final snapshot = await _records
+        .where('class', isEqualTo: normalizedClass)
+        .where('dateKey', isEqualTo: dateKey)
+        .get();
+    return _parseRecords(snapshot.docs);
+  }
+
+  Future<List<AttendanceRecord>> classDate(
+    String courseId,
+    String className,
+    String section,
+    String dateKey,
+  ) async {
     final snapshot = await _records
         .where('courseId', isEqualTo: courseId)
         .where('class', isEqualTo: className)
