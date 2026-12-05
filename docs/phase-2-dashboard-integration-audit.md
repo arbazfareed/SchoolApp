@@ -194,3 +194,11 @@ Track verified dashboard integration gaps after the admin identity and navigatio
 - Selecting a class opens the existing admin student registry with that class preselected. The student query is now class-scoped at Firestore and retains document-ID pagination, so the screen can load the complete class register in pages rather than filtering only the first global page.
 - The existing student cards continue to expose the student name, roll number, section, attendance percentage and edit actions; selecting a student opens the existing full record form with the remaining saved profile details.
 - The class-wise section is a dashboard entry point and summary; it does not duplicate student records or alter enrollment/attendance data. Verify deployed admin read permissions and live Firestore data separately; CI cannot prove production configuration or device rendering.
+
+
+## Admin Dashboard date-wise class attendance
+- Added a date-selectable attendance overview to the Admin Dashboard. It uses the active class registry and reads all attendance records for each class on the selected calendar date, without limiting the result to one course or section.
+- Each class shows recorded entries, present, late, absent and excused totals, plus the attendance rate using the same eligible denominator as attendance reports (present + late + absent; present + late count as attended).
+- Section summaries are included within each class. Sections present in attendance records but missing from the active class registry are still represented, rather than silently omitted.
+- The report distinguishes a successful day with no attendance records from loading and permission/network errors, and provides retry. Changing the date invalidates the prior result so a slow earlier request cannot overwrite the selected date.
+- Added the composite index for `attendance_records(class, dateKey)`. Deploy `firestore.indexes.json` before relying on the new query in production. CI and emulator tests do not prove live Firebase configuration or physical-device rendering.
