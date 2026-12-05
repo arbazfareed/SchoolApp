@@ -286,6 +286,44 @@ test("class timetable and weekday lock are admin-only with validated period fiel
   }));
 });
 
+test("students can read only their linked class-section timetable", async () => {
+  await seedUser("auth-student", "student");
+  await seedUser("other-student", "student");
+  await testEnv.withSecurityRulesDisabled(async context => {
+    const db = context.firestore();
+    await setDoc(doc(db, "student_auth_links/auth-student"), {
+      studentId: "school-student-42", linkedAt: new Date(), linkedBy: "admin"
+    });
+    await setDoc(doc(db, "students/school-student-42"), validStudentPayload({
+      class: "Grade 5", section: "A"
+    }));
+    await setDoc(doc(db, "students/other-school-student"), validStudentPayload({
+      class: "Grade 6", section: "B"
+    }));
+    const period = {
+      dayOfWeek: 1, class: "Grade 5", section: "A", courseId: "math",
+      courseName: "Mathematics", teacherId: "teacher1", startMinute: 540,
+      endMinute: 580, room: "Room 2", active: true
+    };
+    await setDoc(doc(db, "class_schedules/own-period"), period);
+    await setDoc(doc(db, "class_schedules/other-period"), {
+      ...period, class: "Grade 6", section: "B"
+    });
+  });
+  const linkedDb = testEnv.authenticatedContext("auth-student").firestore();
+  const unlinkedDb = testEnv.authenticatedContext("other-student").firestore();
+  await assertSucceeds(getDoc(doc(linkedDb, "students/school-student-42")));
+  await assertFails(getDoc(doc(linkedDb, "students/other-school-student")));
+  await assertSucceeds(getDoc(doc(linkedDb, "class_schedules/own-period")));
+  await assertFails(getDoc(doc(linkedDb, "class_schedules/other-period")));
+  await assertSucceeds(getDocs(query(
+    collection(linkedDb, "class_schedules"),
+    where("class", "==", "Grade 5"), where("section", "==", "A")
+  )));
+  await assertFails(getDocs(collection(linkedDb, "class_schedules")));
+  await assertFails(getDoc(doc(unlinkedDb, "class_schedules/own-period")));
+});
+
 test("unknown collection access is denied", async () => {
   const db = testEnv.authenticatedContext("anyuser").firestore();
   await assertFails(getDoc(doc(db, "unlisted/x")));
