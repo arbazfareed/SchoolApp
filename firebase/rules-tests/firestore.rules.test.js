@@ -56,7 +56,7 @@ test("self-registration allows only student with matching email and UID", async 
   await assertFails(setDoc(doc(teacherDb, "users/newteacher"), { ...profile, email: "newteacher@example.com", role: "teacher" }));
 });
 
-test("student records are admin-only", async () => {
+test("student records are admin-only except linked student self lookup", async () => {
   await seedAdmin(); await seedUser("teacher1", "teacher");
   const adminDb = testEnv.authenticatedContext("admin").firestore();
   const teacherDb = testEnv.authenticatedContext("teacher1", { email: "teacher1@example.com" }).firestore();
