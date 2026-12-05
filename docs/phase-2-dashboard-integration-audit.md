@@ -285,3 +285,11 @@ Track verified dashboard integration gaps after the admin identity and navigatio
 - Disabled teachers are counted from profiles with `role == teacher` and `accountDisabled == true`; active is calculated as total teacher profiles minus explicitly disabled profiles. This intentionally treats older profiles with no `accountDisabled` field as active, matching the account-status default.
 - Refresh and retry reload all three aggregate queries (student total, teacher total and disabled-teacher total).
 - Widget coverage verifies the total/active/disabled presentation and the legacy-profile default. Counts are independent aggregate reads, not a transactional snapshot; live Firebase permissions/data and physical-device rendering remain unverified.
+
+
+## Admin Dashboard — class-wise teacher assignment overview
+- Added **Teachers by class** using the active class registry and active `course_assignments` documents.
+- Each class shows the number of distinct teacher account IDs with at least one active course assignment in that class. Multiple course/section assignments for the same teacher count once within a class.
+- Active registered classes with no active assignment are explicitly flagged together and shown with a per-class warning. Assignments for inactive/unregistered classes are not folded into a registered class.
+- The section supports its own refresh, the dashboard-wide refresh signal, and retry after class-registry or assignment-read errors. Assignment counts are fetched on demand rather than presented as a real-time aggregate.
+- This counts active assignment records, not necessarily enabled teacher accounts: if an assigned teacher account is disabled, the assignment still contributes until it is deactivated or reassigned. Counts are not a transactional snapshot. Live Firestore Rules/data and physical-device rendering remain unverified.
