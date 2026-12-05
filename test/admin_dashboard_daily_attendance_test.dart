@@ -20,12 +20,21 @@ class _FakeDailyAttendanceSource
       responses[watchCalls++];
 
   @override
-  Future<int> loadOutsideActiveClassCount({
+  Future<AdminClassDailyAttendance> loadOutsideActiveClassAttendance({
     required String dateKey,
     required Map<String, AdminClassDailyAttendance> summaries,
   }) async {
     outsideCountCalls++;
-    return outsideCount;
+    final records = List.generate(outsideCount, (index) => _record(
+      studentId: 'outside-${index + 1}',
+      className: 'Legacy Class',
+      section: 'Unconfigured',
+      status: index.isEven ? AttendanceStatus.present : AttendanceStatus.absent,
+    ));
+    return AdminClassDailyAttendance(
+      records: records,
+      studentNames: const {'outside-1': 'Sara Ali'},
+    );
   }
 
   @override
