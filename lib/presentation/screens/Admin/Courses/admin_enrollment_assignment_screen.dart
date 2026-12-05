@@ -134,8 +134,12 @@ class _AdminEnrollmentAssignmentScreenState extends State<AdminEnrollmentAssignm
             StreamBuilder<QuerySnapshot<Map<String,dynamic>>>(stream: _teachers, builder: (context,ts) {
               if (ts.hasError) return Text('Teachers: ${ts.error}');
               if (!ts.hasData) return const LinearProgressIndicator();
-              final docs = ts.data!.docs;
-              if (docs.isEmpty) return const Text('No teacher profiles found (role=teacher).');
+              final docs = ts.data!.docs
+                  .where((d) => d.data()['accountDisabled'] != true)
+                  .toList();
+              if (docs.isEmpty) {
+                return const Text('No active teacher accounts are available. Reactivate a teacher account or create one before assigning this course.');
+              }
               final value = docs.any((d) => d.id == _teacherId) ? _teacherId : docs.first.id;
               return DropdownButtonFormField<String>(
                 value: value,
