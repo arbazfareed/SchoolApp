@@ -1,0 +1,140 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:school_system/data/models/attendance_record.dart';
+import 'package:school_system/presentation/screens/Admin/Dashboard/admin_dashboard_daily_attendance.dart';
+
+class _FakeDailyAttendanceSource
+    implements AdminDashboardDailyAttendanceSource {
+  _FakeDailyAttendanceSource(this.responses, this.rows);
+
+  final List<Stream<Map<String, List<String>>>> responses;
+  final Map<String, AdminClassDailyAttendance> rows;
+  int watchCalls = 0;
+  int loadCalls = 0;
+  String? lastDateKey;
+
+  @override
+  Stream<Map<String, List<String>>> watchClasses() =>
+      responses[watchCalls++];
+
+  @override
+  Future<Map<String, AdminClassDailyAttendance>> loadForDate({
+    required String dateKey,
+    required Iterable<String> classNames,
+  }) async {
+    loadCalls++;
+    lastDateKey = dateKey;
+    return rows;
+  }
+}
+
+AttendanceRecord _record({
+  required String studentId,
+  required String className,
+  required String section,
+  required AttendanceStatus status,
+}) {
+  final timestamp = DateTime(2026, 12, 5, 8);
+  return AttendanceRecord(
+    studentId: studentId,
+    courseId: 'math',
+    className: className,
+    section: section,
+    dateKey: '2026-12-05',
+    status: status,
+    markedBy: 'teacher-1',
+    createdAt: timestamp,
+    updatedAt: timestamp,
+  );
+}
+
+void main() {
+  testWidgets('shows date-wise totals and section summaries by class',
+      (tester) async {
+    final records = [
+      _record(studentId: 's1', className: 'Grade 1', section: 'A',
+          status: AttendanceStatus.present),
+      _record(studentId: 's2', className: 'Grade 1', section: 'A',
+          status: AttendanceStatus.absent),
+      _record(studentId: 's3', className: 'Grade 1', section: 'B',
+          status: AttendanceStatus.late),
+      _record(studentId: 's4', className: 'Grade 2', section: 'C',
+          status: AttendanceStatus.excused),
+    ];
+    final source = _FakeDailyAttendanceSource(
+      [Stream.value({'Grade 1': ['A', 'B'], 'Grade 2': ['C']})],
+      {
+        'Grade 1': AdminClassDailyAttendance(
+          records: records.where((r) => r.className == 'Grade 1'),
+        ),
+        'Grade 2': AdminClassDailyAttendance(
+          records: records.where((r) => r.className == 'Grade 2'),
+        ),
+      },
+    );
+
+    await tester.pumpWidget(MaterialApp(
+      home: Scaffold(body: AdminDashboardDailyAttendance(source: source)),
+    ));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Daily attendance by class'), findsOneWidget);
+    expect(find.text('Grade 1'), findsOneWidget);
+    expect(find.text('Grade 2'), findsOneWidget);
+    expect(find.text('Present: 1'), findsOneWidget);
+    expect(find.text('Absent: 1'), findsOneWidget);
+    expect(find.text('Late: 1'), findsOneWidget);
+    expect(find.text('Excused: 1'), findsOneWidget);
+    expect(find.text('A'), findsOneWidget);
+    expect(find.text('B'), findsOneWidget);
+    expect(source.lastDateKey, '2026-12-05');
+  });
+
+  testWidgets('distinguishes a day with no attendance records',
+      (tester) async {
+    final source = _FakeDailyAttendanceSource(
+      [Stream.value({'Grade 4': ['A']})],
+      {
+        'Grade 4': AdminClassDailyAttendance(records: const []),
+      },
+    );
+
+    await tester.pumpWidget(MaterialApp(
+      home: Scaffold(body: AdminDashboardDailyAttendance(source: source)),
+    ));
+    await tester.pumpAndSettle();
+
+    expect(find.textContaining('No attendance has been recorded for'), findsOneWidget);
+    expect(find.text('Grade 4'), findsNothing);
+  });
+
+  testWidgets('shows registry errors and retries the read',
+      (tester) async {
+    final source = _FakeDailyAttendanceSource(
+      [
+        Stream<Map<String, List<String>>>.error(StateError('permission-denied')),
+        Stream.value({'Grade 3': ['A']}),
+      ],
+      {
+        'Grade 3': AdminClassDailyAttendance(
+          records: [
+            _record(studentId: 's3', className: 'Grade 3', section: 'A',
+                status: AttendanceStatus.present),
+          ],
+        ),
+      },
+    );
+
+    await tester.pumpWidget(MaterialApp(
+      home: Scaffold(body: AdminDashboardDailyAttendance(source: source)),
+    ));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Class information could not be loaded.'), findsOneWidget);
+    await tester.tap(find.text('Retry'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Grade 3'), findsOneWidget);
+    expect(source.watchCalls, 2);
+  });
+}
