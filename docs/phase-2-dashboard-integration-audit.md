@@ -304,3 +304,12 @@ Track verified dashboard integration gaps after the admin identity and navigatio
 - Reads student profiles, active enrollments, and selected-date attendance records in parallel; supports class registry updates, date changes, dashboard-wide refresh, local refresh, retry, and stale-request protection.
 - Added model and widget regression tests for mixed statuses, missing enrollment attendance, multiple missing entries for one student, unconfigured/empty sections, students without enrollments, and refresh.
 - Firestore Rules already permit admin reads of students, enrollments, attendance records, and class registry. Live Firebase data, Firestore indexes/permissions in the deployed project, and physical-device rendering remain unverified.
+
+
+## Admin student academic progress report
+- Expanded the existing Admin → Reports → Student report from attendance-only output into a date-range **Student Progress Report** for one selected student, reached through class and section filters.
+- The report combines the student's valid saved assessment marks with attendance history for the same date range. Academic results include total assessments, earned/possible marks, a weighted overall percentage, per-course weighted percentages, and newest-first assessment history with score, maximum, type and date.
+- Attendance results retain the existing status totals and attendance-rate definition. Academic and attendance records are exported together in one CSV, with a record-type column so they can be distinguished.
+- Marks are loaded through the existing student-scoped `marks_records.studentId` query and filtered to the selected date range in the report; no other students' marks are read. The report surfaces a count-only warning for malformed marks and excludes those records from calculations.
+- Weighted percentage is total earned marks divided by total possible marks; it is not an unweighted average of assessment percentages. Per-course percentages use the same weighted calculation. The report does not infer grades, pass/fail status or rank because no school grading policy is configured here.
+- Added unit tests for weighted totals, per-course grouping, empty results and chronological assessment ordering. Admin mark reads are permitted by the current Firestore Rules; deployed rules/data and physical-device export behavior still require live verification.

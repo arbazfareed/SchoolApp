@@ -28,7 +28,7 @@ class ReportsScreen extends StatelessWidget {
             child: ListTile(
               leading: const Icon(Icons.people_outline),
               title: const Text('Student report'),
-              subtitle: const Text('Open student reporting'),
+              subtitle: const Text('Academic marks, subject performance and attendance'),
               trailing: const Icon(Icons.chevron_right),
               onTap: () => Navigator.pushNamed(context, AppRoutes.studentReport),
             ),
