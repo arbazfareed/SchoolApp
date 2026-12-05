@@ -593,32 +593,49 @@ class _OutsideClassAttendanceCard extends StatelessWidget {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Row(
-          children: [
-            Icon(Icons.info_outline, color: theme.colorScheme.secondary),
-            const SizedBox(width: 12),
-            const Expanded(
-              child: Text('Attendance outside active classes'),
-            ),
-            Text(
-              data.summary.total.toString(),
-              style: theme.textTheme.titleLarge?.copyWith(
-                fontWeight: FontWeight.w800,
-              ),
-            ),
+              children: [
+                Icon(Icons.info_outline, color: theme.colorScheme.secondary),
+                const SizedBox(width: 12),
+                const Expanded(child: Text('Attendance outside active classes')),
+                Text(
+                  data.summary.total.toString(),
+                  style: theme.textTheme.titleLarge?.copyWith(
+                    fontWeight: FontWeight.w800,
+                  ),
+                ),
+              ],
             ),
             if (data.records.isNotEmpty) ...[
               const Divider(height: 20),
               ExpansionTile(
                 tilePadding: EdgeInsets.zero,
                 childrenPadding: EdgeInsets.zero,
-                title: Text('View ' + data.records.length.toString() + ' student attendance records', style: theme.textTheme.labelLarge),
+                title: Text(
+                  'View ' + data.records.length.toString() +
+                      ' student attendance records',
+                  style: theme.textTheme.labelLarge,
+                ),
                 children: data.records.map((record) => ListTile(
                   dense: true,
                   contentPadding: EdgeInsets.zero,
-                  title: Text(data.studentNames[record.studentId] ?? 'Student ID: ' + record.studentId),
+                  title: Text(
+                    data.studentNames[record.studentId] ??
+                        'Student ID: ' + record.studentId,
+                  ),
                   isThreeLine: data.studentNames.containsKey(record.studentId),
-                  subtitle: Text(record.className + ' • ' + record.section + ' • ' + record.courseId),
-                  trailing: Text(record.status.name.toUpperCase(), style: theme.textTheme.labelMedium?.copyWith(fontWeight: FontWeight.w700, color: record.status == AttendanceStatus.absent ? theme.colorScheme.error : theme.colorScheme.onSurface)),
+                  subtitle: Text(
+                    record.className + ' • ' + record.section +
+                        ' • ' + record.courseId,
+                  ),
+                  trailing: Text(
+                    record.status.name.toUpperCase(),
+                    style: theme.textTheme.labelMedium?.copyWith(
+                      fontWeight: FontWeight.w700,
+                      color: record.status == AttendanceStatus.absent
+                          ? theme.colorScheme.error
+                          : theme.colorScheme.onSurface,
+                    ),
+                  ),
                 )).toList(),
               ),
             ],
