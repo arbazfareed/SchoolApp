@@ -255,7 +255,7 @@ Track verified dashboard integration gaps after the admin identity and navigatio
 - The expanded rows show student document ID, section, course ID and attendance status; this avoids presenting class totals without a way to inspect their underlying records.
 - The detail rows use the same parsed records already loaded for the class summary, so expanding a card does not issue additional Firestore reads.
 - Empty classes with no attendance records do not show an empty detail control. This is a read-only view and does not change attendance.
-- CI/widget tests cover expanding a class and displaying its student-level statuses. Student names are not shown because attendance records currently contain student IDs and resolving names would require an additional student lookup.
+- CI/widget tests cover expanding a class and displaying its student-level statuses. Student names are resolved from school student profiles in the follow-up section below.
 - Live Firebase permissions/data and physical-device rendering remain unverified.
 
 
