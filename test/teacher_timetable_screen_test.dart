@@ -28,7 +28,10 @@ void main() {
 
     expect(find.text('My Weekly Timetable'), findsOneWidget);
     const dayNames = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
-    expect(find.text(dayNames[DateTime.now().weekday - 1]), findsOneWidget);
+    final today = dayNames[DateTime.now().weekday - 1];
+    await tester.scrollUntilVisible(find.text(today), 400);
+    await tester.pumpAndSettle();
+    expect(find.text(today), findsOneWidget);
     expect(find.text('Mathematics'), findsOneWidget);
     expect(find.text('Grade 5 • Section A • Room 2'), findsOneWidget);
     expect(find.text('9:00 AM–9:40 AM'), findsOneWidget);
