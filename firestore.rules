@@ -128,12 +128,13 @@ service cloud.firestore {
     }
     function attendanceAssignment(courseId, className, section) { let path = /databases/$(database)/documents/course_assignments/$(courseId + '_' + className + '_' + section); return isActiveTeacher() && exists(path) && get(path).data.teacherId == request.auth.uid && get(path).data.active == true; }
     function validClassSchedule(data) {
-      return data.keys().hasOnly(['dayOfWeek','class','section','courseId','teacherId','startMinute','endMinute','room','active'])
-        && data.keys().hasAll(['dayOfWeek','class','section','courseId','teacherId','startMinute','endMinute','room','active'])
+      return data.keys().hasOnly(['dayOfWeek','class','section','courseId','courseName','teacherId','startMinute','endMinute','room','active'])
+        && data.keys().hasAll(['dayOfWeek','class','section','courseId','courseName','teacherId','startMinute','endMinute','room','active'])
         && data.dayOfWeek is int && data.dayOfWeek >= 1 && data.dayOfWeek <= 7
         && data.class is string && data.class.size() > 0 && data.class.size() <= 80
         && data.section is string && data.section.size() > 0 && data.section.size() <= 20
         && data.courseId is string && data.courseId.size() > 0 && data.courseId.size() <= 128
+        && data.courseName is string && data.courseName.size() > 0 && data.courseName.size() <= 120
         && data.teacherId is string && data.teacherId.size() > 0 && data.teacherId.size() <= 128
         && data.startMinute is int && data.startMinute >= 0 && data.startMinute < 1440
         && data.endMinute is int && data.endMinute > data.startMinute && data.endMinute <= 1440
@@ -141,7 +142,7 @@ service cloud.firestore {
         && data.active is bool;
     }
     match /class_schedules/{scheduleId} {
-      allow read: if isAdmin();
+      allow read: if isAdmin() || (isActiveTeacher() && resource.data.teacherId == request.auth.uid);
       allow create, update: if isAdmin() && validClassSchedule(request.resource.data);
       allow delete: if isAdmin();
     }
