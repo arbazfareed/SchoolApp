@@ -214,4 +214,49 @@ void main() {
     expect(find.text('Grade 3'), findsOneWidget);
     expect(source.watchCalls, 2);
   });
+
+  testWidgets('dashboard refresh signal reloads selected-date attendance',
+      (tester) async {
+    final signal = ValueNotifier<int>(0);
+    final source = _FakeDailyAttendanceSource(
+      [
+        Stream.value({'Grade 1': ['A']}),
+        Stream.value({'Grade 1': ['A']}),
+      ],
+      {
+        'Grade 1': AdminClassDailyAttendance(records: [
+          _record(
+            studentId: 's1',
+            className: 'Grade 1',
+            section: 'A',
+            status: AttendanceStatus.present,
+          ),
+        ]),
+      },
+      outsideCount: 1,
+    );
+
+    await tester.pumpWidget(MaterialApp(
+      home: Scaffold(
+        body: AdminDashboardDailyAttendance(
+          source: source,
+          refreshSignal: signal,
+        ),
+      ),
+    ));
+    await tester.pumpAndSettle();
+    expect(source.watchCalls, 1);
+    expect(source.loadCalls, 1);
+    expect(source.outsideCountCalls, 1);
+
+    signal.value++;
+    await tester.pumpAndSettle();
+
+    expect(source.watchCalls, 2);
+    expect(source.loadCalls, 2);
+    expect(source.outsideCountCalls, 2);
+    await tester.pumpWidget(const SizedBox.shrink());
+    signal.dispose();
+  });
+
 }
