@@ -76,6 +76,7 @@ void main() {
     final source = _FakeClassStudentsSource(
       [Stream.value(<String, List<String>>{})],
       const {},
+      outsideCount: 6,
     );
 
     await tester.pumpWidget(MaterialApp(
@@ -85,6 +86,7 @@ void main() {
 
     expect(find.text('No active classes are configured yet.'), findsOneWidget);
     expect(find.text('Students outside active class registry'), findsOneWidget);
+    expect(find.text('6'), findsOneWidget);
     expect(source.countCalls, 1);
     expect(source.outsideCountCalls, 1);
   });
