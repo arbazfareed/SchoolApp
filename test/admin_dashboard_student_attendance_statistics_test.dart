@@ -170,6 +170,8 @@ void main() {
       of: find.text('Grade 1'),
       matching: find.byType(ExpansionTile),
     ).first;
+    await tester.ensureVisible(gradeOneTile);
+    await tester.pumpAndSettle();
     await tester.tap(gradeOneTile);
     await tester.pumpAndSettle();
 
