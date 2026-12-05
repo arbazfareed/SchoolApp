@@ -20,12 +20,21 @@ class _FakeDailyAttendanceSource
       responses[watchCalls++];
 
   @override
-  Future<int> loadOutsideActiveClassCount({
+  Future<AdminClassDailyAttendance> loadOutsideActiveClassAttendance({
     required String dateKey,
     required Map<String, AdminClassDailyAttendance> summaries,
   }) async {
     outsideCountCalls++;
-    return outsideCount;
+    final records = List.generate(outsideCount, (index) => _record(
+      studentId: 'outside-${index + 1}',
+      className: 'Legacy Class',
+      section: 'Unconfigured',
+      status: index.isEven ? AttendanceStatus.present : AttendanceStatus.absent,
+    ));
+    return AdminClassDailyAttendance(
+      records: records,
+      studentNames: const {'outside-1': 'Sara Ali'},
+    );
   }
 
   @override
@@ -131,13 +140,29 @@ void main() {
     expect(find.text('Attendance outside active classes'), findsOneWidget);
     expect(find.text('2'), findsOneWidget);
     expect(find.text('View 3 student attendance records'), findsOneWidget);
-    await tester.tap(find.text('View 3 student attendance records'));
+    final outsideDetailsFinder =
+        find.text('View 2 student attendance records');
+    await tester.ensureVisible(outsideDetailsFinder);
+    await tester.pumpAndSettle();
+    await tester.tap(outsideDetailsFinder);
+    await tester.pumpAndSettle();
+    expect(find.text('Sara Ali'), findsOneWidget);
+    expect(find.text('Student ID: outside-2'), findsOneWidget);
+    expect(find.text('PRESENT'), findsWidgets);
+    expect(find.text('ABSENT'), findsWidgets);
+    final classDetailsFinder =
+        find.text('View 3 student attendance records');
+    await tester.ensureVisible(classDetailsFinder);
+    await tester.pumpAndSettle();
+    await tester.tap(classDetailsFinder);
     await tester.pumpAndSettle();
     expect(find.text('Aisha Khan'), findsOneWidget);
     expect(find.text('Bilal Ahmed'), findsOneWidget);
     expect(find.text('Student ID: s3'), findsOneWidget);
-    expect(find.text('PRESENT'), findsOneWidget);
-    expect(find.text('ABSENT'), findsOneWidget);
+    // Both outside-class and configured-class records are expanded here,
+    // so PRESENT and ABSENT legitimately appear in more than one row.
+    expect(find.text('PRESENT'), findsWidgets);
+    expect(find.text('ABSENT'), findsWidgets);
     expect(find.text('LATE'), findsOneWidget);
     expect(source.outsideCountCalls, 1);
     expect(source.lastDateKey, AttendanceRecord.dateKeyFor(DateTime.now()));

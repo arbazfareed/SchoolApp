@@ -271,3 +271,10 @@ Track verified dashboard integration gaps after the admin identity and navigatio
 - Expanded attendance rows therefore continue to show their stable student document IDs when names cannot be resolved; class totals, section totals and status calculations remain based on attendance records.
 - A regression test forces the lookup callback to fail and verifies the attendance summary and student ID remain available.
 - This fallback intentionally does not suppress errors from the primary attendance queries or active class registry. CI does not prove live Firebase permissions/data or physical-device behavior.
+
+
+## Admin Dashboard — outside-active-class attendance details
+- The **Attendance outside active classes** card now retains the valid attendance records behind its total and offers an expandable student-level list, matching the detail available for configured classes.
+- Rows show the resolved student name when available (otherwise the stable student document ID), class, section, course and status. Student-name lookup remains optional; a failed lookup falls back to IDs and does not hide attendance.
+- The same date-scoped attendance read supplies the count and detail rows; expanding the card performs no additional Firestore query. When no active classes are configured, all valid records for the selected date remain inspectable.
+- Widget coverage verifies the outside-class card expands and displays student identity and status. Live Firebase permissions/data and physical-device rendering remain unverified.
