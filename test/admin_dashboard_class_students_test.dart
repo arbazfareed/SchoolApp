@@ -146,4 +146,40 @@ void main() {
     expect(find.text('4'), findsOneWidget);
     expect(source.watchCalls, 2);
   });
+
+  testWidgets('dashboard refresh signal reloads class student counts',
+      (tester) async {
+    final signal = ValueNotifier<int>(0);
+    final source = _FakeClassStudentsSource(
+      [
+        Stream.value({'Class 1': ['A']}),
+        Stream.value({'Class 1': ['A']}),
+      ],
+      counts,
+      outsideCount: 3,
+    );
+
+    await tester.pumpWidget(MaterialApp(
+      home: Scaffold(
+        body: AdminDashboardClassStudents(
+          source: source,
+          refreshSignal: signal,
+        ),
+      ),
+    ));
+    await tester.pumpAndSettle();
+    expect(source.watchCalls, 1);
+    expect(source.countCalls, 1);
+    expect(source.outsideCountCalls, 1);
+
+    signal.value++;
+    await tester.pumpAndSettle();
+
+    expect(source.watchCalls, 2);
+    expect(source.countCalls, 2);
+    expect(source.outsideCountCalls, 2);
+    await tester.pumpWidget(const SizedBox.shrink());
+    signal.dispose();
+  });
+
 }
