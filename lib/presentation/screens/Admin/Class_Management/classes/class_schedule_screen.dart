@@ -144,6 +144,7 @@ class _ClassScheduleScreenState extends State<ClassScheduleScreen> {
         className: className ?? '',
         section: section ?? '',
         courseId: courseId ?? '',
+        courseName: courses.where((doc) => doc.id == courseId).map((doc) => (doc.data()['name'] ?? doc.id).toString()).firstOrNull ?? courseId ?? '',
         teacherId: teacherId ?? '',
         startMinute: startMinute,
         endMinute: endMinute,
