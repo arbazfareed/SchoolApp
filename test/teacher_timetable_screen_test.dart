@@ -1,0 +1,44 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:school_system/data/models/class_schedule.dart';
+import 'package:school_system/presentation/screens/Teacher/Timetable/teacher_timetable_screen.dart';
+
+void main() {
+  ClassSchedule schedule({int day = DateTime.monday}) => ClassSchedule(
+        id: 'period-1',
+        dayOfWeek: day,
+        className: 'Grade 5',
+        section: 'A',
+        courseId: 'math',
+        courseName: 'Mathematics',
+        teacherId: 'teacher-1',
+        startMinute: 540,
+        endMinute: 580,
+        room: 'Room 2',
+      );
+
+  testWidgets('shows assigned weekly periods with subject, class, room and time', (tester) async {
+    await tester.pumpWidget(MaterialApp(
+      home: TeacherTimetableScreen(
+        teacherId: 'teacher-1',
+        schedules: Stream.value([schedule()]),
+      ),
+    ));
+    await tester.pumpAndSettle();
+
+    expect(find.text('My Weekly Timetable'), findsOneWidget);
+    expect(find.text('Monday'), findsOneWidget);
+    expect(find.text('Mathematics'), findsOneWidget);
+    expect(find.text('Grade 5 • Section A • Room 2'), findsOneWidget);
+    expect(find.text('9:00 AM–9:40 AM'), findsOneWidget);
+  });
+
+  testWidgets('shows a clear empty state when no periods are assigned', (tester) async {
+    await tester.pumpWidget(MaterialApp(
+      home: TeacherTimetableScreen(teacherId: 'teacher-1', schedules: Stream.value([])),
+    ));
+    await tester.pumpAndSettle();
+
+    expect(find.text('No timetable periods assigned yet.'), findsOneWidget);
+  });
+}
