@@ -227,6 +227,44 @@ test("assigned teachers can correct marks only when createdAt remains immutable"
   }));
 });
 
+test("class timetable and weekday lock are admin-only with validated period fields", async () => {
+  await seedAdmin();
+  await seedUser("teacher1", "teacher");
+  const adminDb = testEnv.authenticatedContext("admin", {
+    email: "admin@example.com"
+  }).firestore();
+  const teacherDb = testEnv.authenticatedContext("teacher1", {
+    email: "teacher1@example.com"
+  }).firestore();
+  const studentDb = testEnv.authenticatedContext("student1", {
+    email: "student1@example.com"
+  }).firestore();
+
+  const validPeriod = {
+    dayOfWeek: 1, class: "Grade 5", section: "A", courseId: "math",
+    teacherId: "teacher1", startMinute: 540, endMinute: 580,
+    room: "Room 2", active: true
+  };
+  await assertSucceeds(setDoc(doc(adminDb, "class_schedules/period-1"), validPeriod));
+  await assertSucceeds(getDoc(doc(adminDb, "class_schedules/period-1")));
+  await assertFails(getDoc(doc(teacherDb, "class_schedules/period-1")));
+  await assertFails(setDoc(doc(teacherDb, "class_schedules/period-2"), validPeriod));
+  await assertFails(setDoc(doc(studentDb, "class_schedules/period-2"), validPeriod));
+  await assertFails(setDoc(doc(adminDb, "class_schedules/bad-time"), {
+    ...validPeriod, startMinute: 600, endMinute: 600
+  }));
+  await assertFails(setDoc(doc(adminDb, "class_schedules/extra-field"), {
+    ...validPeriod, unexpected: true
+  }));
+
+  await assertSucceeds(setDoc(doc(adminDb, "class_schedule_day_locks/weekday_1"), {
+    revision: 1
+  }));
+  await assertFails(setDoc(doc(teacherDb, "class_schedule_day_locks/weekday_1"), {
+    revision: 2
+  }));
+});
+
 test("unknown collection access is denied", async () => {
   const db = testEnv.authenticatedContext("anyuser").firestore();
   await assertFails(getDoc(doc(db, "unlisted/x")));
