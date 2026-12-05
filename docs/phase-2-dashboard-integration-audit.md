@@ -322,3 +322,12 @@ Track verified dashboard integration gaps after the admin identity and navigatio
 - Firestore Rules restrict timetable and day-lock access to administrators and validate all saved period fields. Added Rules emulator coverage and pure unit tests for class, teacher, room, adjacent-time, different-day, inactive-period and invalid-time cases.
 - Room conflicts apply only when a room is supplied; the existing school data model has no room registry. The timetable is weekly and does not model holidays, one-off date overrides, teacher availability, or bell schedules yet.
 - CI validates source/tests and Firestore Rules emulator behavior. Live Firebase deployment, production Rules, and physical-device UI still require verification.
+
+
+## Teacher weekly timetable — implementation in progress
+- Added a teacher-facing weekly timetable screen reachable from the Teacher Dashboard. It displays each weekday, the assigned subject name, class/section, period time and optional room, with loading, empty, error and retry states.
+- Removed the dashboard's hard-coded sample upcoming classes and replaced them with a direct “My Timetable” entry point.
+- Teacher timetable reads use a Firestore query constrained to the authenticated teacher UID. Firestore Rules independently allow active teachers to read only documents whose `teacherId` equals their Auth UID; teachers cannot write timetable periods or read weekday lock documents, and disabled teacher accounts are denied.
+- Timetable periods now store the selected subject display name alongside its course ID so teacher views do not need access to the admin-only courses collection.
+- Added widget coverage for populated and empty timetable states, plus Rules emulator coverage for own-period reads, cross-teacher denial, unfiltered query denial, write denial and disabled-account denial.
+- CI is required before merge. Production Firestore Rules deployment and live teacher-account/device verification remain separate steps.
