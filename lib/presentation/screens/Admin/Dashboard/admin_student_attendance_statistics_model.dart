@@ -25,7 +25,7 @@ class StudentAttendanceGroupStats {
     required this.excused,
   });
 
-  int get pendingEntries => (expectedEntries - recordedEntries).clamp(0, expectedEntries);
+  int get pendingEntries => (expectedEntries - recordedEntries).clamp(0, expectedEntries).toInt();
   int get eligibleEntries => present + absent + late;
   double? get attendanceRate =>
       eligibleEntries == 0 ? null : (present + late) * 100 / eligibleEntries;
