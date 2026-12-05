@@ -42,6 +42,40 @@ class ClassScheduleRepository {
           ..sort(_comparePeriods));
   }
 
+  /// Resolves the authenticated student's school record and streams only
+  /// periods for that record's class and section. Rules enforce this scope too.
+  Stream<List<ClassSchedule>> watchStudentSchedules(String authUid) async* {
+    final normalizedUid = authUid.trim();
+    if (normalizedUid.isEmpty) {
+      throw ArgumentError('A student account is required.');
+    }
+    final link = await _db.collection('student_auth_links').doc(normalizedUid).get();
+    final studentId = link.data()?['studentId'];
+    if (!link.exists || studentId is! String || studentId.trim().isEmpty) {
+      throw StateError('Your school student record is not linked to this login. Please contact the school administrator.');
+    }
+    final student = await _db.collection('students').doc(studentId.trim()).get();
+    if (!student.exists) {
+      throw StateError('Your linked school student record could not be found. Please contact the school administrator.');
+    }
+    final data = student.data()!;
+    final className = data['class'];
+    final section = data['section'];
+    if (className is! String || className.trim().isEmpty ||
+        section is! String || section.trim().isEmpty) {
+      throw StateError('Your school record is missing its class or section. Please contact the school administrator.');
+    }
+    yield* _schedules
+        .where('class', isEqualTo: className.trim())
+        .where('section', isEqualTo: section.trim())
+        .snapshots()
+        .map((snapshot) => snapshot.docs
+            .map((doc) => ClassSchedule.fromMap(doc.id, doc.data()))
+            .where((period) => period.active)
+            .toList()
+          ..sort(_comparePeriods));
+  }
+
   static int _comparePeriods(ClassSchedule a, ClassSchedule b) {
     final day = a.dayOfWeek.compareTo(b.dayOfWeek);
     if (day != 0) return day;

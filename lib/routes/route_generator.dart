@@ -48,6 +48,7 @@ import 'package:school_system/presentation/screens/Admin/Reports/reports_screen.
 
 // Student Screens
 import 'package:school_system/presentation/screens/Student/Marks/student_marks_screen.dart';
+import 'package:school_system/presentation/screens/Student/Timetable/student_timetable_screen.dart';
 import 'package:school_system/presentation/screens/Student/Attendance/student_attendance_screen.dart';
 import 'package:school_system/presentation/screens/Student/Profile/student_profile_screen.dart';
 
@@ -135,6 +136,8 @@ class RouteGenerator {
         return MaterialPageRoute(
           builder: (_) => StudentProfileScreen(onThemeChanged: onThemeChanged),
         );
+      case AppRoutes.studentTimetable:
+        return MaterialPageRoute(builder: (_) => const StudentTimetableScreen());
 
       case AppRoutes.teacherTimetable:
         return MaterialPageRoute(builder: (_) => const TeacherTimetableScreen());

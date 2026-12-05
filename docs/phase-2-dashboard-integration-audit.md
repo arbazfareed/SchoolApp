@@ -331,3 +331,12 @@ Track verified dashboard integration gaps after the admin identity and navigatio
 - Timetable periods now store the selected subject display name alongside its course ID so teacher views do not need access to the admin-only courses collection.
 - Added widget coverage for populated and empty timetable states, plus Rules emulator coverage for own-period reads, cross-teacher denial, unfiltered query denial, write denial and disabled-account denial.
 - CI is required before merge. Production Firestore Rules deployment and live teacher-account/device verification remain separate steps.
+
+
+## Student weekly timetable — implementation in progress
+- Added a student-facing weekly timetable reachable from the Student Dashboard. It groups active periods by weekday and displays subject, class/section, period time and optional room, with loading, empty, error and retry states.
+- The repository resolves the authenticated Firebase UID through the admin-managed `student_auth_links` mapping, reads only that student's own school record, then subscribes to periods filtered by the record's exact class and section.
+- Firestore Rules now permit a student to read only their own linked `students/{studentId}` document and only timetable documents matching that linked record's class and section. Unfiltered timetable queries and cross-class/section reads remain denied. Teachers continue to read only their own assigned periods; only admins can write timetable records or weekday locks.
+- Added Rules emulator coverage for linked and unlinked students, own and other class/section records, constrained timetable queries and unfiltered-query denial. Added widget tests for populated, empty and error states.
+- Existing students must already have an admin-managed `student_auth_links/{authUid}` mapping. If a student sees the unlinked-account message, an administrator must link the correct school student record first.
+- Deploy the updated Firestore Rules before production use. CI and source tests do not verify live Firebase data or physical-device behavior.
