@@ -80,6 +80,7 @@ void main() {
       {
         'Grade 1': AdminClassDailyAttendance(
           records: records.where((r) => r.className == 'Grade 1'),
+          studentNames: const {'s1': 'Aisha Khan', 's2': 'Bilal Ahmed'},
         ),
         'Grade 2': AdminClassDailyAttendance(
           records: records.where((r) => r.className == 'Grade 2'),
@@ -107,8 +108,8 @@ void main() {
     expect(find.text('View 3 student attendance records'), findsOneWidget);
     await tester.tap(find.text('View 3 student attendance records'));
     await tester.pumpAndSettle();
-    expect(find.text('Student ID: s1'), findsOneWidget);
-    expect(find.text('Student ID: s2'), findsOneWidget);
+    expect(find.text('Aisha Khan'), findsOneWidget);
+    expect(find.text('Bilal Ahmed'), findsOneWidget);
     expect(find.text('Student ID: s3'), findsOneWidget);
     expect(find.text('PRESENT'), findsOneWidget);
     expect(find.text('ABSENT'), findsOneWidget);

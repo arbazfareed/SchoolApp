@@ -10,9 +10,13 @@ class AdminClassDailyAttendance {
   final AttendanceReportSummary summary;
   final Map<String, AttendanceReportSummary> sectionSummaries;
   final List<AttendanceRecord> records;
+  final Map<String, String> studentNames;
 
-  AdminClassDailyAttendance({required Iterable<AttendanceRecord> records})
-      : records = List<AttendanceRecord>.unmodifiable(records),
+  AdminClassDailyAttendance({
+    required Iterable<AttendanceRecord> records,
+    Map<String, String> studentNames = const {},
+  })  : records = List<AttendanceRecord>.unmodifiable(records),
+        studentNames = Map<String, String>.unmodifiable(studentNames),
         summary = AttendanceReportSummary(records),
         sectionSummaries = _summarizeSections(records);
 
@@ -90,11 +94,43 @@ class FirestoreAdminDashboardDailyAttendanceSource
     final names = classNames.toSet().toList()..sort();
     final rows = await Future.wait(names.map((className) async {
       final records = await _attendance.classDateForClass(className, dateKey);
-      return MapEntry(className, AdminClassDailyAttendance(records: records));
+      return MapEntry(className, records);
     }));
+    final allRecords = rows.expand((entry) => entry.value).toList(growable: false);
+    final studentNames = await _loadStudentNames(allRecords);
     return Map<String, AdminClassDailyAttendance>.unmodifiable(
-      Map.fromEntries(rows),
+      Map.fromEntries(rows.map((entry) => MapEntry(
+        entry.key,
+        AdminClassDailyAttendance(
+          records: entry.value,
+          studentNames: studentNames,
+        ),
+      ))),
     );
+  }
+
+  /// Resolve school student document IDs in bounded Firestore `whereIn` batches.
+  /// Missing/legacy student documents are intentionally omitted so the UI can
+  /// continue to identify those rows by their stored student ID.
+  Future<Map<String, String>> _loadStudentNames(
+    Iterable<AttendanceRecord> records,
+  ) async {
+    final ids = records.map((record) => record.studentId).toSet().toList()..sort();
+    final names = <String, String>{};
+    for (var offset = 0; offset < ids.length; offset += 30) {
+      final batch = ids.skip(offset).take(30).toList(growable: false);
+      final snapshot = await _firestore
+          .collection('students')
+          .where(FieldPath.documentId, whereIn: batch)
+          .get();
+      for (final document in snapshot.docs) {
+        final value = document.data()['fullName'];
+        if (value is String && value.trim().isNotEmpty) {
+          names[document.id] = value.trim();
+        }
+      }
+    }
+    return Map<String, String>.unmodifiable(names);
   }
 }
 
@@ -450,7 +486,9 @@ class _DailyClassAttendanceCard extends StatelessWidget {
                 children: data.records.map((record) => ListTile(
                   dense: true,
                   contentPadding: EdgeInsets.zero,
-                  title: Text('Student ID: ' + record.studentId),
+                  title: Text(data.studentNames[record.studentId] ??
+                      'Student ID: ' + record.studentId),
+                  isThreeLine: data.studentNames.containsKey(record.studentId),
                   subtitle: Text(record.section + ' • ' + record.courseId),
                   trailing: Text(
                     record.status.name.toUpperCase(),
