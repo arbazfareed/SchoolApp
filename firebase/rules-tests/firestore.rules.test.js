@@ -384,9 +384,52 @@ test("student records enforce field schema, bounds, and immutable createdAt", as
   await assertFails(setDoc(doc(teacherDb, "students/nope"), validStudentPayload()));
 });
 
-test("courses, enrollments and assignments validate and remain admin-only", async()=>{await seedAdmin();await seedUser("student1");const db=testEnv.authenticatedContext("admin",{email:"admin@example.com"}).firestore();const other=testEnv.authenticatedContext("student1",{email:"student1@example.com"}).firestore();const course={name:"Math",code:"MTH9",description:"",gradeLevel:"9",active:true,createdAt:new Date(),updatedAt:new Date()};await assertSucceeds(setDoc(doc(db,"courses/c1"),course));await assertFails(setDoc(doc(db,"courses/bad"),{...course,extra:true}));await assertFails(getDoc(doc(other,"courses/c1")));const e={studentId:"student1",courseId:"c1",class:"9",section:"A",active:true,createdAt:new Date(),studentName:"Student One",rollNumber:"001"};await assertSucceeds(setDoc(doc(db,"enrollments/e1"),e));await assertFails(setDoc(doc(db,"enrollments/bad"),{...e,extra:true}));const a={teacherId:"teacher1",courseId:"c1",class:"9",section:"A",active:true,createdAt:new Date()};await assertSucceeds(setDoc(doc(db,"course_assignments/c1_9_A"),a));await assertFails(setDoc(doc(db,"course_assignments/bad"),{...a,extra:true}));await assertFails(getDoc(doc(other,"enrollments/e1")));});
+test("courses, enrollments and assignments validate and remain admin-only", async()=>{await seedAdmin();await seedUser("student1");await seedUser("teacher1","teacher");const db=testEnv.authenticatedContext("admin",{email:"admin@example.com"}).firestore();const other=testEnv.authenticatedContext("student1",{email:"student1@example.com"}).firestore();const course={name:"Math",code:"MTH9",description:"",gradeLevel:"9",active:true,createdAt:new Date(),updatedAt:new Date()};await assertSucceeds(setDoc(doc(db,"courses/c1"),course));await assertFails(setDoc(doc(db,"courses/bad"),{...course,extra:true}));await assertFails(getDoc(doc(other,"courses/c1")));const e={studentId:"student1",courseId:"c1",class:"9",section:"A",active:true,createdAt:new Date(),studentName:"Student One",rollNumber:"001"};await assertSucceeds(setDoc(doc(db,"enrollments/e1"),e));await assertFails(setDoc(doc(db,"enrollments/bad"),{...e,extra:true}));const a={teacherId:"teacher1",courseId:"c1",class:"9",section:"A",active:true,createdAt:new Date()};await assertSucceeds(setDoc(doc(db,"course_assignments/c1_9_A"),a));await assertFails(setDoc(doc(db,"course_assignments/bad"),{...a,extra:true}));await assertFails(getDoc(doc(other,"enrollments/e1")));});
 
-test("assignment documents must use canonical course-class-section IDs", async()=>{await seedAdmin();const db=testEnv.authenticatedContext("admin").firestore();const a={teacherId:"teacher1",courseId:"c1",class:"9",section:"A",active:true,createdAt:new Date()};await assertSucceeds(setDoc(doc(db,"course_assignments/c1_9_A"),a));await assertFails(setDoc(doc(db,"course_assignments/teacher1_c1_9_A"),a));await assertFails(setDoc(doc(db,"course_assignments/c1_9_B"),a));});
+test("course assignments require an existing enabled teacher profile on create and update", async () => {
+  await seedAdmin();
+  await seedUser("activeTeacher", "teacher");
+  await seedUser("disabledTeacher", "teacher");
+  await seedUser("student1", "student");
+  await testEnv.withSecurityRulesDisabled(async context => {
+    await updateDoc(doc(context.firestore(), "users/disabledTeacher"), {
+      accountDisabled: true
+    });
+  });
+
+  const adminDb = testEnv.authenticatedContext("admin", {
+    email: "admin@example.com"
+  }).firestore();
+  const base = {
+    courseId: "math", class: "Grade 5", section: "A",
+    active: true, createdAt: new Date()
+  };
+
+  // Existing teacher profiles without accountDisabled remain compatible.
+  await assertSucceeds(setDoc(doc(adminDb, "course_assignments/math_Grade 5_A"), {
+    ...base, teacherId: "activeTeacher"
+  }));
+  await assertFails(setDoc(doc(adminDb, "course_assignments/math_Grade 5_B"), {
+    ...base, section: "B", teacherId: "disabledTeacher"
+  }));
+  await assertFails(setDoc(doc(adminDb, "course_assignments/math_Grade 5_C"), {
+    ...base, section: "C", teacherId: "student1"
+  }));
+  await assertFails(setDoc(doc(adminDb, "course_assignments/math_Grade 5_D"), {
+    ...base, section: "D", teacherId: "missingTeacher"
+  }));
+
+  await testEnv.withSecurityRulesDisabled(async context => {
+    await updateDoc(doc(context.firestore(), "users/activeTeacher"), {
+      accountDisabled: true
+    });
+  });
+  await assertFails(updateDoc(doc(adminDb, "course_assignments/math_Grade 5_A"), {
+    active: true
+  }));
+});
+
+test("assignment documents must use canonical course-class-section IDs", async()=>{await seedAdmin();await seedUser("teacher1","teacher");const db=testEnv.authenticatedContext("admin").firestore();const a={teacherId:"teacher1",courseId:"c1",class:"9",section:"A",active:true,createdAt:new Date()};await assertSucceeds(setDoc(doc(db,"course_assignments/c1_9_A"),a));await assertFails(setDoc(doc(db,"course_assignments/teacher1_c1_9_A"),a));await assertFails(setDoc(doc(db,"course_assignments/c1_9_B"),a));});
 test("class registry is admin-only and schema checked", async()=>{await seedAdmin();const admin=testEnv.authenticatedContext("admin").firestore();const user=testEnv.authenticatedContext("student1").firestore();const c={className:"Grade 9",sections:["A","B"],active:true,createdAt:new Date(),updatedAt:new Date()};await assertSucceeds(setDoc(doc(admin,"school_classes/Grade 9"),c));await assertFails(setDoc(doc(admin,"school_classes/wrong-id"),c));await assertFails(setDoc(doc(admin,"school_classes/bad"),{...c,extra:true}));await assertFails(getDoc(doc(user,"school_classes/Grade 9")));});
 
 test("class registry list reads are admin-only", async () => {
