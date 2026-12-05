@@ -264,3 +264,10 @@ Track verified dashboard integration gaps after the admin identity and navigatio
 - Student lookups are batched in groups of at most 30 IDs to respect Firestore `whereIn` limits, rather than issuing one read per attendance record.
 - Missing student profiles or blank legacy names fall back to the student ID, so attendance rows remain identifiable. Attendance totals and status calculations continue to use the original attendance records.
 - Widget coverage verifies resolved names appear in the expanded class attendance list. CI does not prove deployed Rules, live data completeness, or physical-device behavior.
+
+
+## Admin attendance student-name lookup fallback
+- Student profile names are optional enrichment for the date-wise attendance section. If a batched `students` lookup fails (for example, due to a temporary network or permission error), the source now continues with an empty name map rather than failing the entire attendance load.
+- Expanded attendance rows therefore continue to show their stable student document IDs when names cannot be resolved; class totals, section totals and status calculations remain based on attendance records.
+- A regression test forces the lookup callback to fail and verifies the attendance summary and student ID remain available.
+- This fallback intentionally does not suppress errors from the primary attendance queries or active class registry. CI does not prove live Firebase permissions/data or physical-device behavior.
