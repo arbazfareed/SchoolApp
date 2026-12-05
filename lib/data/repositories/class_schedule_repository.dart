@@ -28,14 +28,23 @@ class ClassScheduleRepository {
   Future<String> save(ClassSchedule period) async {
     validate(period);
     final ref = period.id.isEmpty ? _schedules.doc() : _schedules.doc(period.id);
+    final dayLock = _db.collection('class_schedule_day_locks')
+        .doc('weekday_${period.dayOfWeek}');
     await _db.runTransaction((transaction) async {
-      final dayQuery = _schedules.where('dayOfWeek', isEqualTo: period.dayOfWeek);
-      final existingSnapshot = await transaction.get(dayQuery);
+      // Every schedule write for a weekday updates the same lock document.
+      // A concurrent writer invalidates this transaction and causes its
+      // callback (including the fresh query below) to run again.
+      final lockSnapshot = await transaction.get(dayLock);
+      final existingSnapshot = await _schedules
+          .where('dayOfWeek', isEqualTo: period.dayOfWeek)
+          .get();
       final existing = existingSnapshot.docs
           .where((doc) => doc.id != ref.id && doc.data()['active'] == true)
           .map((doc) => ClassSchedule.fromMap(doc.id, doc.data()));
       final conflict = findConflict(period, existing);
       if (conflict != null) throw StateError(conflict);
+      final revision = (lockSnapshot.data()?['revision'] as int?) ?? 0;
+      transaction.set(dayLock, {'revision': revision + 1});
       transaction.set(ref, period.toMap());
     });
     return ref.id;
