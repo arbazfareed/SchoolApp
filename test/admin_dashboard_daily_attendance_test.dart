@@ -104,6 +104,15 @@ void main() {
     expect(find.text('B'), findsOneWidget);
     expect(find.text('Attendance outside active classes'), findsOneWidget);
     expect(find.text('2'), findsOneWidget);
+    expect(find.text('View 3 student attendance records'), findsOneWidget);
+    await tester.tap(find.text('View 3 student attendance records'));
+    await tester.pumpAndSettle();
+    expect(find.text('Student ID: s1'), findsOneWidget);
+    expect(find.text('Student ID: s2'), findsOneWidget);
+    expect(find.text('Student ID: s3'), findsOneWidget);
+    expect(find.text('PRESENT'), findsOneWidget);
+    expect(find.text('ABSENT'), findsOneWidget);
+    expect(find.text('LATE'), findsOneWidget);
     expect(source.outsideCountCalls, 1);
     expect(source.lastDateKey, AttendanceRecord.dateKeyFor(DateTime.now()));
   });
