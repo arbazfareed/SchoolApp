@@ -16,6 +16,7 @@ class AppRoutes {
   static const String studentMarks = '/student-marks';
   static const String studentAttendance = '/student-attendance';
   static const String studentProfile = '/student-profile';
+  static const String studentTimetable = '/student-timetable';
 
   // Teacher-specific routes
   static const String teacherClasses = '/teacher-classes';
