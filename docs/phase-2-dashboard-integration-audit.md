@@ -293,3 +293,14 @@ Track verified dashboard integration gaps after the admin identity and navigatio
 - Active registered classes with no active assignment are explicitly flagged together and shown with a per-class warning. Assignments for inactive/unregistered classes are not folded into a registered class.
 - The section supports its own refresh, the dashboard-wide refresh signal, and retry after class-registry or assignment-read errors. Assignment counts are fetched on demand rather than presented as a real-time aggregate.
 - This counts active assignment records, not necessarily enabled teacher accounts: if an assigned teacher account is disabled, the assignment still contributes until it is deactivated or reassigned. Counts are not a transactional snapshot. Live Firestore Rules/data and physical-device rendering remain unverified.
+
+
+## Admin Dashboard — school-wide student and attendance statistics
+- Added a date-selectable **Student & attendance statistics** section with total registered students, distinct students with active enrollments, distinct students with at least one pending enrollment attendance entry, and overall pending entry count.
+- Class and section summaries show registered student headcounts, distinct actively enrolled students, expected active enrollment entries, recorded entries, pending entries, status totals (present/absent/late/excused), attendance completion percentage, and recorded-session attendance rate.
+- Pending attendance is derived by comparing each active enrollment (student + course + class + section) with a valid attendance record for the selected date. A student is counted once in pending-student totals even if multiple course entries are missing. An active enrollment with no matching record is pending, not absent.
+- Attendance completion = valid recorded enrollment entries / active enrollment entries. Attendance rate = (present + late) / (present + absent + late) across recorded enrollment entries; excused entries are excluded. These are course-session entry metrics, not a distinct-student daily attendance rate.
+- Students with no active course enrollment remain in registered student totals and are not treated as absent or pending. Attendance records that do not match an active enrollment are excluded from these aggregates.
+- Reads student profiles, active enrollments, and selected-date attendance records in parallel; supports class registry updates, date changes, dashboard-wide refresh, local refresh, retry, and stale-request protection.
+- Added model and widget regression tests for mixed statuses, missing enrollment attendance, multiple missing entries for one student, unconfigured/empty sections, students without enrollments, and refresh.
+- Firestore Rules already permit admin reads of students, enrollments, attendance records, and class registry. Live Firebase data, Firestore indexes/permissions in the deployed project, and physical-device rendering remain unverified.
