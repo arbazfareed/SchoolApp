@@ -13,9 +13,25 @@ import 'package:school_system/presentation/widgets/Admin/Common/admin_bottom_nav
 import 'package:school_system/presentation/widgets/common/Setting/settings_screen.dart';
 import 'package:school_system/routes/app_routes.dart';
 
-class AdminDashboard extends StatelessWidget {
+class AdminDashboard extends StatefulWidget {
   const AdminDashboard({super.key});
+
+  @override
+  State<AdminDashboard> createState() => _AdminDashboardState();
+}
+
+class _AdminDashboardState extends State<AdminDashboard> {
+  final ValueNotifier<int> _refreshSignal = ValueNotifier<int>(0);
+
   void _navigateToSettings(BuildContext context) => Navigator.push(context, MaterialPageRoute(builder: (_) => SettingsScreen(onThemeChanged: (_) {})));
+
+  void _refreshDashboard() => _refreshSignal.value++;
+
+  @override
+  void dispose() {
+    _refreshSignal.dispose();
+    super.dispose();
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -28,13 +44,17 @@ class AdminDashboard extends StatelessWidget {
           Text('School administration', style: theme.textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w800)),
           Text('Dashboard', style: theme.textTheme.bodySmall?.copyWith(color: theme.colorScheme.onSurface.withOpacity(.60))),
         ]),
-        actions: [IconButton(tooltip: 'Settings', onPressed: () => _navigateToSettings(context), icon: Icon(Icons.settings_outlined, color: theme.colorScheme.onSurface)), const SizedBox(width: 8)]),
+        actions: [
+          IconButton(tooltip: 'Refresh dashboard data', onPressed: _refreshDashboard, icon: const Icon(Icons.refresh)),
+          IconButton(tooltip: 'Settings', onPressed: () => _navigateToSettings(context), icon: Icon(Icons.settings_outlined, color: theme.colorScheme.onSurface)),
+          const SizedBox(width: 8),
+        ]),
       body: SafeArea(top: false, child: SingleChildScrollView(padding: const EdgeInsets.fromLTRB(16,12,16,28),
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
           _DashboardWelcomeCard(accent: accent), const SizedBox(height: 20),
-          const AdminDashboardOverview(), const SizedBox(height: 24),
-          const AdminDashboardClassStudents(), const SizedBox(height: 24),
-          const AdminDashboardDailyAttendance(), const SizedBox(height: 24),
+          AdminDashboardOverview(refreshSignal: _refreshSignal), const SizedBox(height: 24),
+          AdminDashboardClassStudents(refreshSignal: _refreshSignal), const SizedBox(height: 24),
+          AdminDashboardDailyAttendance(refreshSignal: _refreshSignal), const SizedBox(height: 24),
           const AdminQuickActions(), const SizedBox(height: 24),
           _sectionSurface(context, child: const AdminAnnouncementsSection()), const SizedBox(height: 20),
           _sectionSurface(context, child: const AdminManageSection()), const SizedBox(height: 20),

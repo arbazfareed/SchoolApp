@@ -1,4 +1,5 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:flutter/foundation.dart' show ValueListenable;
 import 'package:flutter/material.dart';
 import 'package:school_system/data/models/attendance_record.dart';
 import 'package:school_system/data/models/attendance_report_summary.dart';
@@ -97,7 +98,8 @@ class FirestoreAdminDashboardDailyAttendanceSource
 
 class AdminDashboardDailyAttendance extends StatefulWidget {
   final AdminDashboardDailyAttendanceSource? source;
-  const AdminDashboardDailyAttendance({super.key, this.source});
+  final ValueListenable<int>? refreshSignal;
+  const AdminDashboardDailyAttendance({super.key, this.source, this.refreshSignal});
 
   @override
   State<AdminDashboardDailyAttendance> createState() =>
@@ -122,6 +124,26 @@ class _AdminDashboardDailyAttendanceState
     super.initState();
     _source = widget.source ?? FirestoreAdminDashboardDailyAttendanceSource();
     _classesStream = _source.watchClasses();
+    widget.refreshSignal?.addListener(_handleDashboardRefresh);
+  }
+
+  @override
+  void didUpdateWidget(covariant AdminDashboardDailyAttendance oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.refreshSignal != widget.refreshSignal) {
+      oldWidget.refreshSignal?.removeListener(_handleDashboardRefresh);
+      widget.refreshSignal?.addListener(_handleDashboardRefresh);
+    }
+  }
+
+  void _handleDashboardRefresh() {
+    if (mounted) _retry();
+  }
+
+  @override
+  void dispose() {
+    widget.refreshSignal?.removeListener(_handleDashboardRefresh);
+    super.dispose();
   }
 
   void _retry() {
