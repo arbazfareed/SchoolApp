@@ -10,6 +10,7 @@ class ClassSchedule {
     required this.startMinute,
     required this.endMinute,
     this.room = '',
+    this.courseName = '',
     this.active = true,
   });
 
@@ -22,6 +23,7 @@ class ClassSchedule {
   final int startMinute;
   final int endMinute;
   final String room;
+  final String courseName;
   final bool active;
 
   factory ClassSchedule.fromMap(String id, Map<String, dynamic> data) {
@@ -35,6 +37,7 @@ class ClassSchedule {
       startMinute: data['startMinute'] as int,
       endMinute: data['endMinute'] as int,
       room: (data['room'] as String?) ?? '',
+      courseName: (data['courseName'] as String?) ?? (data['courseId'] as String),
       active: data['active'] == true,
     );
   }
@@ -48,6 +51,7 @@ class ClassSchedule {
         'startMinute': startMinute,
         'endMinute': endMinute,
         'room': room.trim(),
+        'courseName': courseName.trim().isEmpty ? courseId.trim() : courseName.trim(),
         'active': active,
       };
 
