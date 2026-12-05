@@ -71,6 +71,33 @@ void main() {
     expect(source.outsideCountCalls, 1);
   });
 
+  testWidgets('refresh reloads class and outside-registry student counts',
+      (tester) async {
+    final source = _FakeClassStudentsSource(
+      [
+        Stream.value({'Class 1': ['A', 'B']}),
+        Stream.value({'Class 1': ['A', 'B']}),
+      ],
+      counts,
+      outsideCount: 3,
+    );
+
+    await tester.pumpWidget(MaterialApp(
+      home: Scaffold(body: AdminDashboardClassStudents(source: source)),
+    ));
+    await tester.pumpAndSettle();
+
+    expect(source.countCalls, 1);
+    expect(source.outsideCountCalls, 1);
+    await tester.tap(find.byTooltip('Refresh student counts'));
+    await tester.pumpAndSettle();
+
+    expect(source.watchCalls, 2);
+    expect(source.countCalls, 2);
+    expect(source.outsideCountCalls, 2);
+    expect(find.text('Students outside active class registry'), findsOneWidget);
+  });
+
   testWidgets('shows empty state when no active classes exist',
       (tester) async {
     final source = _FakeClassStudentsSource(
