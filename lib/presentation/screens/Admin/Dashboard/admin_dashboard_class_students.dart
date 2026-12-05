@@ -18,6 +18,9 @@ abstract class AdminDashboardClassStudentsSource {
   Future<Map<String, AdminDashboardClassStudentCounts>> loadCounts(
     Map<String, List<String>> classes,
   );
+  Future<int> loadOutsideActiveClassCount(
+    Map<String, AdminDashboardClassStudentCounts> counts,
+  );
 }
 
 class FirestoreAdminDashboardClassStudentsSource
@@ -35,6 +38,18 @@ class FirestoreAdminDashboardClassStudentsSource
   @override
   Stream<Map<String, List<String>>> watchClasses() =>
       _classRegistryRepository.watchActiveClasses();
+
+  @override
+  Future<int> loadOutsideActiveClassCount(
+    Map<String, AdminDashboardClassStudentCounts> counts,
+  ) async {
+    final totalResult = await _firestore.collection('students').count().get();
+    final activeClassTotal = counts.values.fold<int>(
+      0,
+      (total, classCounts) => total + classCounts.total,
+    );
+    return ((totalResult.count ?? 0) - activeClassTotal).clamp(0, 1 << 31);
+  }
 
   @override
   Future<Map<String, AdminDashboardClassStudentCounts>> loadCounts(
@@ -80,6 +95,7 @@ class _AdminDashboardClassStudentsState
   late Stream<Map<String, List<String>>> _classesStream;
   Map<String, List<String>>? _lastClasses;
   Future<Map<String, AdminDashboardClassStudentCounts>>? _countsFuture;
+  Future<int>? _outsideCountFuture;
 
   @override
   void initState() {
@@ -92,6 +108,7 @@ class _AdminDashboardClassStudentsState
     setState(() {
       _lastClasses = null;
       _countsFuture = null;
+      _outsideCountFuture = null;
       _classesStream = _source.watchClasses();
     });
   }
@@ -105,6 +122,10 @@ class _AdminDashboardClassStudentsState
     }
     return _countsFuture!;
   }
+
+  Future<int> _outsideCountFor(
+    Map<String, AdminDashboardClassStudentCounts> counts,
+  ) => _outsideCountFuture ??= _source.loadOutsideActiveClassCount(counts);
 
   @override
   Widget build(BuildContext context) {
@@ -142,11 +163,6 @@ class _AdminDashboardClassStudentsState
               );
             }
             final classes = snapshot.data ?? const <String, List<String>>{};
-            if (classes.isEmpty) {
-              return const _ClassStudentsMessage(
-                message: 'No active classes are configured yet.',
-              );
-            }
             return FutureBuilder<Map<String, AdminDashboardClassStudentCounts>>(
               future: _countsFor(classes),
               builder: (context, countsSnapshot) {
@@ -171,25 +187,51 @@ class _AdminDashboardClassStudentsState
                 }
                 final classNames = classes.keys.toList()
                   ..sort(_compareClassNames);
-                return Column(
-                  children: classNames.map((className) {
-                    final classCounts = counts[className];
-                    if (classCounts == null) {
-                      return const SizedBox.shrink();
+                return FutureBuilder<int>(
+                  future: _outsideCountFor(counts),
+                  builder: (context, outsideSnapshot) {
+                    if (outsideSnapshot.hasError) {
+                      return _ClassStudentsMessage(
+                        message: 'Students outside active classes could not be counted.',
+                        action: _retry,
+                      );
                     }
-                    return _ClassStudentCard(
-                      className: className,
-                      counts: classCounts,
-                      onTap: () => Navigator.push(
-                        context,
-                        MaterialPageRoute(
-                          builder: (_) => StudentListScreen(
-                            initialClassFilter: className,
+                    if (outsideSnapshot.connectionState != ConnectionState.done) {
+                      return const Padding(
+                        padding: EdgeInsets.all(12),
+                        child: Center(child: CircularProgressIndicator()),
+                      );
+                    }
+                    final outsideCount = outsideSnapshot.data ?? 0;
+                    return Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        if (classNames.isEmpty)
+                          const _ClassStudentsMessage(
+                            message: 'No active classes are configured yet.',
                           ),
-                        ),
-                      ),
+                        ...classNames.map((className) {
+                          final classCounts = counts[className];
+                          if (classCounts == null) {
+                            return const SizedBox.shrink();
+                          }
+                          return _ClassStudentCard(
+                            className: className,
+                            counts: classCounts,
+                            onTap: () => Navigator.push(
+                              context,
+                              MaterialPageRoute(
+                                builder: (_) => StudentListScreen(
+                                  initialClassFilter: className,
+                                ),
+                              ),
+                            ),
+                          );
+                        }),
+                        _OutsideClassStudentsCard(count: outsideCount),
+                      ],
                     );
-                  }).toList(),
+                  },
                 );
               },
             );
@@ -327,6 +369,43 @@ class _ClassStudentsMessage extends StatelessWidget {
           if (action != null)
             TextButton(onPressed: action, child: const Text('Retry')),
         ],
+      ),
+    );
+  }
+}
+
+class _OutsideClassStudentsCard extends StatelessWidget {
+  final int count;
+
+  const _OutsideClassStudentsCard({required this.count});
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return Card(
+      margin: const EdgeInsets.only(bottom: 10),
+      elevation: 0,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(16),
+        side: BorderSide(color: theme.dividerColor.withOpacity(.35)),
+      ),
+      child: Padding(
+        padding: const EdgeInsets.all(14),
+        child: Row(
+          children: [
+            Icon(Icons.info_outline, color: theme.colorScheme.secondary),
+            const SizedBox(width: 12),
+            const Expanded(
+              child: Text('Students outside active class registry'),
+            ),
+            Text(
+              count.toString(),
+              style: theme.textTheme.titleLarge?.copyWith(
+                fontWeight: FontWeight.w800,
+              ),
+            ),
+          ],
+        ),
       ),
     );
   }
