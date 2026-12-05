@@ -77,6 +77,7 @@ class _AdminDashboardTeacherAssignmentsState
   late AdminDashboardTeacherAssignmentsSource _source;
   late Stream<Map<String, List<String>>> _classesStream;
   Future<Map<String, int>>? _countsFuture;
+  String? _countsClassKey;
 
   @override
   void initState() {
@@ -113,6 +114,7 @@ class _AdminDashboardTeacherAssignmentsState
   void _refresh() {
     setState(() {
       _countsFuture = null;
+      _countsClassKey = null;
       _classesStream = _source.watchClasses();
     });
   }
@@ -120,7 +122,12 @@ class _AdminDashboardTeacherAssignmentsState
   Future<Map<String, int>> _loadCounts(
     Map<String, List<String>> classes,
   ) {
-    return _countsFuture ??= _source.loadAssignedTeacherCounts(classes);
+    final classKey = (classes.keys.toList()..sort()).join('\\u0000');
+    if (_countsFuture == null || _countsClassKey != classKey) {
+      _countsClassKey = classKey;
+      _countsFuture = _source.loadAssignedTeacherCounts(classes);
+    }
+    return _countsFuture!;
   }
 
   @override
