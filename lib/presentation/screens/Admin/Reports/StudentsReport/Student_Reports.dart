@@ -188,11 +188,11 @@ class _StudentReportScreenState extends State<StudentReportScreen> {
         FilledButton.icon(onPressed: _loadingReport ? null : _generate, icon: const Icon(Icons.analytics), label: const Text('Generate progress report')),
         if (_loadingReport) const Padding(padding: EdgeInsets.all(16), child: Center(child: CircularProgressIndicator())),
         if (_error != null) Text(_error!, style: TextStyle(color: Theme.of(context).colorScheme.error)),
-        if (!hasRows && !_loadingReport && _error == null && _hasGeneratedReport)
+        if (!hasRows && _invalidMarkCount == 0 && !_loadingReport && _error == null && _hasGeneratedReport)
           const Padding(padding: EdgeInsets.only(top: 12), child: Text('No marks or attendance records were found for this student and date range.')),
         if (!hasRows && !_loadingReport && _error == null && !_hasGeneratedReport)
           const Padding(padding: EdgeInsets.only(top: 12), child: Text('Select a student and date range to generate a progress report.')),
-        if (hasRows) ...[
+        if (hasRows || _invalidMarkCount > 0) ...[
           _studentHeader(student),
           _academicProgress(progress),
           _courseProgress(progress),
