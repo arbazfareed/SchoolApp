@@ -438,6 +438,32 @@ class _DailyClassAttendanceCard extends StatelessWidget {
                 );
               }),
             ],
+            if (data.records.isNotEmpty) ...[
+              const Divider(height: 20),
+              ExpansionTile(
+                tilePadding: EdgeInsets.zero,
+                childrenPadding: EdgeInsets.zero,
+                title: Text(
+                  'View ' + data.records.length.toString() + ' student attendance records',
+                  style: theme.textTheme.labelLarge,
+                ),
+                children: data.records.map((record) => ListTile(
+                  dense: true,
+                  contentPadding: EdgeInsets.zero,
+                  title: Text('Student ID: ' + record.studentId),
+                  subtitle: Text(record.section + ' • ' + record.courseId),
+                  trailing: Text(
+                    record.status.name.toUpperCase(),
+                    style: theme.textTheme.labelMedium?.copyWith(
+                      fontWeight: FontWeight.w700,
+                      color: record.status == AttendanceStatus.absent
+                          ? theme.colorScheme.error
+                          : theme.colorScheme.onSurface,
+                    ),
+                  ),
+                )).toList(),
+              ),
+            ],
           ],
         ),
       ),
