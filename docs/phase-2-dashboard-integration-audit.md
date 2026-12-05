@@ -278,3 +278,10 @@ Track verified dashboard integration gaps after the admin identity and navigatio
 - Rows show the resolved student name when available (otherwise the stable student document ID), class, section, course and status. Student-name lookup remains optional; a failed lookup falls back to IDs and does not hide attendance.
 - The same date-scoped attendance read supplies the count and detail rows; expanding the card performs no additional Firestore query. When no active classes are configured, all valid records for the selected date remain inspectable.
 - Widget coverage verifies the outside-class card expands and displays student identity and status. Live Firebase permissions/data and physical-device rendering remain unverified.
+
+
+## Admin Dashboard — teacher account status overview
+- School Overview continues to show the total number of teacher profiles and now also shows the active and disabled breakdown.
+- Disabled teachers are counted from profiles with `role == teacher` and `accountDisabled == true`; active is calculated as total teacher profiles minus explicitly disabled profiles. This intentionally treats older profiles with no `accountDisabled` field as active, matching the account-status default.
+- Refresh and retry reload all three aggregate queries (student total, teacher total and disabled-teacher total).
+- Widget coverage verifies the total/active/disabled presentation and the legacy-profile default. Counts are independent aggregate reads, not a transactional snapshot; live Firebase permissions/data and physical-device rendering remain unverified.

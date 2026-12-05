@@ -4,12 +4,20 @@ import 'package:flutter/material.dart';
 
 class AdminDashboardStats {
   final int studentCount;
+  /// Total teacher profiles, including disabled accounts.
   final int teacherCount;
+  /// Teacher profiles explicitly marked with accountDisabled == true.
+  final int disabledTeacherCount;
 
   const AdminDashboardStats({
     required this.studentCount,
     required this.teacherCount,
+    this.disabledTeacherCount = 0,
   });
+
+  /// Older teacher profiles without accountDisabled are treated as active.
+  int get activeTeacherCount =>
+      (teacherCount - disabledTeacherCount).clamp(0, teacherCount).toInt();
 }
 
 /// Small seam keeps dashboard state and error handling testable without Firebase.
@@ -25,18 +33,19 @@ class FirestoreAdminDashboardStatsSource implements AdminDashboardStatsSource {
 
   @override
   Future<AdminDashboardStats> load() async {
+    final teacherQuery = firestore
+        .collection('users')
+        .where('role', isEqualTo: 'teacher');
     final results = await Future.wait([
       firestore.collection('students').count().get(),
-      firestore
-          .collection('users')
-          .where('role', isEqualTo: 'teacher')
-          .count()
-          .get(),
+      teacherQuery.count().get(),
+      teacherQuery.where('accountDisabled', isEqualTo: true).count().get(),
     ]);
 
     return AdminDashboardStats(
       studentCount: results[0].count ?? 0,
       teacherCount: results[1].count ?? 0,
+      disabledTeacherCount: results[2].count ?? 0,
     );
   }
 }
@@ -163,6 +172,8 @@ class _AdminDashboardOverviewState extends State<AdminDashboardOverview> {
                   child: _OverviewMetricCard(
                     label: 'Teachers',
                     count: stats.teacherCount,
+                    detail:
+                        '${stats.activeTeacherCount} active · ${stats.disabledTeacherCount} disabled',
                     icon: Icons.people_alt_outlined,
                     color: const Color(0xFF16866A),
                   ),
@@ -179,12 +190,14 @@ class _AdminDashboardOverviewState extends State<AdminDashboardOverview> {
 class _OverviewMetricCard extends StatelessWidget {
   final String label;
   final int count;
+  final String? detail;
   final IconData icon;
   final Color color;
 
   const _OverviewMetricCard({
     required this.label,
     required this.count,
+    this.detail,
     required this.icon,
     required this.color,
   });
@@ -220,6 +233,15 @@ class _OverviewMetricCard extends StatelessWidget {
             ),
             const SizedBox(height: 2),
             Text(label, style: theme.textTheme.bodySmall),
+            if (detail != null) ...[
+              const SizedBox(height: 4),
+              Text(
+                detail!,
+                style: theme.textTheme.labelSmall?.copyWith(
+                  color: theme.colorScheme.onSurface.withOpacity(.7),
+                ),
+              ),
+            ],
           ],
         ),
       ),

@@ -64,6 +64,30 @@ void main() {
   });
 
 
+
+  testWidgets('shows total, active and disabled teacher account counts',
+      (tester) async {
+    final source = _FakeStatsSource([
+      () async => const AdminDashboardStats(
+            studentCount: 12,
+            teacherCount: 5,
+            disabledTeacherCount: 2,
+          ),
+    ]);
+
+    await tester.pumpWidget(buildSubject(source));
+    await tester.pumpAndSettle();
+
+    expect(find.text('5'), findsOneWidget);
+    expect(find.text('3 active · 2 disabled'), findsOneWidget);
+  });
+
+  test('treats legacy teacher profiles without a disabled flag as active', () {
+    const stats = AdminDashboardStats(studentCount: 8, teacherCount: 4);
+    expect(stats.activeTeacherCount, 4);
+    expect(stats.disabledTeacherCount, 0);
+  });
+
   testWidgets('refresh reloads both school overview counts', (tester) async {
     final source = _FakeStatsSource([
       () async => const AdminDashboardStats(
