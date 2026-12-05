@@ -63,7 +63,8 @@ service cloud.firestore {
         && (!('additionalData' in data) || data.additionalData == null || data.additionalData is map);
     }
     match /students/{studentId} {
-      allow read: if isAdmin();
+      allow get: if isAdmin() || linkedStudentOwnsAttendance(studentId);
+      allow list: if isAdmin();
       allow create: if isAdmin() && validStudent(request.resource.data);
       allow update: if isAdmin() && validStudent(request.resource.data)
         && request.resource.data.createdAt == resource.data.createdAt;
@@ -141,8 +142,15 @@ service cloud.firestore {
         && data.room is string && data.room.size() <= 40
         && data.active is bool;
     }
+    function studentOwnsSchedule(data) {
+      let linkPath = /databases/$(database)/documents/student_auth_links/$(request.auth.uid);
+      return isStudent() && exists(linkPath)
+        && exists(/databases/$(database)/documents/students/$(get(linkPath).data.studentId))
+        && data.class == get(/databases/$(database)/documents/students/$(get(linkPath).data.studentId)).data.class
+        && data.section == get(/databases/$(database)/documents/students/$(get(linkPath).data.studentId)).data.section;
+    }
     match /class_schedules/{scheduleId} {
-      allow read: if isAdmin() || (isActiveTeacher() && resource.data.teacherId == request.auth.uid);
+      allow read: if isAdmin() || (isActiveTeacher() && resource.data.teacherId == request.auth.uid) || studentOwnsSchedule(resource.data);
       allow create, update: if isAdmin() && validClassSchedule(request.resource.data);
       allow delete: if isAdmin();
     }
