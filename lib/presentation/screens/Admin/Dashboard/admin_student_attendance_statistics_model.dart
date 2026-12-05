@@ -80,7 +80,7 @@ class AdminStudentAttendanceStatistics {
     required this.classes,
   });
 
-  int get pendingEntries => (expectedEntries - recordedEntries).clamp(0, expectedEntries);
+  int get pendingEntries => (expectedEntries - recordedEntries).clamp(0, expectedEntries).toInt();
   int get eligibleEntries => present + absent + late;
   double? get attendanceRate =>
       eligibleEntries == 0 ? null : (present + late) * 100 / eligibleEntries;
@@ -103,7 +103,8 @@ class AdminStudentAttendanceStatistics {
       if (id.isEmpty) continue;
       allStudentIds.add(id);
       final className = (student['class'] ?? '').toString().trim();
-      final section = (student['section'] ?? '').toString().trim();
+      final rawSection = (student['section'] ?? '').toString().trim();
+      final section = rawSection.isEmpty ? 'Other / unconfigured' : rawSection;
       if (className.isEmpty) continue;
       classNames.add(className);
       studentIdsByClass.putIfAbsent(className, () => <String>{}).add(id);
@@ -155,7 +156,6 @@ class AdminStudentAttendanceStatistics {
       if (enrollmentByKey.containsKey(key)) attendanceByKey[key] = record.status;
     }
 
-    final recordedStudentsByGroup = <String, Set<String>>{};
     final statusByGroup = <String, Map<AttendanceStatus, int>>{};
     final pendingByGroup = <String, Set<String>>{};
     var totalPresent = 0;
@@ -173,7 +173,6 @@ class AdminStudentAttendanceStatistics {
         continue;
       }
       totalRecorded++;
-      recordedStudentsByGroup.putIfAbsent(group, () => <String>{}).add(entry.value['studentId']!);
       final counts = statusByGroup.putIfAbsent(group, () => <AttendanceStatus, int>{});
       counts[status] = (counts[status] ?? 0) + 1;
       switch (status) {
