@@ -87,7 +87,7 @@ void main() {
     expect(find.text('Excused: 1'), findsOneWidget);
     expect(find.text('A'), findsOneWidget);
     expect(find.text('B'), findsOneWidget);
-    expect(source.lastDateKey, '2026-12-05');
+    expect(source.lastDateKey, AttendanceRecord.dateKeyFor(DateTime.now()));
   });
 
   testWidgets('distinguishes a day with no attendance records',
