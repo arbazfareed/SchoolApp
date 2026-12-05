@@ -356,3 +356,9 @@ Track verified dashboard integration gaps after the admin identity and navigatio
 - Firestore Rules independently enforce the same assignment relationship for admin schedule creates and updates, so a modified client cannot bypass the validation. Existing read permissions for students and teachers are unchanged.
 - Rules emulator coverage now seeds a valid assignment and verifies schedule creation succeeds for the matching teacher while mismatched teacher/course and inactive assignment cases are denied.
 - Deploy the updated Firestore Rules before production use. Existing timetable periods are not automatically rewritten; this change applies to new saves and edits. Live Firebase deployment and device behavior remain unverified.
+
+## Admin teacher assignment — exclude disabled accounts from picker
+- The Enrollment & Teacher Assignments screen now filters teacher profiles with `accountDisabled == true` out of the teacher selector, matching the disabled-account handling in the timetable editor.
+- If no enabled teacher accounts remain, the screen explains that an administrator must reactivate or create a teacher account before making an assignment; it no longer offers a disabled account as a selectable teacher.
+- This is a client-side picker safeguard. Existing assignment records are not changed, and Firestore Rules enforcement of assignment creation against disabled profiles remains a separate security-hardening task.
+- CI and source tests are required; live Firebase data and physical-device behavior remain unverified.
