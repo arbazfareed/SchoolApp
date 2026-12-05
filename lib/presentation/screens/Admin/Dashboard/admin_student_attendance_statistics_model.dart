@@ -176,10 +176,18 @@ class AdminStudentAttendanceStatistics {
       final counts = statusByGroup.putIfAbsent(group, () => <AttendanceStatus, int>{});
       counts[status] = (counts[status] ?? 0) + 1;
       switch (status) {
-        case AttendanceStatus.present: totalPresent++;
-        case AttendanceStatus.absent: totalAbsent++;
-        case AttendanceStatus.late: totalLate++;
-        case AttendanceStatus.excused: totalExcused++;
+        case AttendanceStatus.present:
+          totalPresent++;
+          break;
+        case AttendanceStatus.absent:
+          totalAbsent++;
+          break;
+        case AttendanceStatus.late:
+          totalLate++;
+          break;
+        case AttendanceStatus.excused:
+          totalExcused++;
+          break;
       }
     }
 
