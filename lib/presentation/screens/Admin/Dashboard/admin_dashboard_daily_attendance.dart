@@ -1,0 +1,363 @@
+import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:flutter/material.dart';
+import 'package:school_system/data/models/attendance_record.dart';
+import 'package:school_system/data/models/attendance_report_summary.dart';
+import 'package:school_system/data/repositories/attendance_repository.dart';
+import 'package:school_system/data/repositories/class_registry_repository.dart';
+
+class AdminClassDailyAttendance {
+  final AttendanceReportSummary summary;
+  final Map<String, AttendanceReportSummary> sectionSummaries;
+
+  AdminClassDailyAttendance({required Iterable<AttendanceRecord> records})
+      : summary = AttendanceReportSummary(records),
+        sectionSummaries = _summarizeSections(records);
+
+  static Map<String, AttendanceReportSummary> _summarizeSections(
+    Iterable<AttendanceRecord> records,
+  ) {
+    final grouped = <String, List<AttendanceRecord>>{};
+    for (final record in records) {
+      grouped.putIfAbsent(record.section, () => []).add(record);
+    }
+    return Map<String, AttendanceReportSummary>.unmodifiable(
+      grouped.map((section, rows) =>
+          MapEntry(section, AttendanceReportSummary(rows))),
+    );
+  }
+}
+
+abstract class AdminDashboardDailyAttendanceSource {
+  Stream<Map<String, List<String>>> watchClasses();
+  Future<Map<String, AdminClassDailyAttendance>> loadForDate({
+    required String dateKey,
+    required Iterable<String> classNames,
+  });
+}
+
+class FirestoreAdminDashboardDailyAttendanceSource
+    implements AdminDashboardDailyAttendanceSource {
+  FirestoreAdminDashboardDailyAttendanceSource({
+    FirebaseFirestore? firestore,
+    ClassRegistryRepository? classRegistryRepository,
+    AttendanceRepository? attendanceRepository,
+  })  : _classes = classRegistryRepository ??
+            ClassRegistryRepository(firestore: firestore ?? FirebaseFirestore.instance),
+        _attendance = attendanceRepository ??
+            AttendanceRepository(firestore: firestore ?? FirebaseFirestore.instance);
+
+  final ClassRegistryRepository _classes;
+  final AttendanceRepository _attendance;
+
+  @override
+  Stream<Map<String, List<String>>> watchClasses() =>
+      _classes.watchActiveClasses();
+
+  @override
+  Future<Map<String, AdminClassDailyAttendance>> loadForDate({
+    required String dateKey,
+    required Iterable<String> classNames,
+  }) async {
+    final names = classNames.toSet().toList()..sort();
+    final rows = await Future.wait(names.map((className) async {
+      final records = await _attendance.classDateForClass(className, dateKey);
+      return MapEntry(className, AdminClassDailyAttendance(records: records));
+    }));
+    return Map<String, AdminClassDailyAttendance>.unmodifiable(
+      Map.fromEntries(rows),
+    );
+  }
+}
+
+class AdminDashboardDailyAttendance extends StatefulWidget {
+  final AdminDashboardDailyAttendanceSource? source;
+  const AdminDashboardDailyAttendance({super.key, this.source});
+
+  @override
+  State<AdminDashboardDailyAttendance> createState() =>
+      _AdminDashboardDailyAttendanceState();
+}
+
+class _AdminDashboardDailyAttendanceState
+    extends State<AdminDashboardDailyAttendance> {
+  late AdminDashboardDailyAttendanceSource _source;
+  late Stream<Map<String, List<String>>> _classesStream;
+  DateTime _selectedDate = DateTime.now();
+  Map<String, List<String>>? _lastClasses;
+  String? _lastDateKey;
+  Future<Map<String, AdminClassDailyAttendance>>? _attendanceFuture;
+  int _requestGeneration = 0;
+
+  String get _dateKey => AttendanceRecord.dateKeyFor(_selectedDate);
+
+  @override
+  void initState() {
+    super.initState();
+    _source = widget.source ?? FirestoreAdminDashboardDailyAttendanceSource();
+    _classesStream = _source.watchClasses();
+  }
+
+  void _retry() {
+    setState(() {
+      _requestGeneration++;
+      _lastClasses = null;
+      _lastDateKey = null;
+      _attendanceFuture = null;
+      _classesStream = _source.watchClasses();
+    });
+  }
+
+  Future<Map<String, AdminClassDailyAttendance>> _load(
+    Map<String, List<String>> classes,
+  ) {
+    final dateKey = _dateKey;
+    if (!identical(_lastClasses, classes) ||
+        _lastDateKey != dateKey ||
+        _attendanceFuture == null) {
+      _lastClasses = classes;
+      _lastDateKey = dateKey;
+      final request = ++_requestGeneration;
+      _attendanceFuture = _source
+          .loadForDate(dateKey: dateKey, classNames: classes.keys)
+          .then((value) {
+        if (!mounted || request != _requestGeneration) {
+          throw StateError('Attendance request was superseded.');
+        }
+        return value;
+      });
+    }
+    return _attendanceFuture!;
+  }
+
+  Future<void> _selectDate() async {
+    final selected = await showDatePicker(
+      context: context,
+      initialDate: _selectedDate,
+      firstDate: DateTime(2000),
+      lastDate: DateTime(2100),
+    );
+    if (selected == null || !mounted) return;
+    setState(() {
+      _selectedDate = DateTime(selected.year, selected.month, selected.day);
+      _lastDateKey = null;
+      _attendanceFuture = null;
+      _requestGeneration++;
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text('Daily attendance by class',
+            style: theme.textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w700)),
+        const SizedBox(height: 4),
+        Text('Review attendance for every active class on a selected date.',
+            style: theme.textTheme.bodySmall?.copyWith(
+                color: theme.colorScheme.onSurface.withOpacity(.65))),
+        const SizedBox(height: 10),
+        OutlinedButton.icon(
+          onPressed: _selectDate,
+          icon: const Icon(Icons.calendar_month_outlined),
+          label: Text(_dateKey),
+        ),
+        const SizedBox(height: 8),
+        StreamBuilder<Map<String, List<String>>>(
+          stream: _classesStream,
+          builder: (context, classesSnapshot) {
+            if (classesSnapshot.hasError) {
+              return _AttendanceMessage(
+                message: 'Class information could not be loaded.',
+                action: _retry,
+              );
+            }
+            if (classesSnapshot.connectionState == ConnectionState.waiting) {
+              return const Padding(
+                padding: EdgeInsets.all(18),
+                child: Center(child: CircularProgressIndicator()),
+              );
+            }
+            final classes =
+                classesSnapshot.data ?? const <String, List<String>>{};
+            if (classes.isEmpty) {
+              return const _AttendanceMessage(
+                message: 'No active classes are configured yet.',
+              );
+            }
+            return FutureBuilder<Map<String, AdminClassDailyAttendance>>(
+              future: _load(classes),
+              builder: (context, snapshot) {
+                if (snapshot.hasError) {
+                  return _AttendanceMessage(
+                    message: 'Attendance for ' + _dateKey + ' could not be loaded.',
+                    action: _retry,
+                  );
+                }
+                if (snapshot.connectionState != ConnectionState.done) {
+                  return const Padding(
+                    padding: EdgeInsets.all(18),
+                    child: Center(child: CircularProgressIndicator()),
+                  );
+                }
+                final summaries = snapshot.data;
+                if (summaries == null) {
+                  return _AttendanceMessage(
+                    message: 'Attendance for ' + _dateKey + ' is unavailable.',
+                    action: _retry,
+                  );
+                }
+                final names = classes.keys.toList()..sort(_compareClassNames);
+                final recorded = summaries.values.fold<int>(
+                    0, (total, item) => total + item.summary.total);
+                if (recorded == 0) {
+                  return _AttendanceMessage(
+                    message: 'No attendance has been recorded for ' + _dateKey + '.',
+                  );
+                }
+                return Column(
+                  children: names.map((className) {
+                    final data = summaries[className];
+                    if (data == null) return const SizedBox.shrink();
+                    return _DailyClassAttendanceCard(
+                      className: className,
+                      data: data,
+                    );
+                  }).toList(),
+                );
+              },
+            );
+          },
+        ),
+      ],
+    );
+  }
+
+  int _compareClassNames(String a, String b) {
+    int rank(String value) {
+      final normalized = value.trim().toLowerCase();
+      if (normalized == 'nursery') return -2;
+      if (normalized == 'prep' || normalized == 'kg') return -1;
+      return int.tryParse(normalized) ?? 100000;
+    }
+    final comparison = rank(a).compareTo(rank(b));
+    return comparison == 0
+        ? a.toLowerCase().compareTo(b.toLowerCase())
+        : comparison;
+  }
+}
+
+class _DailyClassAttendanceCard extends StatelessWidget {
+  final String className;
+  final AdminClassDailyAttendance data;
+
+  const _DailyClassAttendanceCard({required this.className, required this.data});
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final summary = data.summary;
+    final sections = data.sectionSummaries.entries.toList()
+      ..sort((a, b) => a.key.compareTo(b.key));
+    final percentage = summary.percentage;
+    return Card(
+      margin: const EdgeInsets.only(bottom: 10),
+      elevation: 0,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(16),
+        side: BorderSide(color: theme.dividerColor.withOpacity(.35)),
+      ),
+      child: Padding(
+        padding: const EdgeInsets.all(14),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(children: [
+              Expanded(
+                child: Text(className,
+                    style: theme.textTheme.titleSmall?.copyWith(
+                        fontWeight: FontWeight.w700)),
+              ),
+              Text(summary.total.toString() + ' recorded',
+                  style: theme.textTheme.labelLarge?.copyWith(
+                      fontWeight: FontWeight.w700)),
+            ]),
+            const SizedBox(height: 10),
+            Wrap(spacing: 8, runSpacing: 8, children: [
+              _StatusChip(label: 'Present', count: summary.present),
+              _StatusChip(label: 'Late', count: summary.late),
+              _StatusChip(label: 'Absent', count: summary.absent),
+              _StatusChip(label: 'Excused', count: summary.excused),
+            ]),
+            const SizedBox(height: 10),
+            Text(
+              percentage == null
+                  ? 'Attendance rate: N/A (no eligible records)'
+                  : 'Attendance rate: ' + percentage.toStringAsFixed(1) + '%',
+              style: theme.textTheme.bodySmall?.copyWith(fontWeight: FontWeight.w600),
+            ),
+            if (sections.isNotEmpty) ...[
+              const Divider(height: 20),
+              Text('Sections', style: theme.textTheme.labelLarge),
+              const SizedBox(height: 6),
+              ...sections.map((entry) {
+                final section = entry.value;
+                return Padding(
+                  padding: const EdgeInsets.symmetric(vertical: 3),
+                  child: Row(children: [
+                    Expanded(child: Text(entry.key, style: theme.textTheme.bodySmall)),
+                    Text(
+                      'P ' + section.present.toString() +
+                      '  L ' + section.late.toString() +
+                      '  A ' + section.absent.toString() +
+                      '  E ' + section.excused.toString(),
+                      style: theme.textTheme.bodySmall,
+                    ),
+                  ]),
+                );
+              }),
+            ],
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _StatusChip extends StatelessWidget {
+  final String label;
+  final int count;
+  const _StatusChip({required this.label, required this.count});
+
+  @override
+  Widget build(BuildContext context) => Chip(
+        visualDensity: VisualDensity.compact,
+        label: Text(label + ': ' + count.toString()),
+      );
+}
+
+class _AttendanceMessage extends StatelessWidget {
+  final String message;
+  final VoidCallback? action;
+  const _AttendanceMessage({required this.message, this.action});
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        color: theme.colorScheme.surface,
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(color: theme.dividerColor.withOpacity(.35)),
+      ),
+      child: Row(children: [
+        Expanded(child: Text(message)),
+        if (action != null)
+          TextButton(onPressed: action, child: const Text('Retry')),
+      ]),
+    );
+  }
+}

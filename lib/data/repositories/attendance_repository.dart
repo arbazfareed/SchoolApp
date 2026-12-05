@@ -96,6 +96,30 @@ class AttendanceRepository {
     return AttendanceRecord.tryFromFirestore(snapshot);
   }
 
+  /// Loads all recorded attendance for one class on a calendar date.
+  /// Course and section are intentionally not constrained, providing a
+  /// complete class-wide daily summary.
+  Future<List<AttendanceRecord>> classDateForClass(
+    String className,
+    String dateKey,
+  ) async {
+    final normalizedClass = className.trim();
+    if (normalizedClass.isEmpty) {
+      throw ArgumentError('Class is required.');
+    }
+    final parsedDate = DateTime.tryParse(dateKey);
+    if (dateKey.length != 10 ||
+        parsedDate == null ||
+        AttendanceRecord.dateKeyFor(parsedDate) != dateKey) {
+      throw ArgumentError('Date key must be a valid YYYY-MM-DD calendar date.');
+    }
+    final snapshot = await _records
+        .where('class', isEqualTo: normalizedClass)
+        .where('dateKey', isEqualTo: dateKey)
+        .get();
+    return _parseRecords(snapshot.docs);
+  }
+
   Future<List<AttendanceRecord>> classDate(
       String courseId, String className, String section, String dateKey) async {
     final snapshot = await _records
