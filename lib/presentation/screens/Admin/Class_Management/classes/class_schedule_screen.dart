@@ -35,19 +35,24 @@ class _ClassScheduleScreenState extends State<ClassScheduleScreen> {
     required List<QueryDocumentSnapshot<Map<String, dynamic>>> classes,
     required List<QueryDocumentSnapshot<Map<String, dynamic>>> courses,
     required List<QueryDocumentSnapshot<Map<String, dynamic>>> teachers,
+    ClassSchedule? existing,
   }) async {
     if (classes.isEmpty || courses.isEmpty || teachers.isEmpty) {
       _message('Add an active class, course and teacher before creating a period.');
       return;
     }
-    var day = DateTime.monday;
-    String? className = classes.first.id;
-    String? section;
-    String? courseId = courses.first.id;
-    String? teacherId = teachers.first.id;
-    var start = const TimeOfDay(hour: 8, minute: 0);
-    var end = const TimeOfDay(hour: 8, minute: 40);
-    final roomController = TextEditingController();
+    var day = existing?.dayOfWeek ?? DateTime.monday;
+    String? className = existing?.className ?? classes.first.id;
+    String? section = existing?.section;
+    String? courseId = existing?.courseId ?? courses.first.id;
+    String? teacherId = existing?.teacherId ?? teachers.first.id;
+    var start = existing == null
+        ? const TimeOfDay(hour: 8, minute: 0)
+        : TimeOfDay(hour: existing.startMinute ~/ 60, minute: existing.startMinute % 60);
+    var end = existing == null
+        ? const TimeOfDay(hour: 8, minute: 40)
+        : TimeOfDay(hour: existing.endMinute ~/ 60, minute: existing.endMinute % 60);
+    final roomController = TextEditingController(text: existing?.room ?? '');
 
     List<String> sectionsFor(String? name) {
       final doc = classes.where((item) => item.id == name).firstOrNull;
@@ -63,19 +68,23 @@ class _ClassScheduleScreenState extends State<ClassScheduleScreen> {
       return values;
     }
 
-    section = sectionsFor(className).firstOrNull;
+    section ??= sectionsFor(className).firstOrNull;
     final result = await showDialog<bool>(
       context: context,
       builder: (dialogContext) => StatefulBuilder(
         builder: (context, setDialogState) {
           final sections = sectionsFor(className);
+          if (existing != null && className == existing.className &&
+              !sections.contains(existing.section)) {
+            sections.add(existing.section);
+          }
           if (!sections.contains(section)) section = sections.firstOrNull;
           Future<void> chooseTime(bool isStart) async {
             final picked = await showTimePicker(context: context, initialTime: isStart ? start : end);
             if (picked != null) setDialogState(() { if (isStart) { start = picked; } else { end = picked; } });
           }
           return AlertDialog(
-            title: const Text('Add class period'),
+            title: Text(existing == null ? 'Add class period' : 'Edit class period'),
             content: SizedBox(
               width: 460,
               child: SingleChildScrollView(
@@ -90,7 +99,11 @@ class _ClassScheduleScreenState extends State<ClassScheduleScreen> {
                   DropdownButtonFormField<String>(
                     value: className,
                     decoration: const InputDecoration(labelText: 'Class'),
-                    items: classes.map((d) => DropdownMenuItem(value: d.id, child: Text((d.data()['className'] ?? d.id).toString()))).toList(),
+                    items: [
+                      ...classes.map((d) => DropdownMenuItem(value: d.id, child: Text((d.data()['className'] ?? d.id).toString()))),
+                      if (existing != null && !classes.any((d) => d.id == existing.className))
+                        DropdownMenuItem(value: existing.className, child: Text('${existing.className} (current)')),
+                    ],
                     onChanged: (v) => setDialogState(() { className = v; section = sectionsFor(v).firstOrNull; }),
                   ),
                   const SizedBox(height: 10),
@@ -104,14 +117,22 @@ class _ClassScheduleScreenState extends State<ClassScheduleScreen> {
                   DropdownButtonFormField<String>(
                     value: courseId,
                     decoration: const InputDecoration(labelText: 'Course'),
-                    items: courses.map((d) => DropdownMenuItem(value: d.id, child: Text((d.data()['name'] ?? d.id).toString()))).toList(),
+                    items: [
+                      ...courses.map((d) => DropdownMenuItem(value: d.id, child: Text((d.data()['name'] ?? d.id).toString()))),
+                      if (existing != null && !courses.any((d) => d.id == existing.courseId))
+                        DropdownMenuItem(value: existing.courseId, child: Text('${existing.courseName} (current)')),
+                    ],
                     onChanged: (v) => setDialogState(() => courseId = v),
                   ),
                   const SizedBox(height: 10),
                   DropdownButtonFormField<String>(
                     value: teacherId,
                     decoration: const InputDecoration(labelText: 'Teacher'),
-                    items: teachers.map((d) => DropdownMenuItem(value: d.id, child: Text((d.data()['fullName'] ?? d.data()['name'] ?? d.data()['email'] ?? d.id).toString()))).toList(),
+                    items: [
+                      ...teachers.map((d) => DropdownMenuItem(value: d.id, child: Text((d.data()['fullName'] ?? d.data()['name'] ?? d.data()['email'] ?? d.id).toString()))),
+                      if (existing != null && !teachers.any((d) => d.id == existing.teacherId))
+                        DropdownMenuItem(value: existing.teacherId, child: Text('${existing.teacherId} (current assignment)')),
+                    ],
                     onChanged: (v) => setDialogState(() => teacherId = v),
                   ),
                   const SizedBox(height: 10),
@@ -127,7 +148,7 @@ class _ClassScheduleScreenState extends State<ClassScheduleScreen> {
             ),
             actions: [
               TextButton(onPressed: () => Navigator.pop(dialogContext, false), child: const Text('Cancel')),
-              FilledButton(onPressed: () => Navigator.pop(dialogContext, true), child: const Text('Save period')),
+              FilledButton(onPressed: () => Navigator.pop(dialogContext, true), child: Text(existing == null ? 'Save period' : 'Save changes')),
             ],
           );
         },
@@ -139,7 +160,7 @@ class _ClassScheduleScreenState extends State<ClassScheduleScreen> {
     setState(() => _saving = true);
     try {
       await _repository.save(ClassSchedule(
-        id: '',
+        id: existing?.id ?? '',
         dayOfWeek: day,
         className: className ?? '',
         section: section ?? '',
@@ -150,7 +171,9 @@ class _ClassScheduleScreenState extends State<ClassScheduleScreen> {
         endMinute: endMinute,
         room: roomController.text,
       ));
-      _message('Period saved. No class, teacher or room conflict found.');
+      _message(existing == null
+          ? 'Period saved. No class, teacher or room conflict found.'
+          : 'Period updated. No class, teacher or room conflict found.');
     } catch (error) {
       final message = error.toString().replaceFirst('Bad state: ', '').replaceFirst('Invalid argument(s): ', '');
       _message(message);
@@ -206,13 +229,28 @@ class _ClassScheduleScreenState extends State<ClassScheduleScreen> {
                                   title: Text('${period.className} • ${period.section}  |  ${period.timeLabel}'),
                                   subtitle: Text('${_days[period.dayOfWeek]} • ${course?.data()['name'] ?? period.courseId}\nTeacher: ${teacher?.data()['fullName'] ?? teacher?.data()['name'] ?? period.teacherId}${period.room.isEmpty ? '' : ' • Room: ${period.room}'}'),
                                   isThreeLine: true,
-                                  trailing: IconButton(
-                                    tooltip: 'Remove period',
-                                    icon: const Icon(Icons.delete_outline),
-                                    onPressed: _saving ? null : () async {
-                                      try { await _repository.deactivate(period.id); _message('Period removed.'); }
-                                      catch (error) { _message('Could not remove period: $error'); }
-                                    },
+                                  trailing: Wrap(
+                                    spacing: 0,
+                                    children: [
+                                      IconButton(
+                                        tooltip: 'Edit period',
+                                        icon: const Icon(Icons.edit_outlined),
+                                        onPressed: _saving ? null : () => _createPeriod(
+                                          classes: classes,
+                                          courses: courses,
+                                          teachers: teachers,
+                                          existing: period,
+                                        ),
+                                      ),
+                                      IconButton(
+                                        tooltip: 'Remove period',
+                                        icon: const Icon(Icons.delete_outline),
+                                        onPressed: _saving ? null : () async {
+                                          try { await _repository.deactivate(period.id); _message('Period removed.'); }
+                                          catch (error) { _message('Could not remove period: $error'); }
+                                        },
+                                      ),
+                                    ],
                                   ),
                                 ),
                               );
