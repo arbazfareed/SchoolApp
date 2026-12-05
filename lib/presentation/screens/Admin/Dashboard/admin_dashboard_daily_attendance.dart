@@ -6,6 +6,21 @@ import 'package:school_system/data/models/attendance_report_summary.dart';
 import 'package:school_system/data/repositories/attendance_repository.dart';
 import 'package:school_system/data/repositories/class_registry_repository.dart';
 
+/// Treat student-name lookup as optional enrichment: a failed profile read
+/// must not hide otherwise valid attendance data. The UI falls back to IDs.
+Future<Map<String, String>> loadStudentNamesOrEmpty({
+  required Iterable<AttendanceRecord> records,
+  required Future<Map<String, String>> Function(
+    Iterable<AttendanceRecord> records,
+  ) load,
+}) async {
+  try {
+    return await load(records);
+  } catch (_) {
+    return const <String, String>{};
+  }
+}
+
 class AdminClassDailyAttendance {
   final AttendanceReportSummary summary;
   final Map<String, AttendanceReportSummary> sectionSummaries;
@@ -97,7 +112,10 @@ class FirestoreAdminDashboardDailyAttendanceSource
       return MapEntry(className, records);
     }));
     final allRecords = rows.expand((entry) => entry.value).toList(growable: false);
-    final studentNames = await _loadStudentNames(allRecords);
+    final studentNames = await loadStudentNamesOrEmpty(
+      records: allRecords,
+      load: _loadStudentNames,
+    );
     return Map<String, AdminClassDailyAttendance>.unmodifiable(
       Map.fromEntries(rows.map((entry) => MapEntry(
         entry.key,
