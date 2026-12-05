@@ -144,7 +144,13 @@ class _StudentListScreenState extends State<StudentListScreen> {
                 child: _buildFilterDropdown(
                   label: 'Class',
                   value: _selectedClassFilter,
-                  options: ['All Classes', ...viewModel.classOptions],
+                  options: [
+                    'All Classes',
+                    if (_selectedClassFilter != null &&
+                        !viewModel.classOptions.contains(_selectedClassFilter))
+                      _selectedClassFilter!,
+                    ...viewModel.classOptions,
+                  ],
                   onChanged: (value) {
                     setState(() {
                       _selectedClassFilter = value == 'All Classes' ? null : value;
