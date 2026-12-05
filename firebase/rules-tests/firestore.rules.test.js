@@ -230,6 +230,7 @@ test("assigned teachers can correct marks only when createdAt remains immutable"
 test("class timetable and weekday lock are admin-only with validated period fields", async () => {
   await seedAdmin();
   await seedUser("teacher1", "teacher");
+  await seedUser("teacher2", "teacher");
   const adminDb = testEnv.authenticatedContext("admin", {
     email: "admin@example.com"
   }).firestore();
