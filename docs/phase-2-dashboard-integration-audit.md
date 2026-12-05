@@ -241,3 +241,10 @@ Track verified dashboard integration gaps after the admin identity and navigatio
 - Refresh starts a new pair of aggregate reads and displays the loading state while the new values are fetched; read failures continue to show the existing retryable error state rather than zero counts.
 - A widget regression verifies that both counts are fetched again and that refreshed values replace the previous values.
 - This is a manual refresh, not a real-time listener or a transactional snapshot. Live Firebase data and physical-device behavior remain unverified.
+
+## Admin dashboard — dashboard-wide data refresh
+- Added a single **Refresh dashboard data** action to the Admin Dashboard app bar.
+- The action broadcasts a refresh signal to School Overview, Students by class, and Daily attendance by class. Each section invalidates its own cached aggregate/future data and recreates its class-registry subscription where applicable.
+- Existing section-level refresh and retry actions remain available; the dashboard-wide action does not reset the selected attendance date or change filters/navigation.
+- Added widget regressions proving that the shared refresh signal triggers new overview queries, class/section student counts and outside-registry counts, and selected-date attendance summaries and outside-class counts.
+- This remains a manual on-demand refresh. It does not make aggregate queries real-time or provide a transactional cross-section snapshot. Live Firebase data and physical-device behavior remain unverified.
