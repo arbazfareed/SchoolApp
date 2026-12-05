@@ -313,3 +313,12 @@ Track verified dashboard integration gaps after the admin identity and navigatio
 - Marks are loaded through the existing student-scoped `marks_records.studentId` query and filtered to the selected date range in the report; no other students' marks are read. The report surfaces a count-only warning for malformed marks and excludes those records from calculations.
 - Weighted percentage is total earned marks divided by total possible marks; it is not an unweighted average of assessment percentages. Per-course percentages use the same weighted calculation. The report does not infer grades, pass/fail status or rank because no school grading policy is configured here.
 - Added unit tests for weighted totals, per-course grouping, empty results and chronological assessment ordering. Admin mark reads are permitted by the current Firestore Rules; deployed rules/data and physical-device export behavior still require live verification.
+
+
+## Admin class timetable and period conflict prevention
+- Replaced the Class Schedule placeholder with a weekly timetable editor backed by a new `class_schedules` collection. Administrators can select day, registered class/section, active course, enabled teacher, start/end time and an optional room; saved periods can be deactivated.
+- Period times are stored as minutes after midnight. Overlap uses half-open intervals, so periods that touch exactly at a boundary are allowed; periods on different weekdays do not conflict.
+- Repository validation rejects overlapping periods for the same class + section, the same teacher across any classes/sections, or the same non-empty room. The repository performs the check before writing and serializes saves per weekday through a transactionally updated day-lock document so concurrent admin saves for the same day are retried and rechecked.
+- Firestore Rules restrict timetable and day-lock access to administrators and validate all saved period fields. Added Rules emulator coverage and pure unit tests for class, teacher, room, adjacent-time, different-day, inactive-period and invalid-time cases.
+- Room conflicts apply only when a room is supplied; the existing school data model has no room registry. The timetable is weekly and does not model holidays, one-off date overrides, teacher availability, or bell schedules yet.
+- CI validates source/tests and Firestore Rules emulator behavior. Live Firebase deployment, production Rules, and physical-device UI still require verification.
