@@ -52,7 +52,15 @@ class _ClassScheduleScreenState extends State<ClassScheduleScreen> {
     List<String> sectionsFor(String? name) {
       final doc = classes.where((item) => item.id == name).firstOrNull;
       final raw = doc?.data()['sections'];
-      return raw is List ? raw.whereType<String>().map((s) => s.trim()).where((s) => s.isNotEmpty).toSet().toList()..sort() : <String>[];
+      if (raw is! List) return <String>[];
+      final values = raw
+          .whereType<String>()
+          .map((s) => s.trim())
+          .where((s) => s.isNotEmpty)
+          .toSet()
+          .toList();
+      values.sort();
+      return values;
     }
 
     section = sectionsFor(className).firstOrNull;
