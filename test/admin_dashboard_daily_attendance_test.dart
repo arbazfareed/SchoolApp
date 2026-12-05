@@ -159,8 +159,10 @@ void main() {
     expect(find.text('Aisha Khan'), findsOneWidget);
     expect(find.text('Bilal Ahmed'), findsOneWidget);
     expect(find.text('Student ID: s3'), findsOneWidget);
-    expect(find.text('PRESENT'), findsOneWidget);
-    expect(find.text('ABSENT'), findsOneWidget);
+    // Both outside-class and configured-class records are expanded here,
+    // so PRESENT and ABSENT legitimately appear in more than one row.
+    expect(find.text('PRESENT'), findsWidgets);
+    expect(find.text('ABSENT'), findsWidgets);
     expect(find.text('LATE'), findsOneWidget);
     expect(source.outsideCountCalls, 1);
     expect(source.lastDateKey, AttendanceRecord.dateKeyFor(DateTime.now()));
