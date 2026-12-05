@@ -186,3 +186,11 @@ Track verified dashboard integration gaps after the admin identity and navigatio
 - Loading, successful zero-count, missing-result and read-error states are distinct. A failed or permission-denied query is never displayed as a zero count, and administrators can retry.
 - Added a source interface and widget tests for loading, populated results, successful zero results, error handling and retry.
 - The queries rely on existing admin read permissions. CI can validate compilation and tests but does not prove that deployed Firestore Rules or live project data are configured correctly.
+
+
+## Admin Dashboard class-wise student register
+- Added a dedicated **Students by class** section to the Admin Dashboard, sourced from the active `school_classes` registry rather than hard-coded grade names.
+- Each active class displays its registered student total and per-section totals. Counts use Firestore aggregation queries against the existing `students` collection; read failures remain visible and retryable rather than being shown as zero.
+- Selecting a class opens the existing admin student registry with that class preselected. The student query is now class-scoped at Firestore and retains document-ID pagination, so the screen can load the complete class register in pages rather than filtering only the first global page.
+- The existing student cards continue to expose the student name, roll number, section, attendance percentage and edit actions; selecting a student opens the existing full record form with the remaining saved profile details.
+- The class-wise section is a dashboard entry point and summary; it does not duplicate student records or alter enrollment/attendance data. Verify deployed admin read permissions and live Firestore data separately; CI cannot prove production configuration or device rendering.

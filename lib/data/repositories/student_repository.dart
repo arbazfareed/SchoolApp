@@ -17,22 +17,27 @@ class StudentRepository {
   Future<StudentPage> getStudentsPage({
     DocumentSnapshot<Map<String, dynamic>>? startAfter,
     int pageSize = defaultPageSize,
+    String? studentClass,
   }) async {
     if (pageSize < 1 || pageSize > 100) {
       throw ArgumentError.value(pageSize, 'pageSize', 'Must be between 1 and 100.');
     }
     if (startAfter == null) _clearCache();
-    Query<Map<String, dynamic>> query = _firestore
-        .collection('students')
-        // Document-ID ordering includes legacy records that predate createdAt.
-        .orderBy(FieldPath.documentId)
-        .limit(pageSize + 1);
+    Query<Map<String, dynamic>> query = _firestore.collection('students');
+    final normalizedClass = studentClass?.trim();
+    if (normalizedClass != null && normalizedClass.isNotEmpty) {
+      query = query.where('class', isEqualTo: normalizedClass);
+    }
+    // Document-ID ordering includes legacy records that predate createdAt.
+    query = query.orderBy(FieldPath.documentId).limit(pageSize + 1);
     if (startAfter != null) query = query.startAfterDocument(startAfter);
     final snapshot = await query.get();
     final hasMore = snapshot.docs.length > pageSize;
     final pageDocs = snapshot.docs.take(pageSize).toList(growable: false);
     final students = pageDocs.map(StudentDataModel.fromFirestore).toList(growable: false);
-    if (startAfter == null && !hasMore) _cacheStudents(students);
+    if (startAfter == null && !hasMore && normalizedClass == null) {
+      _cacheStudents(students);
+    }
     return StudentPage(
       students: students,
       lastDocument: pageDocs.isEmpty ? startAfter : pageDocs.last,

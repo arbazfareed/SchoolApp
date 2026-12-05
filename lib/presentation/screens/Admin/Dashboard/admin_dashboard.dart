@@ -3,6 +3,7 @@ import 'package:provider/provider.dart';
 import 'package:school_system/presentation/viewmodels/auth_viewmodel.dart';
 import 'package:school_system/presentation/screens/Admin/Dashboard/admin_dashboard_identity.dart';
 import 'package:school_system/presentation/screens/Admin/Dashboard/admin_dashboard_overview.dart';
+import 'package:school_system/presentation/screens/Admin/Dashboard/admin_dashboard_class_students.dart';
 import 'package:school_system/presentation/screens/Admin/Dashboard/Widget/admin_announcements_section.dart';
 import 'package:school_system/presentation/screens/Admin/Dashboard/Widget/admin_manage_section.dart';
 import 'package:school_system/presentation/screens/Admin/Dashboard/Widget/admin_quick_actions.dart';
@@ -31,6 +32,7 @@ class AdminDashboard extends StatelessWidget {
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
           _DashboardWelcomeCard(accent: accent), const SizedBox(height: 20),
           const AdminDashboardOverview(), const SizedBox(height: 24),
+          const AdminDashboardClassStudents(), const SizedBox(height: 24),
           const AdminQuickActions(), const SizedBox(height: 24),
           _sectionSurface(context, child: const AdminAnnouncementsSection()), const SizedBox(height: 20),
           _sectionSurface(context, child: const AdminManageSection()), const SizedBox(height: 20),

@@ -10,7 +10,9 @@ import 'package:school_system/presentation/widgets/common/error_display.dart';
 import 'package:school_system/presentation/screens/Admin/student_management/admin_student_record_screen.dart';
 
 class StudentListScreen extends StatefulWidget {
-  const StudentListScreen({super.key});
+  final String? initialClassFilter;
+
+  const StudentListScreen({super.key, this.initialClassFilter});
 
   @override
   State<StudentListScreen> createState() => _StudentListScreenState();
@@ -26,6 +28,7 @@ class _StudentListScreenState extends State<StudentListScreen> {
   void initState() {
     super.initState();
     print("🏗️ StudentListScreen: Initializing");
+    _selectedClassFilter = widget.initialClassFilter;
     WidgetsBinding.instance.addPostFrameCallback((_) {
       _loadStudents();
     });
@@ -33,7 +36,7 @@ class _StudentListScreenState extends State<StudentListScreen> {
 
   void _loadStudents() {
     final viewModel = Provider.of<StudentViewModel>(context, listen: false);
-    viewModel.loadStudents();
+    viewModel.loadStudents(studentClass: _selectedClassFilter);
   }
 
   @override
@@ -141,11 +144,19 @@ class _StudentListScreenState extends State<StudentListScreen> {
                 child: _buildFilterDropdown(
                   label: 'Class',
                   value: _selectedClassFilter,
-                  options: ['All Classes', ...viewModel.classOptions],
+                  options: [
+                    'All Classes',
+                    if (_selectedClassFilter != null &&
+                        !viewModel.classOptions.contains(_selectedClassFilter))
+                      _selectedClassFilter!,
+                    ...viewModel.classOptions,
+                  ],
                   onChanged: (value) {
                     setState(() {
                       _selectedClassFilter = value == 'All Classes' ? null : value;
+                      _selectedSectionFilter = null;
                     });
+                    _loadStudents();
                   },
                   theme: theme,
                 ),
@@ -155,7 +166,10 @@ class _StudentListScreenState extends State<StudentListScreen> {
                 child: _buildFilterDropdown(
                   label: 'Section',
                   value: _selectedSectionFilter,
-                  options: ['All Sections', ...viewModel.sectionOptions],
+                  options: [
+                    'All Sections',
+                    ...viewModel.sectionsForClass(_selectedClassFilter),
+                  ],
                   onChanged: (value) {
                     setState(() {
                       _selectedSectionFilter = value == 'All Sections' ? null : value;
