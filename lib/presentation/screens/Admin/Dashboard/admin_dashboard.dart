@@ -5,6 +5,7 @@ import 'package:school_system/presentation/screens/Admin/Dashboard/admin_dashboa
 import 'package:school_system/presentation/screens/Admin/Dashboard/admin_dashboard_overview.dart';
 import 'package:school_system/presentation/screens/Admin/Dashboard/admin_dashboard_class_students.dart';
 import 'package:school_system/presentation/screens/Admin/Dashboard/admin_dashboard_daily_attendance.dart';
+import 'package:school_system/presentation/screens/Admin/Dashboard/admin_dashboard_teacher_assignments.dart';
 import 'package:school_system/presentation/screens/Admin/Dashboard/Widget/admin_announcements_section.dart';
 import 'package:school_system/presentation/screens/Admin/Dashboard/Widget/admin_manage_section.dart';
 import 'package:school_system/presentation/screens/Admin/Dashboard/Widget/admin_quick_actions.dart';
@@ -54,6 +55,7 @@ class _AdminDashboardState extends State<AdminDashboard> {
           _DashboardWelcomeCard(accent: accent), const SizedBox(height: 20),
           AdminDashboardOverview(refreshSignal: _refreshSignal), const SizedBox(height: 24),
           AdminDashboardClassStudents(refreshSignal: _refreshSignal), const SizedBox(height: 24),
+          AdminDashboardTeacherAssignments(refreshSignal: _refreshSignal), const SizedBox(height: 24),
           AdminDashboardDailyAttendance(refreshSignal: _refreshSignal), const SizedBox(height: 24),
           const AdminQuickActions(), const SizedBox(height: 24),
           _sectionSurface(context, child: const AdminAnnouncementsSection()), const SizedBox(height: 20),
