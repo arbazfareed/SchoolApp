@@ -211,3 +211,12 @@ Track verified dashboard integration gaps after the admin identity and navigatio
 - This is an aggregate count only; it does not guess or rewrite legacy class assignments. Admins can use the full Student List to inspect and correct those records.
 - The total and per-class counts are separate Firestore aggregate reads and are not a transactional snapshot; concurrent student edits can briefly make the displayed difference stale until refresh.
 - Flutter widget tests cover active class totals, the outside-registry count, the no-active-classes case and class-registry retry. Live Firebase data and physical-device behavior remain unverified.
+
+
+## Admin dashboard — attendance outside active classes
+- The date-wise attendance overview now includes a separate **Attendance outside active classes** count for valid attendance records whose class name is not present in the active class registry.
+- The count uses the same selected date as the class cards and remains visible when no active classes are configured.
+- Records are parsed with the production `AttendanceRecord.tryFromFirestore` parser before counting, so malformed documents are not incorrectly reported as attendance outside the registry.
+- The overview continues to show active-class totals and section breakdowns separately; this addition does not rewrite or reassign historical attendance.
+- The date query reads attendance documents for that day to classify their class names. Large daily datasets may therefore require a future server-side aggregation strategy.
+- Widget tests cover active-class summaries with outside-registry attendance and the no-active-classes case. Live Firebase and physical-device behavior remain unverified.
