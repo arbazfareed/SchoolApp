@@ -4,9 +4,9 @@ import 'package:school_system/data/models/class_schedule.dart';
 import 'package:school_system/presentation/screens/Teacher/Timetable/teacher_timetable_screen.dart';
 
 void main() {
-  ClassSchedule schedule({int day = DateTime.monday}) => ClassSchedule(
+  ClassSchedule schedule({int? day}) => ClassSchedule(
         id: 'period-1',
-        dayOfWeek: day,
+        dayOfWeek: day ?? DateTime.now().weekday,
         className: 'Grade 5',
         section: 'A',
         courseId: 'math',
@@ -27,7 +27,8 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('My Weekly Timetable'), findsOneWidget);
-    expect(find.text('Monday'), findsOneWidget);
+    const dayNames = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
+    expect(find.text(dayNames[DateTime.now().weekday - 1]), findsOneWidget);
     expect(find.text('Mathematics'), findsOneWidget);
     expect(find.text('Grade 5 • Section A • Room 2'), findsOneWidget);
     expect(find.text('9:00 AM–9:40 AM'), findsOneWidget);
