@@ -74,6 +74,10 @@ class _ClassScheduleScreenState extends State<ClassScheduleScreen> {
       builder: (dialogContext) => StatefulBuilder(
         builder: (context, setDialogState) {
           final sections = sectionsFor(className);
+          if (existing != null && className == existing.className &&
+              !sections.contains(existing.section)) {
+            sections.add(existing.section);
+          }
           if (!sections.contains(section)) section = sections.firstOrNull;
           Future<void> chooseTime(bool isStart) async {
             final picked = await showTimePicker(context: context, initialTime: isStart ? start : end);
@@ -95,7 +99,11 @@ class _ClassScheduleScreenState extends State<ClassScheduleScreen> {
                   DropdownButtonFormField<String>(
                     value: className,
                     decoration: const InputDecoration(labelText: 'Class'),
-                    items: classes.map((d) => DropdownMenuItem(value: d.id, child: Text((d.data()['className'] ?? d.id).toString()))).toList(),
+                    items: [
+                      ...classes.map((d) => DropdownMenuItem(value: d.id, child: Text((d.data()['className'] ?? d.id).toString()))),
+                      if (existing != null && !classes.any((d) => d.id == existing.className))
+                        DropdownMenuItem(value: existing.className, child: Text('${existing.className} (current)')),
+                    ],
                     onChanged: (v) => setDialogState(() { className = v; section = sectionsFor(v).firstOrNull; }),
                   ),
                   const SizedBox(height: 10),
@@ -109,14 +117,22 @@ class _ClassScheduleScreenState extends State<ClassScheduleScreen> {
                   DropdownButtonFormField<String>(
                     value: courseId,
                     decoration: const InputDecoration(labelText: 'Course'),
-                    items: courses.map((d) => DropdownMenuItem(value: d.id, child: Text((d.data()['name'] ?? d.id).toString()))).toList(),
+                    items: [
+                      ...courses.map((d) => DropdownMenuItem(value: d.id, child: Text((d.data()['name'] ?? d.id).toString()))),
+                      if (existing != null && !courses.any((d) => d.id == existing.courseId))
+                        DropdownMenuItem(value: existing.courseId, child: Text('${existing.courseName} (current)')),
+                    ],
                     onChanged: (v) => setDialogState(() => courseId = v),
                   ),
                   const SizedBox(height: 10),
                   DropdownButtonFormField<String>(
                     value: teacherId,
                     decoration: const InputDecoration(labelText: 'Teacher'),
-                    items: teachers.map((d) => DropdownMenuItem(value: d.id, child: Text((d.data()['fullName'] ?? d.data()['name'] ?? d.data()['email'] ?? d.id).toString()))).toList(),
+                    items: [
+                      ...teachers.map((d) => DropdownMenuItem(value: d.id, child: Text((d.data()['fullName'] ?? d.data()['name'] ?? d.data()['email'] ?? d.id).toString()))),
+                      if (existing != null && !teachers.any((d) => d.id == existing.teacherId))
+                        DropdownMenuItem(value: existing.teacherId, child: Text('${existing.teacherId} (current assignment)')),
+                    ],
                     onChanged: (v) => setDialogState(() => teacherId = v),
                   ),
                   const SizedBox(height: 10),
