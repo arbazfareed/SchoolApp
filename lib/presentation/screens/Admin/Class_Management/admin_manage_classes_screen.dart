@@ -14,7 +14,16 @@ class AdminManageClassesScreen extends StatelessWidget {
     final theme = Theme.of(context);
     return Scaffold(
       backgroundColor: theme.colorScheme.surface,
-      appBar: AppBar(title: const Text('Classes Management')),
+      appBar: AppBar(
+        title: const Text('Classes Management'),
+        actions: [
+          IconButton(
+            tooltip: 'Class timetable',
+            icon: const Icon(Icons.calendar_month),
+            onPressed: () => Navigator.pushNamed(context, AppRoutes.classSchedule),
+          ),
+        ],
+      ),
       bottomNavigationBar: const AdminBottomNav(currentRoute: AppRoutes.manageClasses),
       body: StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
         // Do not order by className: legacy records may not contain that field.

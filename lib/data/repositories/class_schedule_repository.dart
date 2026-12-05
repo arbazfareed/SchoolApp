@@ -1,0 +1,101 @@
+import 'package:cloud_firestore/cloud_firestore.dart';
+import '../models/class_schedule.dart';
+
+/// Persists weekly periods and enforces collision rules inside a transaction.
+class ClassScheduleRepository {
+  ClassScheduleRepository({FirebaseFirestore? firestore})
+      : _db = firestore ?? FirebaseFirestore.instance;
+
+  final FirebaseFirestore _db;
+  CollectionReference<Map<String, dynamic>> get _schedules =>
+      _db.collection('class_schedules');
+
+  Stream<List<ClassSchedule>> watchSchedules() => _schedules.snapshots().map(
+        (snapshot) => snapshot.docs
+            .map((doc) => ClassSchedule.fromMap(doc.id, doc.data()))
+            .where((period) => period.active)
+            .toList()
+          ..sort((a, b) {
+            final day = a.dayOfWeek.compareTo(b.dayOfWeek);
+            if (day != 0) return day;
+            final time = a.startMinute.compareTo(b.startMinute);
+            if (time != 0) return time;
+            final cls = a.className.compareTo(b.className);
+            return cls != 0 ? cls : a.section.compareTo(b.section);
+          }),
+      );
+
+  Future<String> save(ClassSchedule period) async {
+    validate(period);
+    final ref = period.id.isEmpty ? _schedules.doc() : _schedules.doc(period.id);
+    final dayLock = _db.collection('class_schedule_day_locks')
+        .doc('weekday_${period.dayOfWeek}');
+    await _db.runTransaction((transaction) async {
+      // Every schedule write for a weekday updates the same lock document.
+      // A concurrent writer invalidates this transaction and causes its
+      // callback (including the fresh query below) to run again.
+      final lockSnapshot = await transaction.get(dayLock);
+      final existingSnapshot = await _schedules
+          .where('dayOfWeek', isEqualTo: period.dayOfWeek)
+          .get();
+      final existing = existingSnapshot.docs
+          .where((doc) => doc.id != ref.id && doc.data()['active'] == true)
+          .map((doc) => ClassSchedule.fromMap(doc.id, doc.data()));
+      final conflict = findConflict(period, existing);
+      if (conflict != null) throw StateError(conflict);
+      final revision = (lockSnapshot.data()?['revision'] as int?) ?? 0;
+      transaction.set(dayLock, {'revision': revision + 1});
+      transaction.set(ref, period.toMap());
+    });
+    return ref.id;
+  }
+
+  Future<void> deactivate(String id) =>
+      _schedules.doc(id).update({'active': false});
+
+  static void validate(ClassSchedule period) {
+    if (period.dayOfWeek < DateTime.monday ||
+        period.dayOfWeek > DateTime.sunday) {
+      throw ArgumentError('Choose a valid day of the week.');
+    }
+    if ([period.className, period.section, period.courseId, period.teacherId]
+        .any((value) => value.trim().isEmpty)) {
+      throw ArgumentError('Class, section, course and teacher are required.');
+    }
+    if (period.startMinute < 0 ||
+        period.endMinute > 1440 ||
+        period.startMinute >= period.endMinute) {
+      throw ArgumentError('End time must be later than start time.');
+    }
+    if (period.room.trim().length > 40) {
+      throw ArgumentError('Room name must be 40 characters or fewer.');
+    }
+  }
+
+  /// Half-open intervals mean adjacent periods (09:00–09:40, 09:40–10:20)
+  /// do not overlap.
+  static String? findConflict(
+    ClassSchedule candidate,
+    Iterable<ClassSchedule> existing,
+  ) {
+    for (final other in existing) {
+      if (!other.active || other.dayOfWeek != candidate.dayOfWeek) continue;
+      final overlaps = candidate.startMinute < other.endMinute &&
+          other.startMinute < candidate.endMinute;
+      if (!overlaps) continue;
+      if (candidate.className.trim() == other.className.trim() &&
+          candidate.section.trim() == other.section.trim()) {
+        return 'This class and section already has a period at ${other.timeLabel}.';
+      }
+      if (candidate.teacherId.trim() == other.teacherId.trim()) {
+        return 'This teacher is already assigned to ${other.className} '
+            '${other.section} at ${other.timeLabel}.';
+      }
+      if (candidate.room.trim().isNotEmpty &&
+          candidate.room.trim().toLowerCase() == other.room.trim().toLowerCase()) {
+        return 'Room ${candidate.room.trim()} is already booked at ${other.timeLabel}.';
+      }
+    }
+    return null;
+  }
+}
