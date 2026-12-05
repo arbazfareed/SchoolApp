@@ -140,7 +140,7 @@ class _AdminEnrollmentAssignmentScreenState extends State<AdminEnrollmentAssignm
               if (docs.isEmpty) {
                 return const Text('No active teacher accounts are available. Reactivate a teacher account or create one before assigning this course.');
               }
-              final value = docs.any((d) => d.id == _teacherId) ? _teacherId : docs.first.id;
+              final value = docs.any((d) => d.id == _teacherId) ? _teacherId : null;
               return DropdownButtonFormField<String>(
                 value: value,
                 decoration: const InputDecoration(labelText: 'Teacher'),
