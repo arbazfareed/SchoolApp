@@ -387,7 +387,8 @@ class _AdminDashboardStudentAttendanceStatisticsState
                 child: Text('Section ' + stats.name,
                     style: theme.textTheme.bodyMedium?.copyWith(fontWeight: FontWeight.w700)),
               ),
-              Text(stats.registeredStudents.toString() + ' students'),
+              Text(stats.registeredStudents.toString() + ' students · ' +
+                  stats.expectedStudents.toString() + ' enrolled'),
             ],
           ),
           const SizedBox(height: 4),
@@ -406,6 +407,9 @@ class _AdminDashboardStudentAttendanceStatisticsState
             Text('No active course enrollments in this section.',
                 style: theme.textTheme.bodySmall),
           const SizedBox(height: 5),
+          Text('Attendance rate: ' + _formatPercent(stats.attendanceRate),
+              style: theme.textTheme.bodySmall?.copyWith(fontWeight: FontWeight.w600)),
+          const SizedBox(height: 3),
           Text(
             'Present ' + stats.present.toString() + ' · Absent ' + stats.absent.toString() +
                 ' · Late ' + stats.late.toString() + ' · Excused ' + stats.excused.toString(),
