@@ -6,6 +6,7 @@ import 'package:school_system/presentation/widgets/common/Setting/settings_scree
 import 'package:school_system/presentation/widgets/common/shimmer_loader.dart';
 import 'package:school_system/presentation/screens/Student/Marks/student_marks_screen.dart';
 import 'package:school_system/presentation/screens/Student/Attendance/student_attendance_screen.dart';
+import 'package:school_system/presentation/screens/Student/Timetable/student_timetable_screen.dart';
 
 class StudentHomeTab extends StatelessWidget {
   final Function(ThemeMode)? onThemeChanged;
@@ -99,6 +100,26 @@ class StudentHomeTab extends StatelessWidget {
 
                       // Quick Stats
                       _buildQuickStats(context, theme, colorScheme),
+                      const SizedBox(height: 24),
+
+                      Card(
+                        child: ListTile(
+                          leading: const CircleAvatar(
+                            child: Icon(Icons.calendar_month_outlined),
+                          ),
+                          title: const Text('My Weekly Timetable'),
+                          subtitle: const Text('View your class periods, subjects and room details'),
+                          trailing: const Icon(Icons.chevron_right),
+                          onTap: () {
+                            Navigator.push(
+                              context,
+                              MaterialPageRoute(
+                                builder: (_) => const StudentTimetableScreen(),
+                              ),
+                            );
+                          },
+                        ),
+                      ),
                       const SizedBox(height: 24),
 
                       // Recent Activities
