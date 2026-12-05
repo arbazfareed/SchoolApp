@@ -202,3 +202,12 @@ Track verified dashboard integration gaps after the admin identity and navigatio
 - Section summaries are included within each class. Sections present in attendance records but missing from the active class registry are still represented, rather than silently omitted.
 - The report distinguishes a successful day with no attendance records from loading and permission/network errors, and provides retry. Changing the date invalidates the prior result so a slow earlier request cannot overwrite the selected date.
 - Added the composite index for `attendance_records(class, dateKey)`. Deploy `firestore.indexes.json` before relying on the new query in production. CI and emulator tests do not prove live Firebase configuration or physical-device rendering.
+
+
+## Admin dashboard — students outside active classes
+- The class-wise student overview now compares the total student document count with the sum of counts for active registered classes.
+- Any remaining records are shown in a separate **Students outside active class registry** total, so students assigned to an inactive, removed, misspelled or otherwise unregistered class are not silently omitted from the dashboard's overall accounting.
+- The count is also shown when no active classes are configured. Existing per-class section chips continue to include students whose section is not in the active section registry.
+- This is an aggregate count only; it does not guess or rewrite legacy class assignments. Admins can use the full Student List to inspect and correct those records.
+- The total and per-class counts are separate Firestore aggregate reads and are not a transactional snapshot; concurrent student edits can briefly make the displayed difference stale until refresh.
+- Flutter widget tests cover active class totals, the outside-registry count, the no-active-classes case and class-registry retry. Live Firebase data and physical-device behavior remain unverified.
