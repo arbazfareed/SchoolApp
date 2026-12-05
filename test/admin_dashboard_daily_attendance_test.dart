@@ -140,7 +140,11 @@ void main() {
     expect(find.text('Attendance outside active classes'), findsOneWidget);
     expect(find.text('2'), findsOneWidget);
     expect(find.text('View 3 student attendance records'), findsOneWidget);
-    await tester.tap(find.text('View 2 student attendance records'));
+    final outsideDetailsFinder =
+        find.text('View 2 student attendance records');
+    await tester.ensureVisible(outsideDetailsFinder);
+    await tester.pumpAndSettle();
+    await tester.tap(outsideDetailsFinder);
     await tester.pumpAndSettle();
     expect(find.text('Sara Ali'), findsOneWidget);
     expect(find.text('Student ID: outside-2'), findsOneWidget);
