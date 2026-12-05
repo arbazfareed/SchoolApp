@@ -229,8 +229,14 @@ class _ClassStudentCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final sections = counts.sectionCounts.entries.toList()
-      ..sort((a, b) => a.key.compareTo(b.key));
+    final sections = counts.sectionCounts.entries.toList();
+    final configuredSectionTotal =
+        sections.fold<int>(0, (total, section) => total + section.value);
+    final unassignedCount = counts.total - configuredSectionTotal;
+    if (unassignedCount > 0) {
+      sections.add(MapEntry('Other / unconfigured', unassignedCount));
+    }
+    sections.sort((a, b) => a.key.compareTo(b.key));
     return Card(
       margin: const EdgeInsets.only(bottom: 10),
       elevation: 0,
