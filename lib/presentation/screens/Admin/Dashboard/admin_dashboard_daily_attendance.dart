@@ -254,7 +254,7 @@ class _AdminDashboardDailyAttendanceState
       _selectedDate = DateTime(selected.year, selected.month, selected.day);
       _lastDateKey = null;
       _attendanceFuture = null;
-      _outsideCountFuture = null;
+      _outsideAttendanceFuture = null;
       _requestGeneration++;
     });
   }
