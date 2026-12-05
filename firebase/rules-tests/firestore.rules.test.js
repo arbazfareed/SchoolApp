@@ -241,15 +241,36 @@ test("class timetable and weekday lock are admin-only with validated period fiel
   }).firestore();
 
   const validPeriod = {
-    dayOfWeek: 1, class: "Grade 5", section: "A", courseId: "math",
+    dayOfWeek: 1, class: "Grade 5", section: "A", courseId: "math", courseName: "Mathematics",
     teacherId: "teacher1", startMinute: 540, endMinute: 580,
     room: "Room 2", active: true
   };
   await assertSucceeds(setDoc(doc(adminDb, "class_schedules/period-1"), validPeriod));
   await assertSucceeds(getDoc(doc(adminDb, "class_schedules/period-1")));
-  await assertFails(getDoc(doc(teacherDb, "class_schedules/period-1")));
-  await assertFails(setDoc(doc(teacherDb, "class_schedules/period-2"), validPeriod));
-  await assertFails(setDoc(doc(studentDb, "class_schedules/period-2"), validPeriod));
+  await testEnv.withSecurityRulesDisabled(async context => {
+    await setDoc(doc(context.firestore(), "class_schedules/period-2"), {
+      ...validPeriod, teacherId: "teacher2"
+    });
+  });
+  await assertSucceeds(getDoc(doc(teacherDb, "class_schedules/period-1")));
+  await assertFails(getDoc(doc(teacherDb, "class_schedules/period-2")));
+  await assertSucceeds(getDocs(query(
+    collection(teacherDb, "class_schedules"), where("teacherId", "==", "teacher1")
+  )));
+  await assertFails(getDocs(collection(teacherDb, "class_schedules")));
+  await assertFails(setDoc(doc(teacherDb, "class_schedules/period-3"), validPeriod));
+  await assertFails(setDoc(doc(studentDb, "class_schedules/period-3"), validPeriod));
+
+  await seedUser("disabledTeacher", "teacher");
+  await testEnv.withSecurityRulesDisabled(async context => {
+    await updateDoc(doc(context.firestore(), "users/disabledTeacher"), {
+      accountDisabled: true
+    });
+  });
+  const disabledTeacherDb = testEnv.authenticatedContext("disabledTeacher", {
+    email: "disabledTeacher@example.com"
+  }).firestore();
+  await assertFails(getDoc(doc(disabledTeacherDb, "class_schedules/period-1")));
   await assertFails(setDoc(doc(adminDb, "class_schedules/bad-time"), {
     ...validPeriod, startMinute: 600, endMinute: 600
   }));
