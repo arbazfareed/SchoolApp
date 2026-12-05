@@ -243,7 +243,7 @@ class _StudentReportScreenState extends State<StudentReportScreen> {
         ]),
         if (percent != null) ...[
           const SizedBox(height: 12),
-          LinearProgressIndicator(value: (percent / 100).clamp(0.0, 1.0), minHeight: 9),
+          LinearProgressIndicator(value: (percent / 100).clamp(0.0, 1.0).toDouble(), minHeight: 9),
         ],
         if (progress.latest != null)
           Padding(padding: const EdgeInsets.only(top: 10), child: Text('Latest assessment: ${progress.latest!.assessmentTitle} • ${progress.latest!.percentage.toStringAsFixed(1)}%')),
@@ -266,7 +266,7 @@ class _StudentReportScreenState extends State<StudentReportScreen> {
               Text(course.percentage == null ? 'N/A' : '${course.percentage!.toStringAsFixed(1)}%'),
             ]),
             const SizedBox(height: 5),
-            LinearProgressIndicator(value: ((course.percentage ?? 0) / 100).clamp(0.0, 1.0)),
+            LinearProgressIndicator(value: ((course.percentage ?? 0) / 100).clamp(0.0, 1.0).toDouble()),
             Text('${course.records.length} assessment(s) • ${course.earnedScore.toStringAsFixed(1)} / ${course.possibleScore.toStringAsFixed(1)}'),
           ]),
         )),
