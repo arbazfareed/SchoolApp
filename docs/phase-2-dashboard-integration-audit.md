@@ -362,3 +362,9 @@ Track verified dashboard integration gaps after the admin identity and navigatio
 - If no enabled teacher accounts remain, the screen explains that an administrator must reactivate or create a teacher account before making an assignment; it no longer offers a disabled account as a selectable teacher.
 - This is a client-side picker safeguard. Existing assignment records are not changed, and Firestore Rules enforcement of assignment creation against disabled profiles remains a separate security-hardening task.
 - CI and source tests are required; live Firebase data and physical-device behavior remain unverified.
+
+## Firestore Rules — require an enabled teacher for assignments
+- `course_assignments` create and update operations now require the referenced `users/{teacherId}` profile to exist, have `role == teacher`, and not have `accountDisabled == true`.
+- Legacy teacher profiles without an `accountDisabled` field remain eligible, matching the existing teacher access policy. Missing profiles, student/admin profiles, and disabled teacher profiles are rejected by Rules even when a client bypasses the UI.
+- Rules emulator tests cover valid legacy-compatible teacher profiles, disabled teachers, wrong-role profiles, missing profiles, and an assignment update after the teacher is disabled.
+- Deploy the updated Firestore Rules before production use. CI tests do not verify the deployed production Rules or live Firebase data.
