@@ -248,3 +248,12 @@ Track verified dashboard integration gaps after the admin identity and navigatio
 - Existing section-level refresh and retry actions remain available; the dashboard-wide action does not reset the selected attendance date or change filters/navigation.
 - Added widget regressions proving that the shared refresh signal triggers new overview queries, class/section student counts and outside-registry counts, and selected-date attendance summaries and outside-class counts.
 - This remains a manual on-demand refresh. It does not make aggregate queries real-time or provide a transactional cross-section snapshot. Live Firebase data and physical-device behavior remain unverified.
+
+
+## Admin dashboard — student-level daily attendance details
+- Each active class card in **Daily attendance by class** can now be expanded to inspect the individual attendance records contributing to that selected date's class totals.
+- The expanded rows show student document ID, section, course ID and attendance status; this avoids presenting class totals without a way to inspect their underlying records.
+- The detail rows use the same parsed records already loaded for the class summary, so expanding a card does not issue additional Firestore reads.
+- Empty classes with no attendance records do not show an empty detail control. This is a read-only view and does not change attendance.
+- CI/widget tests cover expanding a class and displaying its student-level statuses. Student names are not shown because attendance records currently contain student IDs and resolving names would require an additional student lookup.
+- Live Firebase permissions/data and physical-device rendering remain unverified.

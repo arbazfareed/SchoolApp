@@ -9,9 +9,11 @@ import 'package:school_system/data/repositories/class_registry_repository.dart';
 class AdminClassDailyAttendance {
   final AttendanceReportSummary summary;
   final Map<String, AttendanceReportSummary> sectionSummaries;
+  final List<AttendanceRecord> records;
 
   AdminClassDailyAttendance({required Iterable<AttendanceRecord> records})
-      : summary = AttendanceReportSummary(records),
+      : records = List<AttendanceRecord>.unmodifiable(records),
+        summary = AttendanceReportSummary(records),
         sectionSummaries = _summarizeSections(records);
 
   static Map<String, AttendanceReportSummary> _summarizeSections(
@@ -435,6 +437,32 @@ class _DailyClassAttendanceCard extends StatelessWidget {
                   ]),
                 );
               }),
+            ],
+            if (data.records.isNotEmpty) ...[
+              const Divider(height: 20),
+              ExpansionTile(
+                tilePadding: EdgeInsets.zero,
+                childrenPadding: EdgeInsets.zero,
+                title: Text(
+                  'View ' + data.records.length.toString() + ' student attendance records',
+                  style: theme.textTheme.labelLarge,
+                ),
+                children: data.records.map((record) => ListTile(
+                  dense: true,
+                  contentPadding: EdgeInsets.zero,
+                  title: Text('Student ID: ' + record.studentId),
+                  subtitle: Text(record.section + ' • ' + record.courseId),
+                  trailing: Text(
+                    record.status.name.toUpperCase(),
+                    style: theme.textTheme.labelMedium?.copyWith(
+                      fontWeight: FontWeight.w700,
+                      color: record.status == AttendanceStatus.absent
+                          ? theme.colorScheme.error
+                          : theme.colorScheme.onSurface,
+                    ),
+                  ),
+                )).toList(),
+              ),
             ],
           ],
         ),
