@@ -64,18 +64,19 @@ class FirestoreAdminDashboardDailyAttendanceSource
     required String dateKey,
     required Map<String, AdminClassDailyAttendance> summaries,
   }) async {
-    final total = await _firestore
+    final activeClassNames = summaries.keys.toSet();
+    final snapshot = await _firestore
         .collection('attendance_records')
         .where('dateKey', isEqualTo: dateKey)
-        .count()
         .get();
-    final activeClassTotal = summaries.values.fold<int>(
-      0,
-      (count, item) => count + item.summary.total,
-    );
-    return ((total.count ?? 0) - activeClassTotal)
-        .clamp(0, 1 << 31)
-        .toInt();
+    var outsideCount = 0;
+    for (final document in snapshot.docs) {
+      final record = AttendanceRecord.tryFromFirestore(document);
+      if (record != null && !activeClassNames.contains(record.className)) {
+        outsideCount++;
+      }
+    }
+    return outsideCount;
   }
 
   @override
