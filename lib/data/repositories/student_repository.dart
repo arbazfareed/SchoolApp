@@ -35,7 +35,9 @@ class StudentRepository {
     final hasMore = snapshot.docs.length > pageSize;
     final pageDocs = snapshot.docs.take(pageSize).toList(growable: false);
     final students = pageDocs.map(StudentDataModel.fromFirestore).toList(growable: false);
-    if (startAfter == null && !hasMore) _cacheStudents(students);
+    if (startAfter == null && !hasMore && normalizedClass == null) {
+      _cacheStudents(students);
+    }
     return StudentPage(
       students: students,
       lastDocument: pageDocs.isEmpty ? startAfter : pageDocs.last,
