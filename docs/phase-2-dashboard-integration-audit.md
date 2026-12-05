@@ -220,3 +220,10 @@ Track verified dashboard integration gaps after the admin identity and navigatio
 - The overview continues to show active-class totals and section breakdowns separately; this addition does not rewrite or reassign historical attendance.
 - The date query reads attendance documents for that day to classify their class names. Large daily datasets may therefore require a future server-side aggregation strategy.
 - Widget tests cover active-class summaries with outside-registry attendance and the no-active-classes case. Live Firebase and physical-device behavior remain unverified.
+
+
+## Admin dashboard — refresh class-wise student counts
+- The Students by class section now has an explicit refresh action so administrators can reload class totals, section totals and the outside-active-class count after student records are added, edited or reassigned.
+- Refresh recreates the class-registry subscription and invalidates both aggregate count futures, ensuring the displayed figures are fetched again instead of reusing cached results.
+- A widget regression verifies that the refresh action triggers a new registry subscription and reloads both count sources.
+- The refresh is a manual on-demand reload; it does not claim that Firestore aggregate count queries are real-time listeners. Live Firebase data and physical-device behavior remain unverified.
