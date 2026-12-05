@@ -443,7 +443,7 @@ class _AdminDashboardStudentAttendanceStatisticsState
         ),
         const SizedBox(height: 5),
         LinearProgressIndicator(
-          value: value == null ? 0 : (value / 100).clamp(0, 1),
+          value: value == null ? 0 : (value / 100).clamp(0, 1).toDouble(),
           minHeight: 6,
         ),
         const SizedBox(height: 4),
