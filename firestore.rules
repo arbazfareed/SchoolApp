@@ -49,6 +49,11 @@ service cloud.firestore {
         && request.resource.data.fullName is string;
       allow delete: if isAdmin();
     }
+    function linkedStudentOwnsAttendance(studentId) {
+      let linkPath = /databases/$(database)/documents/student_auth_links/$(request.auth.uid);
+      return isStudent() && exists(linkPath)
+        && get(linkPath).data.studentId == studentId;
+    }
     function validStudent(data) {
       return data.keys().hasOnly(['fullName', 'email', 'rollNumber', 'class', 'section', 'attendancePercent', 'additionalData', 'createdAt', 'lastUpdated'])
         && data.keys().hasAll(['fullName', 'email', 'rollNumber', 'class', 'section', 'attendancePercent', 'createdAt'])
@@ -176,11 +181,6 @@ service cloud.firestore {
         && (!('note' in data) || data.note == null || (data.note is string && data.note.size()<=500));
     }
     function attendanceRecordId(data) { return data.studentId + '_' + data.courseId + '_' + data.dateKey; }
-    function linkedStudentOwnsAttendance(studentId) {
-      let linkPath = /databases/$(database)/documents/student_auth_links/$(request.auth.uid);
-      return isStudent() && exists(linkPath)
-        && get(linkPath).data.studentId == studentId;
-    }
     function activeEnrollment(data) {
       let enrollmentPath = /databases/$(database)/documents/enrollments/$(data.studentId + '_' + data.courseId);
       return exists(enrollmentPath) && get(enrollmentPath).data.studentId == data.studentId
