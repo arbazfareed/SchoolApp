@@ -117,4 +117,30 @@ void main() {
     expect(find.text('5'), findsOneWidget);
     expect(find.text('Overview data could not be loaded.'), findsNothing);
   });
+
+  testWidgets('dashboard refresh signal reloads school overview', (tester) async {
+    final signal = ValueNotifier<int>(0);
+    final source = _FakeStatsSource([
+      () async => const AdminDashboardStats(studentCount: 10, teacherCount: 2),
+      () async => const AdminDashboardStats(studentCount: 14, teacherCount: 4),
+    ]);
+
+    await tester.pumpWidget(MaterialApp(
+      home: Scaffold(
+        body: AdminDashboardOverview(source: source, refreshSignal: signal),
+      ),
+    ));
+    await tester.pumpAndSettle();
+    expect(source.calls, 1);
+
+    signal.value++;
+    await tester.pumpAndSettle();
+
+    expect(source.calls, 2);
+    expect(find.text('14'), findsOneWidget);
+    expect(find.text('4'), findsOneWidget);
+    await tester.pumpWidget(const SizedBox.shrink());
+    signal.dispose();
+  });
+
 }
