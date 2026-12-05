@@ -115,13 +115,13 @@ class _TeacherTimetableScreenState extends State<TeacherTimetableScreen> {
       child: ExpansionTile(
         initiallyExpanded: day == DateTime.now().weekday,
         title: Text(label, style: const TextStyle(fontWeight: FontWeight.w600)),
-        subtitle: Text('\${periods.length} \${periods.length == 1 ? 'period' : 'periods'}'),
+        subtitle: Text('${periods.length} ${periods.length == 1 ? 'period' : 'periods'}'),
         children: periods.isEmpty
             ? const [ListTile(title: Text('No periods scheduled'))]
             : periods.map((period) => ListTile(
                 leading: const Icon(Icons.schedule_outlined),
                 title: Text(period.courseName.isEmpty ? period.courseId : period.courseName),
-                subtitle: Text('\${period.className} • Section \${period.section}\${period.room.trim().isEmpty ? '' : ' • \${period.room}'}'),
+                subtitle: Text('${period.className} • Section ${period.section}${period.room.trim().isEmpty ? '' : ' • ${period.room}'}'),
                 trailing: Text(period.timeLabel, textAlign: TextAlign.end),
               )).toList(),
       ),
