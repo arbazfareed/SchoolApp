@@ -25,6 +25,32 @@ class ClassScheduleRepository {
           }),
       );
 
+  /// Teachers can only request periods assigned to their authenticated UID.
+  /// Firestore Rules enforce the same teacherId constraint server-side.
+  Stream<List<ClassSchedule>> watchTeacherSchedules(String teacherId) {
+    final normalizedId = teacherId.trim();
+    if (normalizedId.isEmpty) {
+      return Stream.error(ArgumentError('A teacher account is required.'));
+    }
+    return _schedules
+        .where('teacherId', isEqualTo: normalizedId)
+        .snapshots()
+        .map((snapshot) => snapshot.docs
+            .map((doc) => ClassSchedule.fromMap(doc.id, doc.data()))
+            .where((period) => period.active)
+            .toList()
+          ..sort(_comparePeriods));
+  }
+
+  static int _comparePeriods(ClassSchedule a, ClassSchedule b) {
+    final day = a.dayOfWeek.compareTo(b.dayOfWeek);
+    if (day != 0) return day;
+    final time = a.startMinute.compareTo(b.startMinute);
+    if (time != 0) return time;
+    final cls = a.className.compareTo(b.className);
+    return cls != 0 ? cls : a.section.compareTo(b.section);
+  }
+
   Future<String> save(ClassSchedule period) async {
     validate(period);
     final ref = period.id.isEmpty ? _schedules.doc() : _schedules.doc(period.id);
