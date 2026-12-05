@@ -227,3 +227,10 @@ Track verified dashboard integration gaps after the admin identity and navigatio
 - Refresh recreates the class-registry subscription and invalidates both aggregate count futures, ensuring the displayed figures are fetched again instead of reusing cached results.
 - A widget regression verifies that the refresh action triggers a new registry subscription and reloads both count sources.
 - The refresh is a manual on-demand reload; it does not claim that Firestore aggregate count queries are real-time listeners. Live Firebase data and physical-device behavior remain unverified.
+
+
+## Admin dashboard — refresh date-wise class attendance
+- The Daily attendance by class section now provides a manual refresh action.
+- Refresh invalidates the selected-date class summaries and outside-active-class attendance count, then recreates the class-registry stream so the full date-wise view is loaded again.
+- A widget regression verifies that the class registry, per-class attendance query and outside-class count are all requested again after refresh.
+- This is an on-demand refresh, not a real-time listener or a transactional snapshot. Live Firebase data and physical-device behavior remain unverified.

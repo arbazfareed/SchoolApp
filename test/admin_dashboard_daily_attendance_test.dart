@@ -73,7 +73,10 @@ void main() {
           status: AttendanceStatus.excused),
     ];
     final source = _FakeDailyAttendanceSource(
-      [Stream.value({'Grade 1': ['A', 'B'], 'Grade 2': ['C']})],
+      [
+        Stream.value({'Grade 1': ['A', 'B'], 'Grade 2': ['C']}),
+        Stream.value({'Grade 1': ['A', 'B'], 'Grade 2': ['C']}),
+      ],
       {
         'Grade 1': AdminClassDailyAttendance(
           records: records.where((r) => r.className == 'Grade 1'),
@@ -103,6 +106,45 @@ void main() {
     expect(find.text('2'), findsOneWidget);
     expect(source.outsideCountCalls, 1);
     expect(source.lastDateKey, AttendanceRecord.dateKeyFor(DateTime.now()));
+  });
+
+
+  testWidgets('refresh reloads class attendance and outside-class count',
+      (tester) async {
+    final source = _FakeDailyAttendanceSource(
+      [
+        Stream.value({'Grade 1': ['A']}),
+        Stream.value({'Grade 1': ['A']}),
+      ],
+      {
+        'Grade 1': AdminClassDailyAttendance(
+          records: [
+            _record(studentId: 's1', className: 'Grade 1', section: 'A',
+                status: AttendanceStatus.present),
+          ],
+        ),
+      },
+      outsideCount: 3,
+    );
+
+    await tester.pumpWidget(MaterialApp(
+      home: Scaffold(body: AdminDashboardDailyAttendance(source: source)),
+    ));
+    await tester.pumpAndSettle();
+
+    expect(source.watchCalls, 1);
+    expect(source.loadCalls, 1);
+    expect(source.outsideCountCalls, 1);
+
+    await tester.tap(find.byTooltip('Refresh daily attendance'));
+    await tester.pumpAndSettle();
+
+    expect(source.watchCalls, 2);
+    expect(source.loadCalls, 2);
+    expect(source.outsideCountCalls, 2);
+    expect(find.text('Attendance outside active classes'), findsOneWidget);
+    expect(find.text('3'), findsOneWidget);
+    expect(find.text('Grade 1'), findsOneWidget);
   });
 
   testWidgets('distinguishes a day with no attendance records',
