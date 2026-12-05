@@ -234,3 +234,10 @@ Track verified dashboard integration gaps after the admin identity and navigatio
 - Refresh invalidates the selected-date class summaries and outside-active-class attendance count, then recreates the class-registry stream so the full date-wise view is loaded again.
 - A widget regression verifies that the class registry, per-class attendance query and outside-class count are all requested again after refresh.
 - This is an on-demand refresh, not a real-time listener or a transactional snapshot. Live Firebase data and physical-device behavior remain unverified.
+
+
+## Admin dashboard — refresh School Overview metrics
+- The School overview section now exposes a manual refresh action for the student and teacher aggregate counts.
+- Refresh starts a new pair of aggregate reads and displays the loading state while the new values are fetched; read failures continue to show the existing retryable error state rather than zero counts.
+- A widget regression verifies that both counts are fetched again and that refreshed values replace the previous values.
+- This is a manual refresh, not a real-time listener or a transactional snapshot. Live Firebase data and physical-device behavior remain unverified.

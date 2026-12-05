@@ -63,6 +63,36 @@ void main() {
     expect(find.text('Overview data could not be loaded.'), findsNothing);
   });
 
+
+  testWidgets('refresh reloads both school overview counts', (tester) async {
+    final source = _FakeStatsSource([
+      () async => const AdminDashboardStats(
+            studentCount: 12,
+            teacherCount: 3,
+          ),
+      () async => const AdminDashboardStats(
+            studentCount: 18,
+            teacherCount: 4,
+          ),
+    ]);
+
+    await tester.pumpWidget(buildSubject(source));
+    await tester.pumpAndSettle();
+
+    expect(source.calls, 1);
+    expect(find.text('12'), findsOneWidget);
+    expect(find.text('3'), findsOneWidget);
+
+    await tester.tap(find.byTooltip('Refresh school overview'));
+    await tester.pumpAndSettle();
+
+    expect(source.calls, 2);
+    expect(find.text('18'), findsOneWidget);
+    expect(find.text('4'), findsOneWidget);
+    expect(find.text('12'), findsNothing);
+    expect(find.text('3'), findsNothing);
+  });
+
   testWidgets('shows read errors and retries the overview query',
       (tester) async {
     final source = _FakeStatsSource([
