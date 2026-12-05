@@ -126,8 +126,11 @@ class _TeacherDashboardState extends State<TeacherDashboard> {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      // Upcoming Classes Section
-                      UpcomingClassesSection(isLoading: _isLoading),
+                      // Teacher's live timetable shortcut
+                      TeacherTimetableShortcut(
+                        isLoading: _isLoading,
+                        onTap: () => Navigator.pushNamed(context, AppRoutes.teacherTimetable),
+                      ),
                       const SizedBox(height: 24),
 
                       // Recent Assignments Section
