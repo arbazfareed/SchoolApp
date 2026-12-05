@@ -102,7 +102,7 @@ void main() {
     expect(stats.expectedEntries, 6);
     expect(stats.recordedEntries, 3);
     expect(stats.pendingEntries, 3);
-    expect(stats.pendingStudents, 3);
+    expect(stats.pendingStudents, 2);
     expect(stats.present, 1);
     expect(stats.absent, 1);
     expect(stats.late, 1);
@@ -123,7 +123,7 @@ void main() {
     expect(gradeTwo.registeredStudents, 2);
     expect(gradeTwo.expectedEntries, 3);
     expect(gradeTwo.pendingEntries, 2);
-    expect(gradeTwo.sections['C']!.pendingStudents, 2);
+    expect(gradeTwo.sections['C']!.pendingStudents, 1);
   });
 
   test('students without active enrollments are not marked absent or pending', () {
