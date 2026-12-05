@@ -33,6 +33,10 @@ abstract class AdminDashboardDailyAttendanceSource {
     required String dateKey,
     required Iterable<String> classNames,
   });
+  Future<int> loadOutsideActiveClassCount({
+    required String dateKey,
+    required Map<String, AdminClassDailyAttendance> summaries,
+  });
 }
 
 class FirestoreAdminDashboardDailyAttendanceSource
@@ -41,17 +45,38 @@ class FirestoreAdminDashboardDailyAttendanceSource
     FirebaseFirestore? firestore,
     ClassRegistryRepository? classRegistryRepository,
     AttendanceRepository? attendanceRepository,
-  })  : _classes = classRegistryRepository ??
+  })  : _firestore = firestore ?? FirebaseFirestore.instance,
+        _classes = classRegistryRepository ??
             ClassRegistryRepository(firestore: firestore ?? FirebaseFirestore.instance),
         _attendance = attendanceRepository ??
             AttendanceRepository(firestore: firestore ?? FirebaseFirestore.instance);
 
+  final FirebaseFirestore _firestore;
   final ClassRegistryRepository _classes;
   final AttendanceRepository _attendance;
 
   @override
   Stream<Map<String, List<String>>> watchClasses() =>
       _classes.watchActiveClasses();
+
+  @override
+  Future<int> loadOutsideActiveClassCount({
+    required String dateKey,
+    required Map<String, AdminClassDailyAttendance> summaries,
+  }) async {
+    final total = await _firestore
+        .collection('attendance_records')
+        .where('dateKey', isEqualTo: dateKey)
+        .count()
+        .get();
+    final activeClassTotal = summaries.values.fold<int>(
+      0,
+      (count, item) => count + item.summary.total,
+    );
+    return ((total.count ?? 0) - activeClassTotal)
+        .clamp(0, 1 << 31)
+        .toInt();
+  }
 
   @override
   Future<Map<String, AdminClassDailyAttendance>> loadForDate({
@@ -86,6 +111,7 @@ class _AdminDashboardDailyAttendanceState
   Map<String, List<String>>? _lastClasses;
   String? _lastDateKey;
   Future<Map<String, AdminClassDailyAttendance>>? _attendanceFuture;
+  Future<int>? _outsideCountFuture;
   int _requestGeneration = 0;
 
   String get _dateKey => AttendanceRecord.dateKeyFor(_selectedDate);
@@ -103,6 +129,7 @@ class _AdminDashboardDailyAttendanceState
       _lastClasses = null;
       _lastDateKey = null;
       _attendanceFuture = null;
+      _outsideCountFuture = null;
       _classesStream = _source.watchClasses();
     });
   }
@@ -141,9 +168,17 @@ class _AdminDashboardDailyAttendanceState
       _selectedDate = DateTime(selected.year, selected.month, selected.day);
       _lastDateKey = null;
       _attendanceFuture = null;
+      _outsideCountFuture = null;
       _requestGeneration++;
     });
   }
+
+  Future<int> _outsideCountFor(
+    Map<String, AdminClassDailyAttendance> summaries,
+  ) => _outsideCountFuture ??= _source.loadOutsideActiveClassCount(
+        dateKey: _dateKey,
+        summaries: summaries,
+      );
 
   @override
   Widget build(BuildContext context) {
@@ -182,8 +217,33 @@ class _AdminDashboardDailyAttendanceState
             final classes =
                 classesSnapshot.data ?? const <String, List<String>>{};
             if (classes.isEmpty) {
-              return const _AttendanceMessage(
-                message: 'No active classes are configured yet.',
+              return FutureBuilder<int>(
+                future: _outsideCountFuture ??= _source.loadOutsideActiveClassCount(
+                  dateKey: _dateKey,
+                  summaries: const {},
+                ),
+                builder: (context, outsideSnapshot) {
+                  if (outsideSnapshot.hasError) {
+                    return _AttendanceMessage(
+                      message: 'Attendance outside active classes could not be counted.',
+                      action: _retry,
+                    );
+                  }
+                  if (outsideSnapshot.connectionState != ConnectionState.done) {
+                    return const Center(child: CircularProgressIndicator());
+                  }
+                  return Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      const _AttendanceMessage(
+                        message: 'No active classes are configured yet.',
+                      ),
+                      _OutsideClassAttendanceCard(
+                        count: outsideSnapshot.data ?? 0,
+                      ),
+                    ],
+                  );
+                },
               );
             }
             return FutureBuilder<Map<String, AdminClassDailyAttendance>>(
@@ -209,22 +269,43 @@ class _AdminDashboardDailyAttendanceState
                   );
                 }
                 final names = classes.keys.toList()..sort(_compareClassNames);
-                final recorded = summaries.values.fold<int>(
-                    0, (total, item) => total + item.summary.total);
-                if (recorded == 0) {
-                  return _AttendanceMessage(
-                    message: 'No attendance has been recorded for ' + _dateKey + '.',
-                  );
-                }
-                return Column(
-                  children: names.map((className) {
-                    final data = summaries[className];
-                    if (data == null) return const SizedBox.shrink();
-                    return _DailyClassAttendanceCard(
-                      className: className,
-                      data: data,
+                return FutureBuilder<int>(
+                  future: _outsideCountFor(summaries),
+                  builder: (context, outsideSnapshot) {
+                    if (outsideSnapshot.hasError) {
+                      return _AttendanceMessage(
+                        message: 'Attendance outside active classes could not be counted.',
+                        action: _retry,
+                      );
+                    }
+                    if (outsideSnapshot.connectionState != ConnectionState.done) {
+                      return const Center(child: CircularProgressIndicator());
+                    }
+                    final recorded = summaries.values.fold<int>(
+                      0,
+                      (total, item) => total + item.summary.total,
                     );
-                  }).toList(),
+                    final outsideCount = outsideSnapshot.data ?? 0;
+                    if (recorded == 0 && outsideCount == 0) {
+                      return _AttendanceMessage(
+                        message: 'No attendance has been recorded for ' + _dateKey + '.',
+                      );
+                    }
+                    return Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        ...names.map((className) {
+                          final data = summaries[className];
+                          if (data == null) return const SizedBox.shrink();
+                          return _DailyClassAttendanceCard(
+                            className: className,
+                            data: data,
+                          );
+                        }),
+                        _OutsideClassAttendanceCard(count: outsideCount),
+                      ],
+                    );
+                  },
                 );
               },
             );
@@ -358,6 +439,43 @@ class _AttendanceMessage extends StatelessWidget {
         if (action != null)
           TextButton(onPressed: action, child: const Text('Retry')),
       ]),
+    );
+  }
+}
+
+class _OutsideClassAttendanceCard extends StatelessWidget {
+  final int count;
+
+  const _OutsideClassAttendanceCard({required this.count});
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return Card(
+      margin: const EdgeInsets.only(bottom: 10),
+      elevation: 0,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(16),
+        side: BorderSide(color: theme.dividerColor.withOpacity(.35)),
+      ),
+      child: Padding(
+        padding: const EdgeInsets.all(14),
+        child: Row(
+          children: [
+            Icon(Icons.info_outline, color: theme.colorScheme.secondary),
+            const SizedBox(width: 12),
+            const Expanded(
+              child: Text('Attendance outside active classes'),
+            ),
+            Text(
+              count.toString(),
+              style: theme.textTheme.titleLarge?.copyWith(
+                fontWeight: FontWeight.w800,
+              ),
+            ),
+          ],
+        ),
+      ),
     );
   }
 }
