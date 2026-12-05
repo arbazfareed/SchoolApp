@@ -340,3 +340,11 @@ Track verified dashboard integration gaps after the admin identity and navigatio
 - Added Rules emulator coverage for linked and unlinked students, own and other class/section records, constrained timetable queries and unfiltered-query denial. Added widget tests for populated, empty and error states.
 - Existing students must already have an admin-managed `student_auth_links/{authUid}` mapping. If a student sees the unlinked-account message, an administrator must link the correct school student record first.
 - Deploy the updated Firestore Rules before production use. CI and source tests do not verify live Firebase data or physical-device behavior.
+
+
+## Admin timetable period editing
+- Existing active timetable periods now expose an **Edit period** action alongside removal.
+- The edit dialog is prefilled with the saved weekday, class/section, course, teacher, start/end time and room. Saving writes to the existing schedule document ID rather than creating a duplicate.
+- Edits reuse the repository's validation and weekday transaction/conflict checks, excluding the period being edited from its own collision scan. Conflicts with another period for the same class/section, teacher or room remain blocked; adjacent periods remain allowed.
+- If a previously selected class, course or teacher is no longer in the active picker results, the current assignment remains visible as a legacy/current option rather than silently changing it. Existing sections missing from the active registry are likewise preserved while editing.
+- CI and source tests are required. This does not verify production Firestore Rules, live timetable records or physical-device interaction.
