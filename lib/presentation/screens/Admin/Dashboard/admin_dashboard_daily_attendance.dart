@@ -184,9 +184,10 @@ class _AdminDashboardDailyAttendanceState
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
+    return SingleChildScrollView(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
         Text('Daily attendance by class',
             style: theme.textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w700)),
         const SizedBox(height: 4),
@@ -312,7 +313,8 @@ class _AdminDashboardDailyAttendanceState
             );
           },
         ),
-      ],
+        ],
+      ),
     );
   }
 
