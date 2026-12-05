@@ -42,8 +42,9 @@ class FirestoreAdminDashboardStatsSource implements AdminDashboardStatsSource {
 
 class AdminDashboardOverview extends StatefulWidget {
   final AdminDashboardStatsSource? source;
+  final ValueListenable<int>? refreshSignal;
 
-  const AdminDashboardOverview({super.key, this.source});
+  const AdminDashboardOverview({super.key, this.source, this.refreshSignal});
 
   @override
   State<AdminDashboardOverview> createState() => _AdminDashboardOverviewState();
@@ -58,15 +59,30 @@ class _AdminDashboardOverviewState extends State<AdminDashboardOverview> {
     super.initState();
     _source = widget.source ?? FirestoreAdminDashboardStatsSource();
     _statsFuture = _source.load();
+    widget.refreshSignal?.addListener(_handleDashboardRefresh);
   }
 
   @override
   void didUpdateWidget(covariant AdminDashboardOverview oldWidget) {
     super.didUpdateWidget(oldWidget);
+    if (oldWidget.refreshSignal != widget.refreshSignal) {
+      oldWidget.refreshSignal?.removeListener(_handleDashboardRefresh);
+      widget.refreshSignal?.addListener(_handleDashboardRefresh);
+    }
     if (oldWidget.source != widget.source && widget.source != null) {
       _source = widget.source!;
       _refresh();
     }
+  }
+
+  void _handleDashboardRefresh() {
+    if (mounted) _refresh();
+  }
+
+  @override
+  void dispose() {
+    widget.refreshSignal?.removeListener(_handleDashboardRefresh);
+    super.dispose();
   }
 
   void _refresh() {
