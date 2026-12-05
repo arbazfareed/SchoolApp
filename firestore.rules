@@ -141,9 +141,9 @@ service cloud.firestore {
         && data.active is bool;
     }
     match /class_schedules/{scheduleId} {
-      allow read, create, update, delete: if isAdmin()
-        && (request.method == 'get' || request.method == 'list'
-          || validClassSchedule(request.resource.data));
+      allow read: if isAdmin();
+      allow create, update: if isAdmin() && validClassSchedule(request.resource.data);
+      allow delete: if isAdmin();
     }
     match /class_schedule_day_locks/{lockId} {
       allow read: if isAdmin();
