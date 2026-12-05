@@ -60,6 +60,31 @@ AttendanceRecord _record({
 }
 
 void main() {
+  test('student name lookup failure falls back without failing attendance', () async {
+    final records = [
+      _record(
+        studentId: 'student-legacy',
+        className: 'Grade 1',
+        section: 'A',
+        status: AttendanceStatus.present,
+      ),
+    ];
+
+    final names = await loadStudentNamesOrEmpty(
+      records: records,
+      load: (_) async => throw StateError('permission-denied'),
+    );
+
+    expect(names, isEmpty);
+    final attendance = AdminClassDailyAttendance(
+      records: records,
+      studentNames: names,
+    );
+    expect(attendance.summary.present, 1);
+    expect(attendance.records.single.studentId, 'student-legacy');
+  });
+
+
   testWidgets('shows date-wise totals and section summaries by class',
       (tester) async {
     final records = [
