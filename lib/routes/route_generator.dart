@@ -12,6 +12,7 @@ import 'package:school_system/presentation/screens/Auth/login_screen.dart';
 import 'package:school_system/presentation/screens/Auth/signup_screen.dart';
 import 'package:school_system/presentation/screens/Dashboard/dashboard_screen.dart';
 import 'package:school_system/presentation/screens/Teacher/Announcements/teacher_announcements_screen.dart';
+import 'package:school_system/presentation/screens/Teacher/Timetable/teacher_timetable_screen.dart';
 import 'package:school_system/presentation/widgets/common/Setting/settings_screen.dart';
 import 'package:school_system/presentation/widgets/common/auth_wrapper.dart';
 
@@ -134,6 +135,9 @@ class RouteGenerator {
         return MaterialPageRoute(
           builder: (_) => StudentProfileScreen(onThemeChanged: onThemeChanged),
         );
+
+      case AppRoutes.teacherTimetable:
+        return MaterialPageRoute(builder: (_) => const TeacherTimetableScreen());
 
       case AppRoutes.teacherAnnouncements:
         return MaterialPageRoute(
