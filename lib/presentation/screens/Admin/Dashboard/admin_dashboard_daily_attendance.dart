@@ -55,7 +55,7 @@ abstract class AdminDashboardDailyAttendanceSource {
     required String dateKey,
     required Iterable<String> classNames,
   });
-  Future<int> loadOutsideActiveClassCount({
+  Future<AdminClassDailyAttendance> loadOutsideActiveClassAttendance({
     required String dateKey,
     required Map<String, AdminClassDailyAttendance> summaries,
   });
@@ -82,7 +82,7 @@ class FirestoreAdminDashboardDailyAttendanceSource
       _classes.watchActiveClasses();
 
   @override
-  Future<int> loadOutsideActiveClassCount({
+  Future<AdminClassDailyAttendance> loadOutsideActiveClassAttendance({
     required String dateKey,
     required Map<String, AdminClassDailyAttendance> summaries,
   }) async {
@@ -91,14 +91,21 @@ class FirestoreAdminDashboardDailyAttendanceSource
         .collection('attendance_records')
         .where('dateKey', isEqualTo: dateKey)
         .get();
-    var outsideCount = 0;
+    final outsideRecords = <AttendanceRecord>[];
     for (final document in snapshot.docs) {
       final record = AttendanceRecord.tryFromFirestore(document);
       if (record != null && !activeClassNames.contains(record.className)) {
-        outsideCount++;
+        outsideRecords.add(record);
       }
     }
-    return outsideCount;
+    final studentNames = await loadStudentNamesOrEmpty(
+      records: outsideRecords,
+      load: _loadStudentNames,
+    );
+    return AdminClassDailyAttendance(
+      records: outsideRecords,
+      studentNames: studentNames,
+    );
   }
 
   @override
@@ -170,7 +177,7 @@ class _AdminDashboardDailyAttendanceState
   Map<String, List<String>>? _lastClasses;
   String? _lastDateKey;
   Future<Map<String, AdminClassDailyAttendance>>? _attendanceFuture;
-  Future<int>? _outsideCountFuture;
+  Future<AdminClassDailyAttendance>? _outsideAttendanceFuture;
   int _requestGeneration = 0;
 
   String get _dateKey => AttendanceRecord.dateKeyFor(_selectedDate);
@@ -208,7 +215,7 @@ class _AdminDashboardDailyAttendanceState
       _lastClasses = null;
       _lastDateKey = null;
       _attendanceFuture = null;
-      _outsideCountFuture = null;
+      _outsideAttendanceFuture = null;
       _classesStream = _source.watchClasses();
     });
   }
@@ -252,9 +259,9 @@ class _AdminDashboardDailyAttendanceState
     });
   }
 
-  Future<int> _outsideCountFor(
+  Future<AdminClassDailyAttendance> _outsideAttendanceFor(
     Map<String, AdminClassDailyAttendance> summaries,
-  ) => _outsideCountFuture ??= _source.loadOutsideActiveClassCount(
+  ) => _outsideAttendanceFuture ??= _source.loadOutsideActiveClassAttendance(
         dateKey: _dateKey,
         summaries: summaries,
       );
@@ -309,15 +316,15 @@ class _AdminDashboardDailyAttendanceState
             final classes =
                 classesSnapshot.data ?? const <String, List<String>>{};
             if (classes.isEmpty) {
-              return FutureBuilder<int>(
-                future: _outsideCountFuture ??= _source.loadOutsideActiveClassCount(
+              return FutureBuilder<AdminClassDailyAttendance>(
+                future: _outsideAttendanceFuture ??= _source.loadOutsideActiveClassAttendance(
                   dateKey: _dateKey,
                   summaries: const {},
                 ),
                 builder: (context, outsideSnapshot) {
                   if (outsideSnapshot.hasError) {
                     return _AttendanceMessage(
-                      message: 'Attendance outside active classes could not be counted.',
+                      message: 'Attendance outside active classes could not be loaded.',
                       action: _retry,
                     );
                   }
@@ -331,7 +338,7 @@ class _AdminDashboardDailyAttendanceState
                         message: 'No active classes are configured yet.',
                       ),
                       _OutsideClassAttendanceCard(
-                        count: outsideSnapshot.data ?? 0,
+                        data: outsideSnapshot.data ?? AdminClassDailyAttendance(records: const []),
                       ),
                     ],
                   );
@@ -361,8 +368,8 @@ class _AdminDashboardDailyAttendanceState
                   );
                 }
                 final names = classes.keys.toList()..sort(_compareClassNames);
-                return FutureBuilder<int>(
-                  future: _outsideCountFor(summaries),
+                return FutureBuilder<AdminClassDailyAttendance>(
+                  future: _outsideAttendanceFor(summaries),
                   builder: (context, outsideSnapshot) {
                     if (outsideSnapshot.hasError) {
                       return _AttendanceMessage(
@@ -377,7 +384,8 @@ class _AdminDashboardDailyAttendanceState
                       0,
                       (total, item) => total + item.summary.total,
                     );
-                    final outsideCount = outsideSnapshot.data ?? 0;
+                    final outsideAttendance = outsideSnapshot.data ?? AdminClassDailyAttendance(records: const []);
+                    final outsideCount = outsideAttendance.summary.total;
                     if (recorded == 0 && outsideCount == 0) {
                       return _AttendanceMessage(
                         message: 'No attendance has been recorded for ' + _dateKey + '.',
@@ -394,7 +402,7 @@ class _AdminDashboardDailyAttendanceState
                             data: data,
                           );
                         }),
-                        _OutsideClassAttendanceCard(count: outsideCount),
+                        _OutsideClassAttendanceCard(data: outsideAttendance),
                       ],
                     );
                   },
@@ -565,9 +573,9 @@ class _AttendanceMessage extends StatelessWidget {
 }
 
 class _OutsideClassAttendanceCard extends StatelessWidget {
-  final int count;
+  final AdminClassDailyAttendance data;
 
-  const _OutsideClassAttendanceCard({required this.count});
+  const _OutsideClassAttendanceCard({required this.data});
 
   @override
   Widget build(BuildContext context) {
@@ -581,7 +589,10 @@ class _OutsideClassAttendanceCard extends StatelessWidget {
       ),
       child: Padding(
         padding: const EdgeInsets.all(14),
-        child: Row(
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
           children: [
             Icon(Icons.info_outline, color: theme.colorScheme.secondary),
             const SizedBox(width: 12),
@@ -589,11 +600,28 @@ class _OutsideClassAttendanceCard extends StatelessWidget {
               child: Text('Attendance outside active classes'),
             ),
             Text(
-              count.toString(),
+              data.summary.total.toString(),
               style: theme.textTheme.titleLarge?.copyWith(
                 fontWeight: FontWeight.w800,
               ),
             ),
+            ),
+            if (data.records.isNotEmpty) ...[
+              const Divider(height: 20),
+              ExpansionTile(
+                tilePadding: EdgeInsets.zero,
+                childrenPadding: EdgeInsets.zero,
+                title: Text('View ' + data.records.length.toString() + ' student attendance records', style: theme.textTheme.labelLarge),
+                children: data.records.map((record) => ListTile(
+                  dense: true,
+                  contentPadding: EdgeInsets.zero,
+                  title: Text(data.studentNames[record.studentId] ?? 'Student ID: ' + record.studentId),
+                  isThreeLine: data.studentNames.containsKey(record.studentId),
+                  subtitle: Text(record.className + ' • ' + record.section + ' • ' + record.courseId),
+                  trailing: Text(record.status.name.toUpperCase(), style: theme.textTheme.labelMedium?.copyWith(fontWeight: FontWeight.w700, color: record.status == AttendanceStatus.absent ? theme.colorScheme.error : theme.colorScheme.onSurface)),
+                )).toList(),
+              ),
+            ],
           ],
         ),
       ),
