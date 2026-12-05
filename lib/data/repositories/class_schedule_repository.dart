@@ -95,6 +95,21 @@ class ClassScheduleRepository {
       // A concurrent writer invalidates this transaction and causes its
       // callback (including the fresh query below) to run again.
       final lockSnapshot = await transaction.get(dayLock);
+      final assignmentRef = _db.collection('course_assignments').doc(
+        '${period.courseId}_${period.className}_${period.section}',
+      );
+      final assignmentSnapshot = await transaction.get(assignmentRef);
+      final assignment = assignmentSnapshot.data();
+      if (!assignmentSnapshot.exists ||
+          assignment?['active'] != true ||
+          assignment?['teacherId'] != period.teacherId ||
+          assignment?['courseId'] != period.courseId ||
+          assignment?['class'] != period.className ||
+          assignment?['section'] != period.section) {
+        throw StateError(
+          'The selected teacher is not actively assigned to this course, class and section. Update Teacher Assignments first.',
+        );
+      }
       final existingSnapshot = await _schedules
           .where('dayOfWeek', isEqualTo: period.dayOfWeek)
           .get();
