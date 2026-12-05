@@ -65,6 +65,11 @@ class StudentViewModel extends ChangeNotifier {
   bool get isLoadingClassRegistry => _isLoadingClassRegistry;
   String? get classRegistryError => _classRegistryError;
 
+  /// Sections configured for a selected class, including an empty list when
+  /// the class has no active section configuration.
+  List<String> sectionsForClass(String? className) =>
+      List<String>.unmodifiable(_sectionsByClass[className] ?? const []);
+
   Future<List<Map<String, String>>> getAvailableStudentAuthAccounts() {
     final studentId = _editingStudentId;
     if (studentId == null || studentId.isEmpty) {
