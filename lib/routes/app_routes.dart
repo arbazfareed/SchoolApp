@@ -25,6 +25,7 @@ class AppRoutes {
   static const String teacherAssignments = '/teacher-assignments'; // ✅ Added here
   static const String teacherAttendance = '/teacher-attendance';
   static const String teacherMarks = '/teacher-marks';
+  static const String teacherTimetable = '/teacher-timetable';
   static const String teacherAnnouncements = '/teacher-announcements';
 
   // Admin management screens
