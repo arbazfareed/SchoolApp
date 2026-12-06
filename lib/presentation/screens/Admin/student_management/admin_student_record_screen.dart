@@ -22,6 +22,7 @@ class AdminStudentRecordScreen extends StatefulWidget {
 class _AdminStudentRecordScreenState extends State<AdminStudentRecordScreen> {
   late StudentViewModel _viewModel;
   bool _isInitialized = false;
+  bool _initializationFailed = false;
 
   @override
   void initState() {
@@ -30,22 +31,36 @@ class _AdminStudentRecordScreenState extends State<AdminStudentRecordScreen> {
     _initializeViewModel();
   }
 
-  void _initializeViewModel() async {
+  Future<void> _initializeViewModel() async {
     _viewModel = Provider.of<StudentViewModel>(context, listen: false);
 
-    // If studentId is provided, load for editing
-    if (widget.studentId != null && widget.studentId!.isNotEmpty) {
-      print("📝 AdminStudentRecordScreen: Loading student for editing: ${widget
-          .studentId}");
-      await _viewModel.loadStudentForEditing(widget.studentId!);
-    } else {
-      print("➕ AdminStudentRecordScreen: Preparing for new student entry");
-      _viewModel.clearForm(); // Ensure clean form for new entry
+    final studentId = widget.studentId?.trim();
+    if (studentId != null && studentId.isNotEmpty) {
+      print("📝 AdminStudentRecordScreen: Loading student for editing: $studentId");
+      await _viewModel.loadStudentForEditing(studentId);
+      if (!mounted) return;
+      setState(() {
+        _initializationFailed = _viewModel.currentStudent?.uid != studentId;
+        _isInitialized = true;
+      });
+      return;
     }
 
+    print("➕ AdminStudentRecordScreen: Preparing for new student entry");
+    _viewModel.clearForm();
+    if (!mounted) return;
     setState(() {
+      _initializationFailed = false;
       _isInitialized = true;
     });
+  }
+
+  Future<void> _retryInitialization() async {
+    setState(() {
+      _isInitialized = false;
+      _initializationFailed = false;
+    });
+    await _initializeViewModel();
   }
 
   @override
@@ -95,13 +110,41 @@ class _AdminStudentRecordScreenState extends State<AdminStudentRecordScreen> {
       ),
       body: !_isInitialized
           ? _buildLoadingState(theme)
-          : Consumer<StudentViewModel>(
-        builder: (context, viewModel, child) {
-          return _buildContent(context, viewModel, theme);
-        },
-      ),
+          : _initializationFailed
+              ? _buildInitializationFailure(theme)
+              : Consumer<StudentViewModel>(
+                  builder: (context, viewModel, child) {
+                    return _buildContent(context, viewModel, theme);
+                  },
+                ),
       bottomNavigationBar: const AdminBottomNav(
         currentRoute: AppRoutes.manageStudents,
+      ),
+    );
+  }
+
+  Widget _buildInitializationFailure(ThemeData theme) {
+    return Center(
+      child: Padding(
+        padding: const EdgeInsets.all(24),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(Icons.person_search_outlined,
+                size: 48, color: theme.colorScheme.error),
+            const SizedBox(height: 12),
+            const Text(
+              'Student record could not be loaded. This screen is still in edit mode; no new student record has been created.',
+              textAlign: TextAlign.center,
+            ),
+            const SizedBox(height: 16),
+            FilledButton.icon(
+              onPressed: _retryInitialization,
+              icon: const Icon(Icons.refresh),
+              label: const Text('Retry loading student'),
+            ),
+          ],
+        ),
       ),
     );
   }
