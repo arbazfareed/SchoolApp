@@ -86,8 +86,8 @@ class _AdminEnrollmentAssignmentScreenState extends State<AdminEnrollmentAssignm
       final message = e.toString();
       if (message.contains('Already enrolled')) {
         _message('This student is already enrolled.');
-      } else if (message.contains('StateError: ')) {
-        _message(message.replaceFirst('Bad state: ', '').replaceFirst('StateError: ', ''));
+      } else if (message.startsWith('Bad state: ')) {
+        _message(message.replaceFirst('Bad state: ', ''));
       } else {
         _message('Enrollment failed: $e');
       }
