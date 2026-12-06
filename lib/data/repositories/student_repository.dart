@@ -18,6 +18,7 @@ class StudentRepository {
     DocumentSnapshot<Map<String, dynamic>>? startAfter,
     int pageSize = defaultPageSize,
     String? studentClass,
+    String? studentSection,
   }) async {
     if (pageSize < 1 || pageSize > 100) {
       throw ArgumentError.value(pageSize, 'pageSize', 'Must be between 1 and 100.');
@@ -27,6 +28,13 @@ class StudentRepository {
     final normalizedClass = studentClass?.trim();
     if (normalizedClass != null && normalizedClass.isNotEmpty) {
       query = query.where('class', isEqualTo: normalizedClass);
+    }
+    final normalizedSection = studentSection?.trim();
+    if (normalizedSection != null && normalizedSection.isNotEmpty) {
+      if (normalizedClass == null || normalizedClass.isEmpty) {
+        throw ArgumentError('A class must be selected before filtering by section.');
+      }
+      query = query.where('section', isEqualTo: normalizedSection);
     }
     // Document-ID ordering includes legacy records that predate createdAt.
     query = query.orderBy(FieldPath.documentId).limit(pageSize + 1);
