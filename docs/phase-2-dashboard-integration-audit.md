@@ -376,3 +376,10 @@ Track verified dashboard integration gaps after the admin identity and navigatio
 - Firestore Rules independently enforce the same active-course and active-class/registered-section constraints for schedule writes, so direct or modified clients cannot bypass the checks.
 - Rules emulator regression coverage includes inactive courses, inactive classes and unregistered sections while retaining a successful active configuration case.
 - Existing saved periods are not automatically deleted or migrated when a course/class is later deactivated. This validation applies whenever an admin creates or edits a period. Deploy updated Firestore Rules before production use; CI does not verify live Firebase data or device behavior.
+
+
+## Admin student deletion — clean up login links and preserve academic history
+- Deleting a student registry profile now queries all `student_auth_links` documents that reference that school student ID and deletes those mappings together with the student profile in one Firestore batch. If the batch fails, neither the profile nor its links are partially deleted.
+- The admin confirmation explains that linked login access will be disconnected and historical attendance and marks will be retained. The success message reports the same outcome.
+- The cleanup includes legacy duplicate mappings. A pathological result of 500 or more mappings is rejected rather than exceeding Firestore's atomic batch write limit.
+- Attendance and marks documents are intentionally not cascaded or erased; they remain historical records. This does not delete the Firebase Authentication account itself. CI and live Firestore/device behavior must be checked separately.
