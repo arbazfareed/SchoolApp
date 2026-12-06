@@ -127,8 +127,12 @@ service cloud.firestore {
         && data.section in get(classPath).data.sections;
     }
     function validEnrollmentPlacement(data) {
+      let studentPath = /databases/$(database)/documents/students/$(data.studentId);
       let assignmentPath = /databases/$(database)/documents/course_assignments/$(data.courseId + '_' + data.class + '_' + data.section);
-      return validAssignmentConfiguration(data)
+      return existsAfter(studentPath)
+        && getAfter(studentPath).data.class == data.class
+        && getAfter(studentPath).data.section == data.section
+        && validAssignmentConfiguration(data)
         && exists(assignmentPath)
         && get(assignmentPath).data.active == true
         && get(assignmentPath).data.teacherId is string
