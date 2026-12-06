@@ -409,3 +409,17 @@ Track verified dashboard integration gaps after the admin identity and navigatio
 - Firestore Rules now require the referenced student profile to exist when creating a new enrollment. This blocks new dangling enrollment documents and prevents re-enrollment after profile deletion; existing enrollment records can still be deactivated while the profile is being removed.
 - The Admin confirmation explains that login access is disconnected, active enrollments are closed, and historical records are retained.
 - Rules emulator coverage checks that enrollment creation fails without a student profile and that a deleted student's inactive enrollment cannot be reactivated. Production Firestore data and deployed Rules still require deployment/runtime verification.
+
+## Teacher assignment and enrollment consistency audit
+
+The admin enrollment/assignment workflow now validates the full active placement before writing:
+- The course must exist, be active, and target the selected class.
+- The class registry entry must exist and be active, and the section must be registered.
+- The assignment must be the canonical course/class/section assignment and reference an existing enabled teacher profile.
+- An active enrollment must match the student's current class and section and must have that active teacher assignment.
+- Re-enrollment preserves the original enrollment creation timestamp; existing active enrollments are not duplicated.
+- The same checks are applied in the admin screen, `CourseRepository`, and Firestore Rules so a stale UI or direct client write cannot bypass the relationship.
+
+Admin assignment updates may deactivate an old assignment even after its teacher is disabled. Re-enabling an assignment requires a valid active course, class, section, and teacher profile. Historical enrollment records can still be deactivated and retained.
+
+**Operational boundary:** these write-time guards prevent new invalid active enrollments and reactivation of invalid placements. They do not automatically migrate pre-existing active enrollment documents when a course/class is later deactivated or a teacher account is disabled. Those existing records require a separate reconciliation/deactivation workflow before claiming the live database is fully clean. No production Firestore data or deployed Rules were inspected by CI.

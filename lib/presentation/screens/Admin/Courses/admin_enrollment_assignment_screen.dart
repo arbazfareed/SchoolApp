@@ -37,6 +37,7 @@ class _AdminEnrollmentAssignmentScreenState extends State<AdminEnrollmentAssignm
       final courseRef = _db.collection('courses').doc(courseId);
       final classRef = _db.collection('school_classes').doc(grade);
       final enrollmentRef = _db.collection('enrollments').doc('${studentId}_${courseId}');
+      final assignmentRef = _db.collection('course_assignments').doc('${courseId}_${grade}_${section}');
       await _db.runTransaction((tx) async {
         // Re-read all authoritative records inside the transaction. This
         // prevents a stale picker selection from enrolling a student after a
@@ -44,6 +45,7 @@ class _AdminEnrollmentAssignmentScreenState extends State<AdminEnrollmentAssignm
         final currentStudent = await tx.get(studentRef);
         final currentCourse = await tx.get(courseRef);
         final currentClass = await tx.get(classRef);
+        final assignment = await tx.get(assignmentRef);
         final existing = await tx.get(enrollmentRef);
         if (!currentStudent.exists) {
           throw StateError('The selected student record no longer exists.');
@@ -64,6 +66,21 @@ class _AdminEnrollmentAssignmentScreenState extends State<AdminEnrollmentAssignm
         if (!currentClass.exists || classData?['active'] != true ||
             !currentSections.contains(currentSection)) {
           throw StateError('The student class or section is no longer active in the class registry.');
+        }
+        if (!assignment.exists || assignment.data()?['active'] != true) {
+          throw StateError('Assign an active teacher to this course, class and section before enrolling students.');
+        }
+        final assignedTeacherId = (assignment.data()?['teacherId'] ?? '').toString();
+        if (assignedTeacherId.isEmpty ||
+            assignment.data()?['courseId'] != courseId ||
+            assignment.data()?['class'] != currentClassName ||
+            assignment.data()?['section'] != currentSection) {
+          throw StateError('The teacher assignment is invalid. Refresh assignments and try again.');
+        }
+        final teacher = await tx.get(_db.collection('users').doc(assignedTeacherId));
+        if (!teacher.exists || teacher.data()?['role'] != 'teacher' ||
+            teacher.data()?['accountDisabled'] == true) {
+          throw StateError('The assigned teacher account is missing or disabled. Assign an active teacher before enrolling students.');
         }
         if (existing.exists && existing.data()?['active'] == true) {
           throw StateError('Already enrolled.');
@@ -98,20 +115,53 @@ class _AdminEnrollmentAssignmentScreenState extends State<AdminEnrollmentAssignm
 
   Future<void> _assign(String courseId) async {
     if (_teacherId == null || _className == null || _section == null || _busy) return;
+    final teacherId = _teacherId!;
+    final className = _className!;
+    final section = _section!;
     setState(() => _busy = true);
     try {
-      final id = '${courseId}_${_className}_${_section}';
+      final id = '${courseId}_${className}_${section}';
       final ref = _db.collection('course_assignments').doc(id);
+      final courseRef = _db.collection('courses').doc(courseId);
+      final classRef = _db.collection('school_classes').doc(className);
+      final teacherRef = _db.collection('users').doc(teacherId);
       await _db.runTransaction((tx) async {
         final old = await tx.get(ref);
-        if (old.exists && old.data()?['active'] == true && old.data()?['teacherId'] != _teacherId) {
-          throw Exception('This course, class and section already has another active teacher. Deactivate or reassign it first.');
+        final course = await tx.get(courseRef);
+        final schoolClass = await tx.get(classRef);
+        final teacher = await tx.get(teacherRef);
+        if (!course.exists || course.data()?['active'] != true ||
+            (course.data()?['gradeLevel'] ?? '').toString().trim() != className) {
+          throw StateError('The selected course must be active and match the selected class.');
         }
-        tx.set(ref, {'teacherId': _teacherId, 'courseId': courseId, 'class': _className, 'section': _section, 'active': true, 'createdAt': old.exists ? (old.data()?['createdAt'] ?? Timestamp.now()) : Timestamp.now()});
+        final sections = schoolClass.data()?['sections'];
+        if (!schoolClass.exists || schoolClass.data()?['active'] != true ||
+            sections is! List || !sections.contains(section)) {
+          throw StateError('The selected class and section must be active in the class registry.');
+        }
+        if (!teacher.exists || teacher.data()?['role'] != 'teacher' ||
+            teacher.data()?['accountDisabled'] == true) {
+          throw StateError('Select an existing, active teacher account.');
+        }
+        if (old.exists && old.data()?['active'] == true && old.data()?['teacherId'] != teacherId) {
+          throw StateError('This course, class and section already has another active teacher. Reassign it first.');
+        }
+        tx.set(ref, {
+          'teacherId': teacherId,
+          'courseId': courseId,
+          'class': className,
+          'section': section,
+          'active': true,
+          'createdAt': old.exists ? (old.data()?['createdAt'] ?? Timestamp.now()) : Timestamp.now(),
+        });
       });
       _message('Teacher assignment saved.');
-    } catch (e) { _message('Assignment failed: $e'); }
-    finally { if (mounted) setState(() => _busy = false); }
+    } catch (e) {
+      final message = e.toString().replaceFirst('Bad state: ', '');
+      _message('Assignment failed: $message');
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
   }
 
   @override

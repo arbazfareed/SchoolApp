@@ -18,18 +18,71 @@ class CourseRepository {
   Future<void> updateCourse(CourseModel c) async {_validate(c.name,c.code,c.gradeLevel);final data=c.toMap()..remove('createdAt');await _courses.doc(c.id).update({...data,'updatedAt':Timestamp.now()});}
   Future<void> setCourseActive(String id,bool active)=>_courses.doc(id).update({'active':active,'updatedAt':Timestamp.now()});
 
-  /// Admin enrollment stores minimal display data so teachers can view a roster
-  /// through scoped enrollment reads without permission to read student profiles.
+  /// Enroll only when the student, course, class, section and assigned
+  /// teacher are all current and active. Firestore Rules enforce the same
+  /// relationship for every client, including writes outside this repository.
   Future<void> enrollStudent({required String studentId,required String courseId,required String className,required String section}) async {
-    if([studentId,courseId,className,section].any((v)=>v.trim().isEmpty))throw ArgumentError('Student, course, class and section are required.');
-    final student=await _db.collection('students').doc(studentId).get();
-    if(!student.exists)throw StateError('Student not found.');
-    final data=student.data()!;
-    await _enrollments.doc('${studentId}_${courseId}').set({
-      'studentId':studentId,'courseId':courseId,'class':className.trim(),'section':section.trim(),
-      'studentName':(data['fullName'] as String? ?? '').trim(),'rollNumber':(data['rollNumber'] as String? ?? '').trim(),
-      'active':true,'createdAt':Timestamp.now(),
-    },SetOptions(merge:true));
+    if ([studentId, courseId, className, section].any((v) => v.trim().isEmpty)) {
+      throw ArgumentError('Student, course, class and section are required.');
+    }
+    final studentRef = _db.collection('students').doc(studentId);
+    final courseRef = _courses.doc(courseId);
+    final classRef = _db.collection('school_classes').doc(className.trim());
+    final assignmentRef = _assignments.doc('${courseId}_${className.trim()}_${section.trim()}');
+    final enrollmentRef = _enrollments.doc('${studentId}_${courseId}');
+    await _db.runTransaction((tx) async {
+      final student = await tx.get(studentRef);
+      final course = await tx.get(courseRef);
+      final schoolClass = await tx.get(classRef);
+      final assignment = await tx.get(assignmentRef);
+      final existing = await tx.get(enrollmentRef);
+      if (!student.exists) throw StateError('Student not found.');
+      final studentData = student.data()!;
+      final actualClass = (studentData['class'] ?? '').toString().trim();
+      final actualSection = (studentData['section'] ?? '').toString().trim();
+      if (actualClass != className.trim() || actualSection != section.trim()) {
+        throw StateError('Student class or section changed. Refresh and try again.');
+      }
+      if (!course.exists || course.data()?['active'] != true ||
+          (course.data()?['gradeLevel'] ?? '').toString().trim() != actualClass) {
+        throw StateError('Course is inactive or does not match the student class.');
+      }
+      final sections = schoolClass.data()?['sections'];
+      if (!schoolClass.exists || schoolClass.data()?['active'] != true ||
+          sections is! List || !sections.contains(actualSection)) {
+        throw StateError('Student class or section is not active in the class registry.');
+      }
+      if (!assignment.exists || assignment.data()?['active'] != true ||
+          assignment.data()?['courseId'] != courseId ||
+          assignment.data()?['class'] != actualClass ||
+          assignment.data()?['section'] != actualSection) {
+        throw StateError('An active teacher assignment is required before enrollment.');
+      }
+      final teacherId = (assignment.data()?['teacherId'] ?? '').toString();
+      if (teacherId.isEmpty) {
+        throw StateError('The assigned teacher account is missing or disabled.');
+      }
+      final teacher = await tx.get(_db.collection('users').doc(teacherId));
+      if (!teacher.exists || teacher.data()?['role'] != 'teacher' ||
+          teacher.data()?['accountDisabled'] == true) {
+        throw StateError('The assigned teacher account is missing or disabled.');
+      }
+      if (existing.exists && existing.data()?['active'] == true) {
+        throw StateError('Student is already enrolled in this course.');
+      }
+      tx.set(enrollmentRef, {
+        'studentId': studentId,
+        'courseId': courseId,
+        'class': actualClass,
+        'section': actualSection,
+        'studentName': (studentData['fullName'] ?? '').toString().trim(),
+        'rollNumber': (studentData['rollNumber'] ?? '').toString().trim(),
+        'active': true,
+        'createdAt': existing.exists
+            ? (existing.data()?['createdAt'] ?? Timestamp.now())
+            : Timestamp.now(),
+      });
+    });
   }
   Future<void> removeEnrollment(String studentId,String courseId)=>_enrollments.doc('${studentId}_${courseId}').update({'active':false});
 
@@ -48,11 +101,49 @@ class CourseRepository {
         final list=<Map<String,dynamic>>[];for(final e in s.docs){final c=await _courses.doc(e.data()['courseId'] as String).get();if(c.exists)list.add({...e.data(),'course':c.data(),'courseId':c.id});}return list;
       });
 
-  /// Assignment ID matches canonical Firestore Rules ID course_class_section.
+  /// Assignment ID matches canonical Firestore Rules ID. Validate all
+  /// referenced records in one transaction before creating the assignment.
   Future<void> assignTeacher({required String teacherId,required String courseId,required String className,required String section}) async {
-    if([teacherId,courseId,className,section].any((v)=>v.trim().isEmpty))throw ArgumentError('Teacher, course, class and section are required.');
-    final cls=className.trim(), sec=section.trim(), id='${courseId}_${cls}_${sec}';
-    await _assignments.doc(id).set({'teacherId':teacherId.trim(),'courseId':courseId.trim(),'class':cls,'section':sec,'active':true,'createdAt':Timestamp.now()},SetOptions(merge:true));
+    if ([teacherId, courseId, className, section].any((v) => v.trim().isEmpty)) {
+      throw ArgumentError('Teacher, course, class and section are required.');
+    }
+    final teacher = teacherId.trim();
+    final cls = className.trim();
+    final sec = section.trim();
+    final ref = _assignments.doc('${courseId.trim()}_${cls}_${sec}');
+    await _db.runTransaction((tx) async {
+      final old = await tx.get(ref);
+      final course = await tx.get(_courses.doc(courseId.trim()));
+      final schoolClass = await tx.get(_db.collection('school_classes').doc(cls));
+      final teacherProfile = await tx.get(_db.collection('users').doc(teacher));
+      if (!course.exists || course.data()?['active'] != true ||
+          (course.data()?['gradeLevel'] ?? '').toString().trim() != cls) {
+        throw StateError('Course must be active and match the selected class.');
+      }
+      final sections = schoolClass.data()?['sections'];
+      if (!schoolClass.exists || schoolClass.data()?['active'] != true ||
+          sections is! List || !sections.contains(sec)) {
+        throw StateError('Class and section must be active in the class registry.');
+      }
+      if (!teacherProfile.exists || teacherProfile.data()?['role'] != 'teacher' ||
+          teacherProfile.data()?['accountDisabled'] == true) {
+        throw StateError('Select an existing, active teacher account.');
+      }
+      if (old.exists && old.data()?['active'] == true &&
+          old.data()?['teacherId'] != teacher) {
+        throw StateError('This course, class and section already has another active teacher.');
+      }
+      tx.set(ref, {
+        'teacherId': teacher,
+        'courseId': courseId.trim(),
+        'class': cls,
+        'section': sec,
+        'active': true,
+        'createdAt': old.exists
+            ? (old.data()?['createdAt'] ?? Timestamp.now())
+            : Timestamp.now(),
+      });
+    });
   }
   void _validate(String n,String c,String g){if(n.trim().isEmpty||c.trim().isEmpty||g.trim().isEmpty)throw ArgumentError('Course name, code and grade level are required.');if(n.length>120||c.length>30||g.length>50)throw ArgumentError('Course fields exceed permitted length.');}
 }
