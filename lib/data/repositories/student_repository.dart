@@ -168,12 +168,46 @@ class StudentRepository {
   }
 
   Future<StudentResult> deleteStudent(String id) async {
-    if (id.trim().isEmpty) return StudentResult.error('Student ID is required.');
+    final studentId = id.trim();
+    if (studentId.isEmpty) {
+      return StudentResult.error('Student ID is required.');
+    }
     try {
-      final ref = _firestore.collection('students').doc(id);
-      final doc = await ref.get(); if (!doc.exists) return StudentResult.error('Student not found.');
-      await ref.delete(); _clearCache(); return StudentResult.success(null, 'Student deleted successfully.');
-    } catch (e) { return StudentResult.error(_friendlyError(e)); }
+      final studentRef = _firestore.collection('students').doc(studentId);
+      final student = await studentRef.get();
+      if (!student.exists) {
+        return StudentResult.error('Student not found.');
+      }
+
+      // Remove any legacy duplicate mappings as well as the current link.
+      // The profile and its login links are deleted in one batch so a failed
+      // cleanup cannot leave a dangling student_auth_links reference.
+      final links = await _firestore
+          .collection('student_auth_links')
+          .where('studentId', isEqualTo: studentId)
+          .get();
+      if (links.docs.length >= 500) {
+        return StudentResult.error(
+          'Too many login links are attached to this student. Resolve duplicate links before deleting the record.',
+        );
+      }
+
+      final batch = _firestore.batch();
+      for (final link in links.docs) {
+        batch.delete(link.reference);
+      }
+      batch.delete(studentRef);
+      await batch.commit();
+
+      // Attendance and marks are intentionally retained as historical records.
+      _clearCache();
+      return StudentResult.success(
+        null,
+        'Student profile deleted. Linked login access was disconnected; historical attendance and marks were retained.',
+      );
+    } catch (e) {
+      return StudentResult.error(_friendlyError(e));
+    }
   }
 
   Future<List<StudentDataModel>> getStudentsByClassAndSection(String className, String section) async {
