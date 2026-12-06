@@ -1,4 +1,5 @@
 const { onCall } = require("firebase-functions/v2/https");
+const { onDocumentUpdated } = require("firebase-functions/v2/firestore");
 const { initializeApp } = require("firebase-admin/app");
 const { getAuth } = require("firebase-admin/auth");
 const { getFirestore, FieldValue } = require("firebase-admin/firestore");
@@ -7,6 +8,12 @@ const {
   updateTeacherProfileHandler,
   setTeacherAccountDisabledHandler,
 } = require("./src/teacher_management");
+const {
+  reconcileInvalidAssignments,
+  shouldReconcileCourse,
+  shouldReconcileClass,
+  shouldReconcileTeacher,
+} = require("./src/enrollment_reconciliation");
 
 initializeApp();
 
@@ -34,4 +41,43 @@ exports.setTeacherAccountDisabled = onCall(
     firestore,
     serverTimestamp: () => FieldValue.serverTimestamp(),
   }),
+);
+
+
+// Keep current teaching assignments and active enrollments consistent when
+// an administrator deactivates a course/class/section or disables a teacher.
+exports.reconcileCourseDeactivation = onDocumentUpdated(
+  { document: "courses/{courseId}", region: "us-central1", retry: true },
+  async (event) => {
+    const before = event.data.before.data();
+    const after = event.data.after.data();
+    if (!shouldReconcileCourse(before, after)) return null;
+    return reconcileInvalidAssignments({
+      firestore, kind: "course", documentId: event.params.courseId,
+    });
+  },
+);
+
+exports.reconcileClassDeactivation = onDocumentUpdated(
+  { document: "school_classes/{classId}", region: "us-central1", retry: true },
+  async (event) => {
+    const before = event.data.before.data();
+    const after = event.data.after.data();
+    if (!shouldReconcileClass(before, after)) return null;
+    return reconcileInvalidAssignments({
+      firestore, kind: "class", documentId: event.params.classId,
+    });
+  },
+);
+
+exports.reconcileTeacherDeactivation = onDocumentUpdated(
+  { document: "users/{userId}", region: "us-central1", retry: true },
+  async (event) => {
+    const before = event.data.before.data();
+    const after = event.data.after.data();
+    if (after.role !== "teacher" || !shouldReconcileTeacher(before, after)) return null;
+    return reconcileInvalidAssignments({
+      firestore, kind: "teacher", documentId: event.params.userId,
+    });
+  },
 );
