@@ -598,7 +598,9 @@ class _StudentListScreenState extends State<StudentListScreen> {
       builder: (BuildContext context) {
         return AlertDialog(
           title: const Text('Delete Student'),
-          content: Text('Are you sure you want to delete ${student.fullName}? This action cannot be undone.'),
+          content: Text(
+            'Delete ${student.fullName} from the student registry? Any linked student login will be disconnected. Historical attendance and marks will be retained.',
+          ),
           actions: [
             TextButton(
               onPressed: () => Navigator.of(context).pop(),
@@ -612,7 +614,9 @@ class _StudentListScreenState extends State<StudentListScreen> {
                 if (success && mounted) {
                   ScaffoldMessenger.of(context).showSnackBar(
                     const SnackBar(
-                      content: Text('Student deleted successfully'),
+                      content: Text(
+                        viewModel.successMessage ?? 'Student profile deleted.',
+                      ),
                       backgroundColor: Colors.green,
                     ),
                   );
