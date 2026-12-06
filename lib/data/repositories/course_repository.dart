@@ -59,8 +59,11 @@ class CourseRepository {
         throw StateError('An active teacher assignment is required before enrollment.');
       }
       final teacherId = (assignment.data()?['teacherId'] ?? '').toString();
+      if (teacherId.isEmpty) {
+        throw StateError('The assigned teacher account is missing or disabled.');
+      }
       final teacher = await tx.get(_db.collection('users').doc(teacherId));
-      if (teacherId.isEmpty || !teacher.exists || teacher.data()?['role'] != 'teacher' ||
+      if (!teacher.exists || teacher.data()?['role'] != 'teacher' ||
           teacher.data()?['accountDisabled'] == true) {
         throw StateError('The assigned teacher account is missing or disabled.');
       }
