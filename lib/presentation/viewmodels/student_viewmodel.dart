@@ -210,6 +210,7 @@ class StudentViewModel extends ChangeNotifier {
         startAfter: _lastStudentDocument,
         pageSize: _studentPageSize,
         studentClass: _studentClassFilter,
+        studentSection: _studentSectionFilter,
       );
       if (request != _studentRequestGeneration) return;
       final existingIds = _students.map((student) => student.uid).toSet();
