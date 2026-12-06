@@ -36,7 +36,10 @@ class _StudentListScreenState extends State<StudentListScreen> {
 
   void _loadStudents() {
     final viewModel = Provider.of<StudentViewModel>(context, listen: false);
-    viewModel.loadStudents(studentClass: _selectedClassFilter);
+    viewModel.loadStudents(
+      studentClass: _selectedClassFilter,
+      studentSection: _selectedSectionFilter,
+    );
   }
 
   @override
@@ -174,6 +177,7 @@ class _StudentListScreenState extends State<StudentListScreen> {
                     setState(() {
                       _selectedSectionFilter = value == 'All Sections' ? null : value;
                     });
+                    _loadStudents();
                   },
                   theme: theme,
                 ),

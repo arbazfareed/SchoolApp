@@ -383,3 +383,10 @@ Track verified dashboard integration gaps after the admin identity and navigatio
 - The admin confirmation explains that linked login access will be disconnected and historical attendance and marks will be retained. The success message reports the same outcome.
 - The cleanup includes legacy duplicate mappings. A pathological result of 500 or more mappings is rejected rather than exceeding Firestore's atomic batch write limit.
 - Attendance and marks documents are intentionally not cascaded or erased; they remain historical records. This does not delete the Firebase Authentication account itself. CI and live Firestore/device behavior must be checked separately.
+
+
+## Admin Student List — complete class/section filtering across pages
+- The Student List section dropdown now reloads the student query with both the selected class and section instead of filtering only the currently loaded 50-row page in memory.
+- The selected section is retained for every subsequent page request, so pagination cannot append students from another section. Changing class clears the section selection and starts a fresh class-scoped query.
+- Added the composite `students(class ASC, section ASC, __name__ ASC)` index required by the section-filtered, document-ID-ordered page query. Deploy the updated Firestore indexes before relying on this filter in production.
+- Name/roll-number text search remains client-side over currently loaded pages; the footer continues to offer loading additional pages when no loaded records match. Live Firestore index deployment and device behavior remain unverified.
