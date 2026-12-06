@@ -7,20 +7,24 @@ import '../../../../../data/models/attendance_record.dart';
 import '../../../../../data/models/attendance_report_summary.dart';
 import '../../../../../data/models/attendance_report_range.dart';
 import '../../../../../data/repositories/attendance_repository.dart';
+import '../../../../../data/repositories/class_registry_repository.dart';
 import '../../../../../data/utils/report_request_guard.dart';
 
 class AttendanceReportScreen extends StatefulWidget {
   const AttendanceReportScreen({super.key});
+
   @override
   State<AttendanceReportScreen> createState() => _AttendanceReportScreenState();
 }
+
 class _AttendanceReportScreenState extends State<AttendanceReportScreen> {
   final _repo = AttendanceRepository();
-  final _classController = TextEditingController();
-  final _sectionController = TextEditingController();
+  final _classRegistry = ClassRegistryRepository();
   final _courseController = TextEditingController();
   DateTime _anchor = DateTime.now();
   String _period = 'Daily';
+  String? _selectedClass;
+  String? _selectedSection;
   bool _loading = false;
   List<AttendanceRecord> _records = [];
   String? _error;
@@ -28,7 +32,8 @@ class _AttendanceReportScreenState extends State<AttendanceReportScreen> {
   String? _reportScope;
   bool _hasGeneratedReport = false;
 
-  AttendanceReportRange get _range => AttendanceReportRange(period: _period, anchor: _anchor);
+  AttendanceReportRange get _range =>
+      AttendanceReportRange(period: _period, anchor: _anchor);
   DateTime get _start => _range.start;
   DateTime get _end => _range.end;
 
@@ -45,30 +50,61 @@ class _AttendanceReportScreenState extends State<AttendanceReportScreen> {
 
   Future<void> _load() async {
     final request = _requestGuard.begin();
-    if (_classController.text.trim().isEmpty || _sectionController.text.trim().isEmpty) {
-      setState(() { _error = 'Enter class and section.'; _records = []; _reportScope = null; _hasGeneratedReport = false; _loading = false; });
+    final className = _selectedClass;
+    final section = _selectedSection;
+    if (className == null || section == null) {
+      setState(() {
+        _error = 'Select a registered class and section.';
+        _records = [];
+        _reportScope = null;
+        _hasGeneratedReport = false;
+        _loading = false;
+      });
       return;
     }
-    final className = _classController.text.trim();
-    final section = _sectionController.text.trim();
-    final courseId = _courseController.text.trim().isEmpty ? null : _courseController.text.trim();
+    final courseId = _courseController.text.trim().isEmpty
+        ? null
+        : _courseController.text.trim();
     final start = _start;
     final end = _end;
-    setState(() { _loading = true; _error = null; _records = []; _reportScope = null; _hasGeneratedReport = false; });
+    setState(() {
+      _loading = true;
+      _error = null;
+      _records = [];
+      _reportScope = null;
+      _hasGeneratedReport = false;
+    });
     try {
-      final rows = await _repo.classRange(className: className, section: section, start: start, end: end, courseId: courseId);
-      if (mounted && _requestGuard.isCurrent(request)) setState(() {
-        _records = rows;
-        _hasGeneratedReport = true;
-        _reportScope = '$className / $section${courseId == null ? '' : ' / $courseId'} • ${AttendanceRecord.dateKeyFor(start)} — ${AttendanceRecord.dateKeyFor(end)}';
-      });
+      final rows = await _repo.classRange(
+        className: className,
+        section: section,
+        start: start,
+        end: end,
+        courseId: courseId,
+      );
+      if (mounted && _requestGuard.isCurrent(request)) {
+        setState(() {
+          _records = rows;
+          _hasGeneratedReport = true;
+          _reportScope =
+              '$className / $section${courseId == null ? '' : ' / $courseId'} • ${AttendanceRecord.dateKeyFor(start)} — ${AttendanceRecord.dateKeyFor(end)}';
+        });
+      }
     } catch (error) {
-      if (mounted && _requestGuard.isCurrent(request)) setState(() { _error = 'Could not load report: $error'; _records = []; _hasGeneratedReport = false; });
+      if (mounted && _requestGuard.isCurrent(request)) {
+        setState(() {
+          _error = 'Could not load report: $error';
+          _records = [];
+          _hasGeneratedReport = false;
+        });
+      }
     } finally {
-      if (mounted && _requestGuard.isCurrent(request)) setState(() => _loading = false);
+      if (mounted && _requestGuard.isCurrent(request)) {
+        setState(() => _loading = false);
+      }
     }
   }
-  int _count(AttendanceStatus status) => _records.where((r) => r.status == status).length;
+
   String get _csv => encodeCsvRows([
         ['Student ID', 'Course ID', 'Class', 'Section', 'Date', 'Status', 'Marked By', 'Note'],
         ..._records.map((record) => [
@@ -82,11 +118,13 @@ class _AttendanceReportScreenState extends State<AttendanceReportScreen> {
               record.note,
             ]),
       ]);
+
   Future<void> _shareCsv() async {
     try {
       await shareCsvFile(
         csv: _csv,
-        fileName: 'attendance_report_${AttendanceRecord.dateKeyFor(_start)}_${AttendanceRecord.dateKeyFor(_end)}.csv',
+        fileName:
+            'attendance_report_${AttendanceRecord.dateKeyFor(_start)}_${AttendanceRecord.dateKeyFor(_end)}.csv',
         subject: 'Attendance report',
       );
     } catch (error) {
@@ -96,51 +134,264 @@ class _AttendanceReportScreenState extends State<AttendanceReportScreen> {
       );
     }
   }
+
   Future<void> _selectDate() async {
-    final selected = await showDatePicker(context: context, initialDate: _anchor, firstDate: DateTime(2000), lastDate: DateTime(2100));
-    if (selected != null && mounted) setState(() { _anchor = selected; _requestGuard.invalidate(); _records = []; _reportScope = null; _hasGeneratedReport = false; _error = null; _loading = false; });
+    final selected = await showDatePicker(
+      context: context,
+      initialDate: _anchor,
+      firstDate: DateTime(2000),
+      lastDate: DateTime(2100),
+    );
+    if (selected != null && mounted) {
+      setState(() {
+        _anchor = selected;
+        _requestGuard.invalidate();
+        _records = [];
+        _reportScope = null;
+        _hasGeneratedReport = false;
+        _error = null;
+        _loading = false;
+      });
+    }
   }
+
   @override
   void dispose() {
-    _classController.dispose(); _sectionController.dispose(); _courseController.dispose();
+    _courseController.dispose();
     super.dispose();
   }
+
   @override
   Widget build(BuildContext context) {
-    final summary = AttendanceReportSummary(_records);
-    final total = summary.total;
     return Scaffold(
-      appBar: AppBar(title: const Text('Attendance Reports'), actions: [
-        IconButton(tooltip: 'Share CSV', icon: const Icon(Icons.share), onPressed: total == 0 ? null : _shareCsv),
-      ]),
-      body: ListView(padding: const EdgeInsets.all(16), children: [
-        TextField(controller: _classController, onChanged: (_) => _invalidateReport(), decoration: const InputDecoration(labelText: 'Class name', border: OutlineInputBorder())),
-        const SizedBox(height: 10),
-        TextField(controller: _sectionController, onChanged: (_) => _invalidateReport(), decoration: const InputDecoration(labelText: 'Section', border: OutlineInputBorder())),
-        const SizedBox(height: 10),
-        TextField(controller: _courseController, onChanged: (_) => _invalidateReport(), decoration: const InputDecoration(labelText: 'Course ID (optional)', border: OutlineInputBorder())),
-        const SizedBox(height: 12),
-        Wrap(spacing: 8, children: ['Daily','Weekly','Monthly','Yearly'].map((period) => ChoiceChip(label: Text(period), selected: _period == period, onSelected: (selected) { if (selected) setState(() { _period = period; _requestGuard.invalidate(); _records = []; _reportScope = null; _hasGeneratedReport = false; _error = null; _loading = false; }); })).toList()),
-        const SizedBox(height: 12),
-        OutlinedButton.icon(onPressed: _selectDate, icon: const Icon(Icons.calendar_month), label: Text('Anchor: ${AttendanceRecord.dateKeyFor(_anchor)}')),
-        const SizedBox(height: 8),
-        FilledButton.icon(onPressed: _loading ? null : _load, icon: const Icon(Icons.search), label: const Text('Generate report')),
-        if (_loading) const Padding(padding: EdgeInsets.all(16), child: Center(child: CircularProgressIndicator())),
-        if (_error != null) Text(_error!, style: TextStyle(color: Theme.of(context).colorScheme.error)),
-        if (!_loading && _records.isEmpty && _error == null && _hasGeneratedReport) const Padding(padding: EdgeInsets.only(top: 12), child: Text('No attendance records found for this class, section, course and date range.')),
-        if (!_loading && !_hasGeneratedReport && _records.isEmpty && _error == null) const Padding(padding: EdgeInsets.only(top: 12), child: Text('Generate a report to see attendance records.')),
-        if (_records.isNotEmpty)
-          Card(child: Padding(padding: const EdgeInsets.all(16), child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            if (_reportScope != null) Text('Scope: $_reportScope'),
-            Text('Attendance entries: $total'),
-            Text(summary.percentage == null ? 'Attendance rate: N/A (no eligible records)' : 'Attendance rate: ${summary.percentage!.toStringAsFixed(1)}% (present + late ÷ present + late + absent)'),
-            Text('Present: ${summary.present}  Absent: ${summary.absent}'),
-            Text('Late: ${summary.late}  Excused: ${summary.excused}'),
-            Text('Eligible records: ${summary.eligible} • Attended: ${summary.attended}'),
-          ]))),
-        if (_records.isNotEmpty) ListTile(title: const Text('Share CSV'), subtitle: const Text('Send or save the report as a CSV file'), trailing: IconButton(tooltip: 'Share CSV', icon: const Icon(Icons.share), onPressed: _shareCsv)),
-        ..._records.map((r) => ListTile(title: Text(r.studentId), subtitle: Text('${r.dateKey} • ${r.courseId} • ${r.status.name}'))),
-      ]),
+      appBar: AppBar(
+        title: const Text('Attendance Reports'),
+        actions: [
+          IconButton(
+            tooltip: 'Share CSV',
+            icon: const Icon(Icons.share),
+            onPressed: _records.isEmpty ? null : _shareCsv,
+          ),
+        ],
+      ),
+      body: StreamBuilder<Map<String, List<String>>>(
+        stream: _classRegistry.watchActiveClasses(),
+        builder: (context, snapshot) {
+          if (snapshot.hasError) {
+            return Center(
+              child: Padding(
+                padding: const EdgeInsets.all(24),
+                child: Text(
+                  'Unable to load the active class and section registry. Check admin access and try again.\n${snapshot.error}',
+                  textAlign: TextAlign.center,
+                  style: TextStyle(color: Theme.of(context).colorScheme.error),
+                ),
+              ),
+            );
+          }
+          if (!snapshot.hasData) {
+            return const Center(child: CircularProgressIndicator());
+          }
+          final classes = snapshot.data!;
+          final classNames = classes.keys.toList()..sort();
+          final validClass = classNames.contains(_selectedClass)
+              ? _selectedClass
+              : null;
+          final sections = validClass == null
+              ? <String>[]
+              : (classes[validClass] ?? <String>[]);
+          final validSection = sections.contains(_selectedSection)
+              ? _selectedSection
+              : null;
+
+          // If the registry removes the selected class or section while this
+          // screen is open, invalidate any report for that stale selection.
+          if (_selectedClass != validClass || _selectedSection != validSection) {
+            WidgetsBinding.instance.addPostFrameCallback((_) {
+              if (!mounted) return;
+              if (_selectedClass != validClass ||
+                  _selectedSection != validSection) {
+                setState(() {
+                  _selectedClass = validClass;
+                  _selectedSection = validSection;
+                  _requestGuard.invalidate();
+                  _records = [];
+                  _reportScope = null;
+                  _hasGeneratedReport = false;
+                  _error = null;
+                  _loading = false;
+                });
+              }
+            });
+          }
+
+          final summary = AttendanceReportSummary(_records);
+          final total = summary.total;
+          return ListView(
+            padding: const EdgeInsets.all(16),
+            children: [
+              DropdownButtonFormField<String>(
+                value: validClass,
+                decoration: const InputDecoration(
+                  labelText: 'Class',
+                  border: OutlineInputBorder(),
+                ),
+                items: classNames
+                    .map((name) => DropdownMenuItem(
+                          value: name,
+                          child: Text(name),
+                        ))
+                    .toList(),
+                onChanged: (value) {
+                  setState(() {
+                    _selectedClass = value;
+                    _selectedSection = null;
+                  });
+                  _invalidateReport();
+                },
+              ),
+              const SizedBox(height: 10),
+              DropdownButtonFormField<String>(
+                value: validSection,
+                decoration: const InputDecoration(
+                  labelText: 'Section',
+                  border: OutlineInputBorder(),
+                ),
+                items: sections
+                    .map((section) => DropdownMenuItem(
+                          value: section,
+                          child: Text(section),
+                        ))
+                    .toList(),
+                onChanged: validClass == null || sections.isEmpty
+                    ? null
+                    : (value) {
+                        setState(() => _selectedSection = value);
+                        _invalidateReport();
+                      },
+              ),
+              if (classNames.isEmpty)
+                const Padding(
+                  padding: EdgeInsets.only(top: 8),
+                  child: Text('No active classes are configured in the class registry.'),
+                ),
+              if (validClass != null && sections.isEmpty)
+                const Padding(
+                  padding: EdgeInsets.only(top: 8),
+                  child: Text('No active sections are configured for this class.'),
+                ),
+              const SizedBox(height: 10),
+              TextField(
+                controller: _courseController,
+                onChanged: (_) => _invalidateReport(),
+                decoration: const InputDecoration(
+                  labelText: 'Course ID (optional)',
+                  border: OutlineInputBorder(),
+                ),
+              ),
+              const SizedBox(height: 12),
+              Wrap(
+                spacing: 8,
+                children: ['Daily', 'Weekly', 'Monthly', 'Yearly']
+                    .map((period) => ChoiceChip(
+                          label: Text(period),
+                          selected: _period == period,
+                          onSelected: (selected) {
+                            if (selected) {
+                              setState(() => _period = period);
+                              _invalidateReport();
+                            }
+                          },
+                        ))
+                    .toList(),
+              ),
+              const SizedBox(height: 12),
+              OutlinedButton.icon(
+                onPressed: _selectDate,
+                icon: const Icon(Icons.calendar_month),
+                label: Text(
+                  'Anchor: ${AttendanceRecord.dateKeyFor(_anchor)}',
+                ),
+              ),
+              const SizedBox(height: 8),
+              FilledButton.icon(
+                onPressed: _loading || validClass == null || validSection == null
+                    ? null
+                    : _load,
+                icon: const Icon(Icons.search),
+                label: const Text('Generate report'),
+              ),
+              if (_loading)
+                const Padding(
+                  padding: EdgeInsets.all(16),
+                  child: Center(child: CircularProgressIndicator()),
+                ),
+              if (_error != null)
+                Text(
+                  _error!,
+                  style: TextStyle(color: Theme.of(context).colorScheme.error),
+                ),
+              if (!_loading &&
+                  _records.isEmpty &&
+                  _error == null &&
+                  _hasGeneratedReport)
+                const Padding(
+                  padding: EdgeInsets.only(top: 12),
+                  child: Text(
+                    'No attendance records found for this class, section, course and date range.',
+                  ),
+                ),
+              if (!_loading &&
+                  !_hasGeneratedReport &&
+                  _records.isEmpty &&
+                  _error == null)
+                const Padding(
+                  padding: EdgeInsets.only(top: 12),
+                  child: Text('Generate a report to see attendance records.'),
+                ),
+              if (_records.isNotEmpty)
+                Card(
+                  child: Padding(
+                    padding: const EdgeInsets.all(16),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        if (_reportScope != null) Text('Scope: $_reportScope'),
+                        Text('Attendance entries: $total'),
+                        Text(
+                          summary.percentage == null
+                              ? 'Attendance rate: N/A (no eligible records)'
+                              : 'Attendance rate: ${summary.percentage!.toStringAsFixed(1)}% (present + late ÷ present + late + absent)',
+                        ),
+                        Text('Present: ${summary.present}  Absent: ${summary.absent}'),
+                        Text('Late: ${summary.late}  Excused: ${summary.excused}'),
+                        Text(
+                          'Eligible records: ${summary.eligible} • Attended: ${summary.attended}',
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              if (_records.isNotEmpty)
+                ListTile(
+                  title: const Text('Share CSV'),
+                  subtitle: const Text('Send or save the report as a CSV file'),
+                  trailing: IconButton(
+                    tooltip: 'Share CSV',
+                    icon: const Icon(Icons.share),
+                    onPressed: _shareCsv,
+                  ),
+                ),
+              ..._records.map((record) => ListTile(
+                    title: Text(record.studentId),
+                    subtitle: Text(
+                      '${record.dateKey} • ${record.courseId} • ${record.status.name}',
+                    ),
+                  )),
+            ],
+          );
+        },
+      ),
       bottomNavigationBar: const AdminBottomNav(currentRoute: AppRoutes.reports),
     );
   }
