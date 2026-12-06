@@ -400,3 +400,12 @@ Track verified dashboard integration gaps after the admin identity and navigatio
 - The enrollment action now re-reads the student, active course and class registry inside its transaction. A stale student picker cannot enroll a student after a concurrent transfer, and a deactivated/mismatched course or unregistered section is rejected.
 - Enrollment creation now writes the required `studentName` and `rollNumber` fields defined by Firestore Rules. Previously the screen omitted these fields, causing otherwise valid enrollment writes to fail Rules validation.
 - Rules emulator coverage verifies required enrollment identity fields and allows section transfer/deactivation while retaining historical identity. CI does not verify production Rules deployment, live Firestore data or physical-device behavior.
+
+
+## Admin student deletion and course enrollment cleanup
+- Student deletion now queries both linked login mappings and course enrollments before writing.
+- All active course enrollments are deactivated in the same Firestore batch that removes the student's login mappings and student profile. Inactive enrollment documents, marks and attendance remain as historical records.
+- The operation checks the combined number of writes, including the student profile deletion, against Firestore's 500-write batch limit and refuses an oversized deletion before changing any records.
+- Firestore Rules now require the referenced student profile to exist when creating a new enrollment. This blocks new dangling enrollment documents and prevents re-enrollment after profile deletion; existing enrollment records can still be deactivated while the profile is being removed.
+- The Admin confirmation explains that login access is disconnected, active enrollments are closed, and historical records are retained.
+- Rules emulator coverage checks that enrollment creation fails without a student profile and that a deleted student's inactive enrollment cannot be reactivated. Production Firestore data and deployed Rules still require deployment/runtime verification.

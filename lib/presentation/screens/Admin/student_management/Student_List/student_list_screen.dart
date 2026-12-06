@@ -603,7 +603,7 @@ class _StudentListScreenState extends State<StudentListScreen> {
         return AlertDialog(
           title: const Text('Delete Student'),
           content: Text(
-            'Delete ${student.fullName} from the student registry? Any linked student login will be disconnected. Historical attendance and marks will be retained.',
+            'Delete ${student.fullName} from the student registry? Any linked student login will be disconnected, active course enrollments will be closed, and historical enrollments, attendance and marks will be retained.',
           ),
           actions: [
             TextButton(

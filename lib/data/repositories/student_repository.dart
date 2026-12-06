@@ -234,16 +234,27 @@ class StudentRepository {
         return StudentResult.error('Student not found.');
       }
 
-      // Remove any legacy duplicate mappings as well as the current link.
-      // The profile and its login links are deleted in one batch so a failed
-      // cleanup cannot leave a dangling student_auth_links reference.
+      // Remove legacy duplicate mappings and deactivate every active course
+      // enrollment before deleting the profile. Keep inactive enrollment
+      // documents, attendance and marks as historical records.
       final links = await _firestore
           .collection('student_auth_links')
           .where('studentId', isEqualTo: studentId)
           .get();
-      if (links.docs.length >= 500) {
+      final enrollments = await _firestore
+          .collection('enrollments')
+          .where('studentId', isEqualTo: studentId)
+          .get();
+      final activeEnrollments = enrollments.docs
+          .where((enrollment) => enrollment.data()['active'] == true)
+          .toList(growable: false);
+
+      // One Firestore batch is limited to 500 writes. Count all operations,
+      // including the profile deletion, before making any changes.
+      final writeCount = links.docs.length + activeEnrollments.length + 1;
+      if (writeCount > 500) {
         return StudentResult.error(
-          'Too many login links are attached to this student. Resolve duplicate links before deleting the record.',
+          'This student has too many linked records to delete safely in one operation. Review duplicate login links or active enrollments first.',
         );
       }
 
@@ -251,14 +262,17 @@ class StudentRepository {
       for (final link in links.docs) {
         batch.delete(link.reference);
       }
+      for (final enrollment in activeEnrollments) {
+        batch.update(enrollment.reference, {'active': false});
+      }
       batch.delete(studentRef);
       await batch.commit();
 
-      // Attendance and marks are intentionally retained as historical records.
+      // Enrollment history, attendance and marks are intentionally retained.
       _clearCache();
       return StudentResult.success(
         null,
-        'Student profile deleted. Linked login access was disconnected; historical attendance and marks were retained.',
+        'Student profile deleted. Linked login access was disconnected, active course enrollments were closed, and historical enrollment, attendance and marks were retained.',
       );
     } catch (e) {
       return StudentResult.error(_friendlyError(e));
