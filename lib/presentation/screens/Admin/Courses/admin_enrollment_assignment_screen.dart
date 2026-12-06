@@ -33,15 +33,67 @@ class _AdminEnrollmentAssignmentScreenState extends State<AdminEnrollmentAssignm
     }
     setState(() => _busy = true);
     try {
-      final ref = _db.collection('enrollments').doc('${studentId}_${courseId}');
+      final studentRef = _db.collection('students').doc(studentId);
+      final courseRef = _db.collection('courses').doc(courseId);
+      final classRef = _db.collection('school_classes').doc(grade);
+      final enrollmentRef = _db.collection('enrollments').doc('${studentId}_${courseId}');
       await _db.runTransaction((tx) async {
-        final existing = await tx.get(ref);
-        if (existing.exists && existing.data()?['active'] == true) throw Exception('Already enrolled.');
-        tx.set(ref, {'studentId': studentId, 'courseId': courseId, 'class': student['class'], 'section': student['section'], 'active': true, 'createdAt': existing.exists ? (existing.data()?['createdAt'] ?? Timestamp.now()) : Timestamp.now()});
+        // Re-read all authoritative records inside the transaction. This
+        // prevents a stale picker selection from enrolling a student after a
+        // concurrent class/section transfer or course deactivation.
+        final currentStudent = await tx.get(studentRef);
+        final currentCourse = await tx.get(courseRef);
+        final currentClass = await tx.get(classRef);
+        final existing = await tx.get(enrollmentRef);
+        if (!currentStudent.exists) {
+          throw StateError('The selected student record no longer exists.');
+        }
+        final currentStudentData = currentStudent.data()!;
+        final currentClassName = (currentStudentData['class'] ?? '').toString().trim();
+        final currentSection = (currentStudentData['section'] ?? '').toString().trim();
+        if (currentClassName != studentClass || currentSection != section) {
+          throw StateError('The student class or section changed. Refresh the student list and try again.');
+        }
+        final courseData = currentCourse.data();
+        if (!currentCourse.exists || courseData?['active'] != true ||
+            (courseData?['gradeLevel'] ?? '').toString().trim() != currentClassName) {
+          throw StateError('The selected course is no longer active for this student class.');
+        }
+        final classData = currentClass.data();
+        final currentSections = List<String>.from(classData?['sections'] ?? const []);
+        if (!currentClass.exists || classData?['active'] != true ||
+            !currentSections.contains(currentSection)) {
+          throw StateError('The student class or section is no longer active in the class registry.');
+        }
+        if (existing.exists && existing.data()?['active'] == true) {
+          throw StateError('Already enrolled.');
+        }
+        tx.set(enrollmentRef, {
+          'studentId': studentId,
+          'courseId': courseId,
+          'class': currentClassName,
+          'section': currentSection,
+          'active': true,
+          'createdAt': existing.exists
+              ? (existing.data()?['createdAt'] ?? Timestamp.now())
+              : Timestamp.now(),
+          'studentName': (currentStudentData['fullName'] ?? '').toString().trim(),
+          'rollNumber': (currentStudentData['rollNumber'] ?? '').toString().trim(),
+        });
       });
       _message('Student enrolled successfully.');
-    } catch (e) { _message(e.toString().contains('Already enrolled') ? 'This student is already enrolled.' : 'Enrollment failed: $e'); }
-    finally { if (mounted) setState(() => _busy = false); }
+    } catch (e) {
+      final message = e.toString();
+      if (message.contains('Already enrolled')) {
+        _message('This student is already enrolled.');
+      } else if (message.contains('StateError: ')) {
+        _message(message.replaceFirst('Bad state: ', '').replaceFirst('StateError: ', ''));
+      } else {
+        _message('Enrollment failed: $e');
+      }
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
   }
 
   Future<void> _assign(String courseId) async {
