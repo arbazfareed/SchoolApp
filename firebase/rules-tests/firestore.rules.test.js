@@ -349,6 +349,63 @@ test("admin enrollment writes require student identity and preserve enrollment h
   assert.equal(retained.data().active, false);
 });
 
+test("active enrollments require a matching active course, class and enabled teacher assignment", async () => {
+  await seedAdmin();
+  await seedUser("teacher1", "teacher");
+  const adminDb = testEnv.authenticatedContext("admin", {
+    email: "admin@example.com"
+  }).firestore();
+  await setDoc(doc(adminDb, "courses/math"), {
+    name: "Math", code: "MTH", description: "", gradeLevel: "Grade 5",
+    active: true, createdAt: new Date(), updatedAt: new Date()
+  });
+  await setDoc(doc(adminDb, "school_classes/Grade 5"), {
+    className: "Grade 5", sections: ["A"], active: true,
+    createdAt: new Date(), updatedAt: new Date()
+  });
+  await testEnv.withSecurityRulesDisabled(async context => {
+    const db = context.firestore();
+    await setDoc(doc(db, "students/student1"), validStudentPayload({
+      class: "Grade 5", section: "A"
+    }));
+    await setDoc(doc(db, "students/student2"), validStudentPayload({
+      fullName: "Student Two", rollNumber: "002",
+      class: "Grade 5", section: "A"
+    }));
+  });
+  const firstEnrollment = doc(adminDb, "enrollments/student1_math");
+  const secondEnrollment = doc(adminDb, "enrollments/student2_math");
+  const payload = {
+    studentId: "student1", courseId: "math", class: "Grade 5",
+    section: "A", active: true, createdAt: new Date(),
+    studentName: "Student One", rollNumber: "001"
+  };
+
+  // A student cannot be enrolled before the class/course has an assigned teacher.
+  await assertFails(setDoc(firstEnrollment, payload));
+  await setDoc(doc(adminDb, "course_assignments/math_Grade 5_A"), {
+    teacherId: "teacher1", courseId: "math", class: "Grade 5",
+    section: "A", active: true, createdAt: new Date()
+  });
+  await assertSucceeds(setDoc(firstEnrollment, payload));
+
+  await testEnv.withSecurityRulesDisabled(async context => {
+    await updateDoc(doc(context.firestore(), "users/teacher1"), {
+      accountDisabled: true
+    });
+  });
+  await assertFails(setDoc(secondEnrollment, {
+    ...payload, studentId: "student2", studentName: "Student Two",
+    rollNumber: "002"
+  }));
+  // Admins can close a stale assignment even after its teacher is disabled.
+  await assertSucceeds(updateDoc(
+    doc(adminDb, "course_assignments/math_Grade 5_A"),
+    { active: false }
+  ));
+  await assertFails(updateDoc(firstEnrollment, { active: true }));
+});
+
 test("class timetable and weekday lock are admin-only with validated period fields", async () => {
   await seedAdmin();
   await seedUser("teacher1", "teacher");
