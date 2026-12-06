@@ -267,6 +267,13 @@ test("new enrollments require an existing student profile and cannot be reopened
 test("admin enrollment writes require student identity and preserve enrollment history", async () => {
   await seedAdmin();
   const adminDb = testEnv.authenticatedContext("admin").firestore();
+  await testEnv.withSecurityRulesDisabled(async context => {
+    await setDoc(doc(context.firestore(), "students/student1"), validStudentPayload({
+      fullName: "Aisha Khan",
+      rollNumber: "005",
+      class: "Grade 5"
+    }));
+  });
   const validEnrollment = {
     studentId: "student1",
     courseId: "math",
