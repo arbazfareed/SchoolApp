@@ -196,11 +196,18 @@ class StudentRepository {
       for (final enrollment in activeEnrollments) {
         if (classChanged) {
           // Retain the old class/section on the inactive record as history.
-          batch.update(enrollment.reference, {'active': false});
+          // Refresh required identity fields for legacy enrollment documents.
+          batch.update(enrollment.reference, {
+            'active': false,
+            'studentName': student.fullName.trim(),
+            'rollNumber': student.rollNumber.trim(),
+          });
         } else if (sectionChanged) {
           batch.update(enrollment.reference, {
             'class': student.studentClass.trim(),
             'section': student.section.trim(),
+            'studentName': student.fullName.trim(),
+            'rollNumber': student.rollNumber.trim(),
           });
         }
       }
