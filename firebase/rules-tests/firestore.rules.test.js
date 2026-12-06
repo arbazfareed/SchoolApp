@@ -241,6 +241,14 @@ test("class timetable and weekday lock are admin-only with validated period fiel
     email: "student1@example.com"
   }).firestore();
 
+  await setDoc(doc(adminDb, "courses/math"), {
+    name: "Mathematics", code: "MTH", description: "", gradeLevel: "Grade 5",
+    active: true, createdAt: new Date(), updatedAt: new Date()
+  });
+  await setDoc(doc(adminDb, "school_classes/Grade 5"), {
+    className: "Grade 5", sections: ["A"], active: true,
+    createdAt: new Date(), updatedAt: new Date()
+  });
   const validPeriod = {
     dayOfWeek: 1, class: "Grade 5", section: "A", courseId: "math", courseName: "Mathematics",
     teacherId: "teacher1", startMinute: 540, endMinute: 580,
@@ -291,6 +299,35 @@ test("class timetable and weekday lock are admin-only with validated period fiel
   }));
   await assertFails(setDoc(doc(adminDb, "class_schedules/inactive-assignment"), {
     ...validPeriod, teacherId: "teacher2", courseId: "science"
+  }));
+  await setDoc(doc(adminDb, "courses/inactive-math"), {
+    name: "Inactive Math", code: "IM", description: "", gradeLevel: "Grade 5",
+    active: false, createdAt: new Date(), updatedAt: new Date()
+  });
+  await setDoc(doc(adminDb, "course_assignments/inactive-math_Grade 5_A"), {
+    teacherId: "teacher1", courseId: "inactive-math", class: "Grade 5",
+    section: "A", active: true, createdAt: new Date()
+  });
+  await assertFails(setDoc(doc(adminDb, "class_schedules/inactive-course"), {
+    ...validPeriod, courseId: "inactive-math"
+  }));
+  await setDoc(doc(adminDb, "course_assignments/math_Grade 5_B"), {
+    teacherId: "teacher1", courseId: "math", class: "Grade 5",
+    section: "B", active: true, createdAt: new Date()
+  });
+  await assertFails(setDoc(doc(adminDb, "class_schedules/unregistered-section"), {
+    ...validPeriod, section: "B"
+  }));
+  await setDoc(doc(adminDb, "school_classes/Grade 6"), {
+    className: "Grade 6", sections: ["A"], active: false,
+    createdAt: new Date(), updatedAt: new Date()
+  });
+  await setDoc(doc(adminDb, "course_assignments/math_Grade 6_A"), {
+    teacherId: "teacher1", courseId: "math", class: "Grade 6",
+    section: "A", active: true, createdAt: new Date()
+  });
+  await assertFails(setDoc(doc(adminDb, "class_schedules/inactive-class"), {
+    ...validPeriod, class: "Grade 6"
   }));
   await assertFails(setDoc(doc(adminDb, "class_schedules/extra-field"), {
     ...validPeriod, unexpected: true

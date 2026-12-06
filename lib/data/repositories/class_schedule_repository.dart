@@ -99,6 +99,12 @@ class ClassScheduleRepository {
         '${period.courseId}_${period.className}_${period.section}',
       );
       final assignmentSnapshot = await transaction.get(assignmentRef);
+      final courseSnapshot = await transaction.get(
+        _db.collection('courses').doc(period.courseId),
+      );
+      final classSnapshot = await transaction.get(
+        _db.collection('school_classes').doc(period.className),
+      );
       final assignment = assignmentSnapshot.data();
       if (!assignmentSnapshot.exists ||
           assignment?['active'] != true ||
@@ -108,6 +114,21 @@ class ClassScheduleRepository {
           assignment?['section'] != period.section) {
         throw StateError(
           'The selected teacher is not actively assigned to this course, class and section. Update Teacher Assignments first.',
+        );
+      }
+      if (!courseSnapshot.exists || courseSnapshot.data()?['active'] != true) {
+        throw StateError(
+          'The selected course is inactive or unavailable. Activate the course before scheduling periods.',
+        );
+      }
+      final classData = classSnapshot.data();
+      final registeredSections = classData?['sections'];
+      if (!classSnapshot.exists ||
+          classData?['active'] != true ||
+          registeredSections is! List ||
+          !registeredSections.contains(period.section)) {
+        throw StateError(
+          'The selected class or section is inactive or no longer registered. Update Class & Section Registry first.',
         );
       }
       final existingSnapshot = await _schedules

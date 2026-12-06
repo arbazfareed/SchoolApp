@@ -368,3 +368,11 @@ Track verified dashboard integration gaps after the admin identity and navigatio
 - Legacy teacher profiles without an `accountDisabled` field remain eligible, matching the existing teacher access policy. Missing profiles, student/admin profiles, and disabled teacher profiles are rejected by Rules even when a client bypasses the UI.
 - Rules emulator tests cover valid legacy-compatible teacher profiles, disabled teachers, wrong-role profiles, missing profiles, and an assignment update after the teacher is disabled.
 - Deploy the updated Firestore Rules before production use. CI tests do not verify the deployed production Rules or live Firebase data.
+
+
+## Admin timetable — validate active course and class registry
+- Creating or editing a timetable period now requires the referenced course to exist and remain active, and the class registry entry to exist and remain active with the selected section still registered.
+- The repository reads the assignment, course and class-registry documents in the same transaction before writing; it returns a clear validation message when a course/class/section is unavailable.
+- Firestore Rules independently enforce the same active-course and active-class/registered-section constraints for schedule writes, so direct or modified clients cannot bypass the checks.
+- Rules emulator regression coverage includes inactive courses, inactive classes and unregistered sections while retaining a successful active configuration case.
+- Existing saved periods are not automatically deleted or migrated when a course/class is later deactivated. This validation applies whenever an admin creates or edits a period. Deploy updated Firestore Rules before production use; CI does not verify live Firebase data or device behavior.
