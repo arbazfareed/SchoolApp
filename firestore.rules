@@ -162,6 +162,14 @@ service cloud.firestore {
         && get(assignmentPath).data.class == data.class
         && get(assignmentPath).data.section == data.section;
     }
+    function validScheduleConfiguration(data) {
+      let coursePath = /databases/$(database)/documents/courses/$(data.courseId);
+      let classPath = /databases/$(database)/documents/school_classes/$(data.class);
+      return exists(coursePath) && get(coursePath).data.active == true
+        && exists(classPath) && get(classPath).data.active == true
+        && get(classPath).data.sections is list
+        && data.section in get(classPath).data.sections;
+    }
     function studentOwnsSchedule(data) {
       let linkPath = /databases/$(database)/documents/student_auth_links/$(request.auth.uid);
       return isStudent() && exists(linkPath)
@@ -171,7 +179,7 @@ service cloud.firestore {
     }
     match /class_schedules/{scheduleId} {
       allow read: if isAdmin() || (isActiveTeacher() && resource.data.teacherId == request.auth.uid) || studentOwnsSchedule(resource.data);
-      allow create, update: if isAdmin() && validClassSchedule(request.resource.data) && validScheduleAssignment(request.resource.data);
+      allow create, update: if isAdmin() && validClassSchedule(request.resource.data) && validScheduleAssignment(request.resource.data) && validScheduleConfiguration(request.resource.data);
       allow delete: if isAdmin();
     }
     match /class_schedule_day_locks/{lockId} {
