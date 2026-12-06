@@ -390,3 +390,13 @@ Track verified dashboard integration gaps after the admin identity and navigatio
 - The selected section is retained for every subsequent page request, so pagination cannot append students from another section. Changing class clears the section selection and starts a fresh class-scoped query.
 - Added the composite `students(class ASC, section ASC, __name__ ASC)` index required by the section-filtered, document-ID-ordered page query. Deploy the updated Firestore indexes before relying on this filter in production.
 - Name/roll-number text search remains client-side over currently loaded pages; the footer continues to offer loading additional pages when no loaded records match. Live Firestore index deployment and device behavior remain unverified.
+
+
+## Admin student class/section transfers and course enrollment consistency
+- Saving a student's edited class or section now updates the student profile and all active enrollment records in one Firestore batch, so reports cannot continue treating the student as actively enrolled in the old section.
+- A section-only transfer updates the class/section on active enrollment records while preserving enrollment IDs, course IDs and original creation timestamps.
+- A class/grade transfer deactivates the student's active enrollments and retains their original class/section as historical context. Administrators must enroll the student in courses for the new class; old-grade courses are not silently carried into the new grade.
+- Transfers are rejected before writing if the student has 500 or more active enrollments, avoiding Firestore's 500-write batch limit. Historical inactive enrollment records are not changed.
+- The enrollment action now re-reads the student, active course and class registry inside its transaction. A stale student picker cannot enroll a student after a concurrent transfer, and a deactivated/mismatched course or unregistered section is rejected.
+- Enrollment creation now writes the required `studentName` and `rollNumber` fields defined by Firestore Rules. Previously the screen omitted these fields, causing otherwise valid enrollment writes to fail Rules validation.
+- Rules emulator coverage verifies required enrollment identity fields and allows section transfer/deactivation while retaining historical identity. CI does not verify production Rules deployment, live Firestore data or physical-device behavior.
