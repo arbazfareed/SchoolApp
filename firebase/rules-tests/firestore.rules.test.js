@@ -227,6 +227,43 @@ test("assigned teachers can correct marks only when createdAt remains immutable"
   }));
 });
 
+test("new enrollments require an existing student profile and cannot be reopened after deletion", async () => {
+  await seedAdmin();
+  const adminDb = testEnv.authenticatedContext("admin").firestore();
+  const enrollmentRef = doc(adminDb, "enrollments/student1_math");
+  const enrollment = {
+    studentId: "student1",
+    courseId: "math",
+    class: "Grade 5",
+    section: "A",
+    active: true,
+    createdAt: new Date("2026-12-01T08:00:00.000Z"),
+    studentName: "Student One",
+    rollNumber: "001"
+  };
+
+  // A dangling studentId must never be accepted for a new enrollment.
+  await assertFails(setDoc(enrollmentRef, enrollment));
+  await testEnv.withSecurityRulesDisabled(async context => {
+    await setDoc(doc(context.firestore(), "students/student1"), validStudentPayload());
+  });
+  await assertSucceeds(setDoc(enrollmentRef, enrollment));
+
+  // Deletion closes enrollment access while preserving the historical record.
+  await assertSucceeds(updateDoc(enrollmentRef, { active: false }));
+  await testEnv.withSecurityRulesDisabled(async context => {
+    await deleteDoc(doc(context.firestore(), "students/student1"));
+  });
+  await assertFails(setDoc(doc(adminDb, "enrollments/student1_science"), {
+    ...enrollment,
+    courseId: "science"
+  }));
+  await assertFails(updateDoc(enrollmentRef, { active: true }));
+  const retained = await getDoc(enrollmentRef);
+  assert.equal(retained.data().active, false);
+  assert.equal(retained.data().class, "Grade 5");
+});
+
 test("admin enrollment writes require student identity and preserve enrollment history", async () => {
   await seedAdmin();
   const adminDb = testEnv.authenticatedContext("admin").firestore();
@@ -472,7 +509,7 @@ test("student records enforce field schema, bounds, and immutable createdAt", as
   await assertFails(setDoc(doc(teacherDb, "students/nope"), validStudentPayload()));
 });
 
-test("courses, enrollments and assignments validate and remain admin-only", async()=>{await seedAdmin();await seedUser("student1");await seedUser("teacher1","teacher");const db=testEnv.authenticatedContext("admin",{email:"admin@example.com"}).firestore();const other=testEnv.authenticatedContext("student1",{email:"student1@example.com"}).firestore();const course={name:"Math",code:"MTH9",description:"",gradeLevel:"9",active:true,createdAt:new Date(),updatedAt:new Date()};await assertSucceeds(setDoc(doc(db,"courses/c1"),course));await assertFails(setDoc(doc(db,"courses/bad"),{...course,extra:true}));await assertFails(getDoc(doc(other,"courses/c1")));const e={studentId:"student1",courseId:"c1",class:"9",section:"A",active:true,createdAt:new Date(),studentName:"Student One",rollNumber:"001"};await assertSucceeds(setDoc(doc(db,"enrollments/e1"),e));await assertFails(setDoc(doc(db,"enrollments/bad"),{...e,extra:true}));const a={teacherId:"teacher1",courseId:"c1",class:"9",section:"A",active:true,createdAt:new Date()};await assertSucceeds(setDoc(doc(db,"course_assignments/c1_9_A"),a));await assertFails(setDoc(doc(db,"course_assignments/bad"),{...a,extra:true}));await assertFails(getDoc(doc(other,"enrollments/e1")));});
+test("courses, enrollments and assignments validate and remain admin-only", async()=>{await seedAdmin();await seedUser("student1");await seedUser("teacher1","teacher");const db=testEnv.authenticatedContext("admin",{email:"admin@example.com"}).firestore();await testEnv.withSecurityRulesDisabled(async context=>{await setDoc(doc(context.firestore(),"students/student1"),validStudentPayload());});const other=testEnv.authenticatedContext("student1",{email:"student1@example.com"}).firestore();const course={name:"Math",code:"MTH9",description:"",gradeLevel:"9",active:true,createdAt:new Date(),updatedAt:new Date()};await assertSucceeds(setDoc(doc(db,"courses/c1"),course));await assertFails(setDoc(doc(db,"courses/bad"),{...course,extra:true}));await assertFails(getDoc(doc(other,"courses/c1")));const e={studentId:"student1",courseId:"c1",class:"9",section:"A",active:true,createdAt:new Date(),studentName:"Student One",rollNumber:"001"};await assertSucceeds(setDoc(doc(db,"enrollments/e1"),e));await assertFails(setDoc(doc(db,"enrollments/bad"),{...e,extra:true}));const a={teacherId:"teacher1",courseId:"c1",class:"9",section:"A",active:true,createdAt:new Date()};await assertSucceeds(setDoc(doc(db,"course_assignments/c1_9_A"),a));await assertFails(setDoc(doc(db,"course_assignments/bad"),{...a,extra:true}));await assertFails(getDoc(doc(other,"enrollments/e1")));});
 
 test("course assignments require an existing enabled teacher profile on create and update", async () => {
   await seedAdmin();
