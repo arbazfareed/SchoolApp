@@ -108,6 +108,8 @@ test("deactivates enrollments when a course becomes inactive", async () => {
 
 test("deactivates assignments and enrollments when a section is removed", async () => {
   const seed = baseSeed();
+  // Keep the other assignment valid so this test isolates section removal.
+  seed["users/teacher2"].accountDisabled = false;
   seed["school_classes/Grade 9"].sections = ["B"];
   const { firestore, records } = harness(seed);
   const result = await reconcileInvalidAssignments({
