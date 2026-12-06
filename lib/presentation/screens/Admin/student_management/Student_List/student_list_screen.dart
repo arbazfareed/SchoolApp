@@ -613,7 +613,7 @@ class _StudentListScreenState extends State<StudentListScreen> {
                 final success = await viewModel.deleteStudent(student.uid);
                 if (success && mounted) {
                   ScaffoldMessenger.of(context).showSnackBar(
-                    const SnackBar(
+                    SnackBar(
                       content: Text(
                         viewModel.successMessage ?? 'Student profile deleted.',
                       ),
