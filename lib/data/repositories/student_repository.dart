@@ -169,9 +169,56 @@ class StudentRepository {
           return StudentResult.error('Roll number already exists in this class and section.');
       }
       final updated = student.copyWith(lastUpdated: DateTime.now());
-      final data = updated.toFirestore(); data['createdAt'] = doc.data()!['createdAt'];
-      await ref.update(data); _clearCache();
-      return StudentResult.success(updated, 'Student updated successfully.');
+      final data = updated.toFirestore();
+      data['createdAt'] = doc.data()!['createdAt'];
+
+      // Keep active course relationships consistent with the student's new
+      // placement. A grade/class transfer deactivates old-grade enrollments;
+      // administrators can then enroll the student in the new grade's courses.
+      // A section-only transfer moves active enrollments with the student.
+      final enrollmentSnapshot = await _firestore
+          .collection('enrollments')
+          .where('studentId', isEqualTo: id)
+          .get();
+      final activeEnrollments = enrollmentSnapshot.docs
+          .where((enrollment) => enrollment.data()['active'] == true)
+          .toList(growable: false);
+      if (activeEnrollments.length > 499) {
+        return StudentResult.error(
+          'This student has too many active course enrollments to transfer safely. Deactivate or review enrollments first.',
+        );
+      }
+
+      final classChanged = old.studentClass.trim() != student.studentClass.trim();
+      final sectionChanged = old.section.trim() != student.section.trim();
+      final batch = _firestore.batch();
+      batch.update(ref, data);
+      for (final enrollment in activeEnrollments) {
+        if (classChanged) {
+          // Retain the old class/section on the inactive record as history.
+          // Refresh required identity fields for legacy enrollment documents.
+          batch.update(enrollment.reference, {
+            'active': false,
+            'studentName': student.fullName.trim(),
+            'rollNumber': student.rollNumber.trim(),
+          });
+        } else if (sectionChanged) {
+          batch.update(enrollment.reference, {
+            'class': student.studentClass.trim(),
+            'section': student.section.trim(),
+            'studentName': student.fullName.trim(),
+            'rollNumber': student.rollNumber.trim(),
+          });
+        }
+      }
+      await batch.commit();
+      _clearCache();
+      final message = classChanged
+          ? 'Student updated. Previous class enrollments were deactivated; enroll the student in courses for the new class.'
+          : sectionChanged
+              ? 'Student updated. Active course enrollments were moved to the new section.'
+              : 'Student updated successfully.';
+      return StudentResult.success(updated, message);
     } catch (e) { return StudentResult.error(_friendlyError(e)); }
   }
 
