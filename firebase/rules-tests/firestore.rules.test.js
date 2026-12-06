@@ -32,7 +32,7 @@ async function seedUser(uid, role = "student") {
 test("unauthenticated users cannot read profiles or student records", async () => {
   await seedUser("student1");
   await testEnv.withSecurityRulesDisabled(async context => {
-    await setDoc(doc(context.firestore(), "students/student1"), validStudentPayload({ class: "Grade 5" }));
+    await setDoc(doc(context.firestore(), "students/student1"), validStudentPayload());
   });
   const db = testEnv.unauthenticatedContext().firestore();
   await assertFails(getDoc(doc(db, "users/student1")));
@@ -258,7 +258,7 @@ test("new enrollments require an existing student profile and cannot be reopened
   // A dangling studentId must never be accepted for a new enrollment.
   await assertFails(setDoc(enrollmentRef, enrollment));
   await testEnv.withSecurityRulesDisabled(async context => {
-    await setDoc(doc(context.firestore(), "students/student1"), validStudentPayload());
+    await setDoc(doc(context.firestore(), "students/student1"), validStudentPayload({ class: "Grade 5" }));
   });
   await assertSucceeds(setDoc(enrollmentRef, enrollment));
 
