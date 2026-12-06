@@ -227,6 +227,56 @@ test("assigned teachers can correct marks only when createdAt remains immutable"
   }));
 });
 
+test("admin enrollment writes require student identity and preserve enrollment history", async () => {
+  await seedAdmin();
+  const adminDb = testEnv.authenticatedContext("admin").firestore();
+  const validEnrollment = {
+    studentId: "student1",
+    courseId: "math",
+    class: "Grade 5",
+    section: "A",
+    active: true,
+    createdAt: new Date("2026-12-01T08:00:00.000Z"),
+    studentName: "Aisha Khan",
+    rollNumber: "005"
+  };
+
+  // These identity fields are required by validEnrollment in Firestore Rules.
+  await assertSucceeds(setDoc(
+    doc(adminDb, "enrollments/student1_math"),
+    validEnrollment
+  ));
+  await assertFails(setDoc(
+    doc(adminDb, "enrollments/student2_math"),
+    {
+      studentId: "student2",
+      courseId: "math",
+      class: "Grade 5",
+      section: "A",
+      active: true,
+      createdAt: new Date("2026-12-01T08:00:00.000Z")
+    }
+  ));
+
+  // Section transfers may update the active placement without changing the
+  // enrollment identity or original creation timestamp.
+  await assertSucceeds(updateDoc(
+    doc(adminDb, "enrollments/student1_math"),
+    { section: "B" }
+  ));
+
+  // A grade transfer deactivates the old enrollment while retaining its
+  // original class/section as historical context.
+  await assertSucceeds(updateDoc(
+    doc(adminDb, "enrollments/student1_math"),
+    { active: false }
+  ));
+  const retained = await getDoc(doc(adminDb, "enrollments/student1_math"));
+  assert.equal(retained.data().class, "Grade 5");
+  assert.equal(retained.data().section, "B");
+  assert.equal(retained.data().active, false);
+});
+
 test("class timetable and weekday lock are admin-only with validated period fields", async () => {
   await seedAdmin();
   await seedUser("teacher1", "teacher");
