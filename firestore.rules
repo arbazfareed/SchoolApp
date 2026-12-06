@@ -181,8 +181,9 @@ service cloud.firestore {
         && request.resource.data.class == resource.data.class
         && request.resource.data.section == resource.data.section
         && request.resource.data.createdAt == resource.data.createdAt
-        && validAssignmentConfiguration(request.resource.data)
-        && activeTeacherProfile(request.resource.data.teacherId);
+        && (request.resource.data.active == false
+          || (validAssignmentConfiguration(request.resource.data)
+            && activeTeacherProfile(request.resource.data.teacherId)));
       allow delete: if isAdmin();
     }
     function attendanceAssignment(courseId, className, section) { let path = /databases/$(database)/documents/course_assignments/$(courseId + '_' + className + '_' + section); return isActiveTeacher() && exists(path) && get(path).data.teacherId == request.auth.uid && get(path).data.active == true; }
