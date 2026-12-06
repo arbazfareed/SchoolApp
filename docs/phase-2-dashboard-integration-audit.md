@@ -423,3 +423,12 @@ The admin enrollment/assignment workflow now validates the full active placement
 Admin assignment updates may deactivate an old assignment even after its teacher is disabled. Re-enabling an assignment requires a valid active course, class, section, and teacher profile. Historical enrollment records can still be deactivated and retained.
 
 **Operational boundary:** these write-time guards prevent new invalid active enrollments and reactivation of invalid placements. They do not automatically migrate pre-existing active enrollment documents when a course/class is later deactivated or a teacher account is disabled. Those existing records require a separate reconciliation/deactivation workflow before claiming the live database is fully clean. No production Firestore data or deployed Rules were inspected by CI.
+
+
+## Automatic stale enrollment reconciliation
+
+- Cloud Functions watch updates to courses, class registry records, and teacher profiles.
+- Deactivating a course, changing its grade level, deactivating a class, removing a section, or disabling a teacher automatically deactivates assignments that no longer point to a valid active configuration.
+- Active enrollments attached to each invalidated assignment are also deactivated. Historical enrollment documents and all marks/attendance records are retained.
+- Reconciliation is idempotent and retries safely; writes are chunked below Firestore's 500-write batch limit.
+- Deploy the updated Cloud Functions for this behavior to run in Firebase. Existing stale records are reconciled when their related course/class/teacher receives a qualifying update; this change does not perform a one-time full-database migration.
