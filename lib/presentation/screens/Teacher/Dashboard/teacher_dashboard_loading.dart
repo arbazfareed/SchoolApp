@@ -64,15 +64,6 @@ class _TeacherDashboardState extends State<TeacherDashboard> {
       // Navigate to announcements
         Navigator.pushNamed(context, AppRoutes.teacherAnnouncements);
         break;
-      case 4:
-      // Navigate to profile or future features
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-            content: Text('Profile feature coming soon'),
-            duration: Duration(seconds: 2),
-          ),
-        );
-        break;
     }
   }
 
