@@ -127,7 +127,7 @@ class _TeacherAttendanceScreenState extends State<TeacherAttendanceScreen> {
     } catch (e) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Attendance partially saved ($saved students). Save failed: $e')),
+          SnackBar(content: Text('Attendance save failed. No changes were saved. Please retry. Details: $e')),
         );
       }
       if (targetDate == _dateKey) await _loadExisting();
