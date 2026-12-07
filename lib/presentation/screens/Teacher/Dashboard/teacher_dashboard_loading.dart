@@ -134,7 +134,10 @@ class _TeacherDashboardState extends State<TeacherDashboard> {
                       const SizedBox(height: 24),
 
                       // Recent Assignments Section
-                      RecentAssignmentsSection(isLoading: _isLoading),
+                      RecentAssignmentsSection(
+                        isLoading: _isLoading,
+                        teacherId: authVM.userData?.uid,
+                      ),
                       const SizedBox(height: 24),
 
                       // Announcements Section
