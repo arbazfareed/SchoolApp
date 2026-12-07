@@ -144,7 +144,7 @@ class RouteGenerator {
 
       case AppRoutes.teacherAnnouncements:
         return MaterialPageRoute(
-          builder: (_) => const  AddAnnouncementScreen(),
+          builder: (_) => const TeacherAnnouncementsScreen(),
         );
 
     // Admin: Student Management
