@@ -91,7 +91,15 @@
       "queryScope": "COLLECTION",
       "fields": [
         {
-          "fieldPath": "teacherId",
+          "fieldPath": "courseId",
+          "order": "ASCENDING"
+        },
+        {
+          "fieldPath": "class",
+          "order": "ASCENDING"
+        },
+        {
+          "fieldPath": "section",
           "order": "ASCENDING"
         },
         {
