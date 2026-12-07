@@ -454,3 +454,12 @@ Admin assignment updates may deactivate an old assignment even after its teacher
 - Timetable documents are retained as historical records; current teacher and student timetable streams already filter to active periods.
 - Reconciliation is idempotent, retries safely, and chunks writes below Firestore's 500-write batch limit.
 - Deploy the updated Cloud Functions for this behavior to run in Firebase. Existing stale timetable records are not backfilled until their corresponding assignment is updated; live Firebase and device behavior remain unverified.
+
+
+## Admin class registry — activate and deactivate classes
+
+- Added explicit activate/deactivate controls to each canonical class in the Admin Classes screen, with a confirmation explaining downstream effects.
+- Deactivation removes the class from active pickers and relies on the deployed reconciliation Cloud Functions to close invalid teacher assignments, active enrollments and timetable periods. Marks and attendance history are retained.
+- Reactivation restores the class registry entry only. Previously deactivated assignments, enrollments and timetable periods are not silently reactivated; administrators must review and recreate valid placements.
+- Legacy class records without the canonical `className` field remain read-only rather than attempting an update that Firestore Rules would reject.
+- Production behavior requires the updated Firestore Rules and reconciliation Cloud Functions to be deployed. Live Firebase and physical-device behavior remain unverified.
