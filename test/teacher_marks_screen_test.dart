@@ -116,6 +116,13 @@ void main() {
       ),
       findsOneWidget,
     );
+    // The save action is below the roster in a scrollable form; build it before asserting.
+    await tester.scrollUntilVisible(
+      find.text('Save entered scores'),
+      300,
+      scrollable: find.byType(Scrollable).first,
+    );
+    await tester.pumpAndSettle();
     expect(find.text('Save entered scores'), findsOneWidget);
   });
 
@@ -161,6 +168,13 @@ void main() {
     await tester.pump();
 
     expect(find.textContaining('saved mark record(s) could not be displayed'), findsNothing);
+    // Student rows are lazily built and may sit below the assessment form.
+    await tester.scrollUntilVisible(
+      find.text('Student One'),
+      300,
+      scrollable: find.byType(Scrollable).first,
+    );
+    await tester.pumpAndSettle();
     expect(find.text('Student One'), findsOneWidget);
     final scoreFields = tester.widgetList<TextField>(find.byType(TextField));
     expect(scoreFields.any((field) => field.controller?.text == '8.0'), isTrue);
