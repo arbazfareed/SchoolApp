@@ -212,6 +212,29 @@ class StudentInfoSections extends StatelessWidget {
     final attendedDays = present + late;
     final attendanceRate =
         eligibleDays == 0 ? null : attendedDays / eligibleDays * 100;
+    // Keep the same attendance policy as the overall rate: late is attended,
+    // absent is eligible, and excused days are excluded.
+    final monthlyCounts = <String, List<int>>{};
+    for (final record in attendanceRecords) {
+      if (record.dateKey.length < 7) continue;
+      final monthKey = record.dateKey.substring(0, 7);
+      final counts = monthlyCounts.putIfAbsent(monthKey, () => [0, 0, 0]);
+      switch (record.status) {
+        case AttendanceStatus.present:
+        case AttendanceStatus.late:
+          counts[0]++;
+          counts[1]++;
+          break;
+        case AttendanceStatus.absent:
+          counts[1]++;
+          break;
+        case AttendanceStatus.excused:
+          counts[2]++;
+          break;
+      }
+    }
+    final monthlyKeys = monthlyCounts.keys.toList()
+      ..sort((a, b) => b.compareTo(a));
 
     return Card(
       child: Padding(
@@ -293,6 +316,43 @@ class StudentInfoSections extends StatelessWidget {
                   _attendanceCount(context, 'Excused', excused),
                 ],
               ),
+              if (monthlyKeys.isNotEmpty) ...[
+                const SizedBox(height: 16),
+                Text(
+                  'Monthly attendance trend',
+                  style: theme.textTheme.titleSmall?.copyWith(
+                    fontWeight: FontWeight.bold,
+                  ),
+                ),
+                const SizedBox(height: 6),
+                ...monthlyKeys.take(6).map((monthKey) {
+                  final counts = monthlyCounts[monthKey]!;
+                  final monthEligible = counts[1];
+                  final monthRate = monthEligible == 0
+                      ? null
+                      : counts[0] / monthEligible * 100;
+                  return Padding(
+                    padding: const EdgeInsets.symmetric(vertical: 5),
+                    child: Row(
+                      children: [
+                        Expanded(child: Text(_formatMonth(monthKey))),
+                        Text(
+                          monthRate == null
+                              ? 'No eligible days'
+                              : '${monthRate.toStringAsFixed(1)}% '
+                                  '(${counts[0]}/$monthEligible)',
+                          style: theme.textTheme.labelLarge,
+                        ),
+                      ],
+                    ),
+                  );
+                }),
+                if (monthlyKeys.length > 6)
+                  Text(
+                    'Showing the 6 most recent months.',
+                    style: theme.textTheme.bodySmall,
+                  ),
+              ],
               const SizedBox(height: 12),
               const Divider(),
               ...attendanceRecords.take(10).map((record) => ListTile(
@@ -330,6 +390,18 @@ class StudentInfoSections extends StatelessWidget {
     final parts = dateKey.split('-');
     if (parts.length != 3) return dateKey;
     return '${parts[2]}/${parts[1]}/${parts[0]}';
+  }
+
+  String _formatMonth(String monthKey) {
+    final parts = monthKey.split('-');
+    if (parts.length != 2) return monthKey;
+    const names = [
+      'January', 'February', 'March', 'April', 'May', 'June',
+      'July', 'August', 'September', 'October', 'November', 'December',
+    ];
+    final month = int.tryParse(parts[1]);
+    if (month == null || month < 1 || month > 12) return monthKey;
+    return '${names[month - 1]} ${parts[0]}';
   }
 
   Widget _detailCard(BuildContext context, String title, List<Widget> rows) {
