@@ -14,8 +14,8 @@ class AnnouncementRepository {
   DateTime? _allCacheUpdated;
   static const Duration _cacheExpiration = Duration(minutes: 5);
 
-  final Map<int, List<AnnouncementModel>> _recentCache = {};
-  final Map<int, DateTime> _recentCacheUpdated = {};
+  final Map<String, List<AnnouncementModel>> _recentCache = {};
+  final Map<String, DateTime> _recentCacheUpdated = {};
   final Map<String, List<AnnouncementModel>> _audienceCache = {};
   final Map<String, DateTime> _audienceCacheUpdated = {};
 
@@ -42,19 +42,28 @@ class AnnouncementRepository {
     }
   }
 
-  Future<List<AnnouncementModel>> getRecentAnnouncements({int limit = 5}) async {
+  Future<List<AnnouncementModel>> getRecentAnnouncements({
+    int limit = 5,
+    String audience = 'teachers',
+  }) async {
     final safeLimit = limit.clamp(1, 50).toInt();
-    if (_recentCache.containsKey(safeLimit) && _isFresh(_recentCacheUpdated[safeLimit])) {
-      return _recentCache[safeLimit]!;
+    final normalizedAudience = audience.toLowerCase().trim();
+    if (!['teachers', 'students', 'parents'].contains(normalizedAudience)) {
+      throw ArgumentError.value(audience, 'audience', 'Must be teachers, students, or parents.');
+    }
+    final cacheKey = '$normalizedAudience:$safeLimit';
+    if (_recentCache.containsKey(cacheKey) && _isFresh(_recentCacheUpdated[cacheKey])) {
+      return _recentCache[cacheKey]!;
     }
     try {
       final snapshot = await _firestore.collection('announcements')
           .where('isActive', isEqualTo: true)
+          .where('audience', whereIn: [normalizedAudience, 'all'])
           .orderBy('createdAt', descending: true)
           .limit(safeLimit).get();
       final items = snapshot.docs.map(AnnouncementModel.fromFirestore).toList();
-      _recentCache[safeLimit] = items;
-      _recentCacheUpdated[safeLimit] = DateTime.now();
+      _recentCache[cacheKey] = items;
+      _recentCacheUpdated[cacheKey] = DateTime.now();
       return items;
     } catch (e) {
       print('AnnouncementRepository: load-recent failed: $e');
