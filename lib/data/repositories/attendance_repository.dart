@@ -165,6 +165,8 @@ class AttendanceRepository {
   Future<List<AttendanceRecord>> studentHistory(
     String studentId, {
     String? courseId,
+    String? className,
+    String? section,
     DateTime? start,
     DateTime? end,
   }) async {
@@ -174,6 +176,9 @@ class AttendanceRepository {
     if ((start == null) != (end == null)) {
       throw ArgumentError('Both start and end dates are required for a range query.');
     }
+    if ((className == null) != (section == null)) {
+      throw ArgumentError('Class and section must be supplied together.');
+    }
     if (start != null && end != null && start.isAfter(end)) {
       throw ArgumentError('Start date cannot be after end date.');
     }
@@ -182,6 +187,14 @@ class AttendanceRepository {
         _records.where('studentId', isEqualTo: studentId.trim());
     if (courseId != null && courseId.trim().isNotEmpty) {
       query = query.where('courseId', isEqualTo: courseId.trim());
+    }
+    if (className != null && section != null) {
+      if (className.trim().isEmpty || section.trim().isEmpty) {
+        throw ArgumentError('Class and section cannot be empty.');
+      }
+      query = query
+          .where('class', isEqualTo: className.trim())
+          .where('section', isEqualTo: section.trim());
     }
     if (start != null && end != null) {
       query = query
