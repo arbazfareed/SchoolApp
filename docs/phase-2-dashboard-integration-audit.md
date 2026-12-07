@@ -439,3 +439,9 @@ Admin assignment updates may deactivate an old assignment even after its teacher
 - Class and section filters now come from the canonical active `school_classes` registry. Changing a class resets its section and invalidates the previous report; registry changes that remove the selected class/section also clear stale results.
 - Report generation is disabled until a currently registered active class and section are selected. Registry read failures are shown separately from an empty report result.
 - This removes manual class/section entry but retains the optional course ID filter. Live Firestore access and device behavior still require runtime verification.
+
+
+## Admin student progress reports — active class/section filters
+- The student progress report previously derived its class and section dropdown options from existing student records. That could expose a class or section after it had been deactivated or removed from the school registry.
+- The report now loads class/section options from the active `school_classes` registry and intersects them with the actual student roster when listing students. Empty active registries and registry/student read failures are reported distinctly.
+- Existing student-specific marks, attendance history, date-range filtering, diagnostics, and CSV export remain unchanged. Registry options are refreshed when the report screen loads; live updates while the screen remains open are not yet implemented.
