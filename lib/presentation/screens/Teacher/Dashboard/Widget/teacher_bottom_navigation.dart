@@ -59,7 +59,7 @@ class TeacherBottomNavigation extends StatelessWidget {
                 context,
                 icon: Icons.event_outlined,
                 selectedIcon: Icons.event,
-                label: 'Events',
+                label: 'Announcements',
                 index: 3,
               ),
             ],
