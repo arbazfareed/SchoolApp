@@ -95,6 +95,49 @@ test("announcements: admin writes, audience-scoped reads, inactive blocked", asy
   await assertFails(setDoc(doc(studentDb, "announcements/unauthorized"), { title: "X", message: "Y", audience: "all", isActive: true }));
 });
 
+test("teacher announcement queries must include only all and teachers audiences", async () => {
+  await seedAdmin();
+  await seedUser("teacher1", "teacher");
+  await testEnv.withSecurityRulesDisabled(async context => {
+    const db = context.firestore();
+    const createdAt = new Date("2026-12-01T08:00:00.000Z");
+    for (const [id, audience] of [
+      ["all-notice", "all"],
+      ["teacher-notice", "teachers"],
+      ["student-notice", "students"],
+      ["parent-notice", "parents"]
+    ]) {
+      await setDoc(doc(db, "announcements", id), {
+        title: id, message: "School notice", audience, isUrgent: false,
+        authorId: "admin", authorName: "Admin", createdAt, isActive: true
+      });
+    }
+  });
+
+  const teacherDb = testEnv.authenticatedContext("teacher1", {
+    email: "teacher1@example.com"
+  }).firestore();
+
+  // The application query mirrors the teacher's permitted audience scope.
+  const visible = await assertSucceeds(getDocs(query(
+    collection(teacherDb, "announcements"),
+    where("isActive", "==", true),
+    where("audience", "in", ["teachers", "all"]),
+    orderBy("createdAt", "desc"),
+    limit(5)
+  )));
+  expect(visible.docs.map(snapshot => snapshot.data().audience).sort())
+    .toEqual(["all", "teachers"]);
+
+  // A broad active-only query cannot prove that every result is readable.
+  await assertFails(getDocs(query(
+    collection(teacherDb, "announcements"),
+    where("isActive", "==", true),
+    orderBy("createdAt", "desc"),
+    limit(5)
+  )));
+});
+
 test("announcements: admin can soft-delete without changing immutable author metadata", async () => {
   await seedAdmin();
   await seedUser("student1");
