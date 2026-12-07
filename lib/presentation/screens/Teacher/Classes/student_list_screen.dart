@@ -9,7 +9,15 @@ import 'package:school_system/routes/app_routes.dart';
 
 class StudentListScreen extends StatefulWidget {
   final Map<String, dynamic> classData;
-  const StudentListScreen({super.key, required this.classData});
+
+  /// Optional stream seam for widget tests and controlled embedding.
+  final Stream<List<Map<String, dynamic>>>? rosterStream;
+
+  const StudentListScreen({
+    super.key,
+    required this.classData,
+    this.rosterStream,
+  });
 
   @override
   State<StudentListScreen> createState() => _StudentListScreenState();
@@ -19,17 +27,68 @@ class _StudentListScreenState extends State<StudentListScreen> {
   int _selectedIndex = 1;
   final _searchController = TextEditingController();
   String _query = '';
+  late Stream<List<Map<String, dynamic>>> _rosterStream;
+  int _rosterRevision = 0;
 
   @override
   void initState() {
     super.initState();
-    _searchController.addListener(() {
-      setState(() => _query = _searchController.text.trim().toLowerCase());
-    });
+    _bindRosterStream();
+    _searchController.addListener(_handleSearchChanged);
+  }
+
+  void _handleSearchChanged() {
+    final nextQuery = _searchController.text.trim().toLowerCase();
+    if (nextQuery != _query) setState(() => _query = nextQuery);
+  }
+
+  String _rosterIdentity(Map<String, dynamic> data) =>
+      '${data['courseId'] ?? ''}|'
+      '${data['class'] ?? data['className'] ?? ''}|'
+      '${data['section'] ?? ''}';
+
+  void _bindRosterStream() {
+    _rosterRevision++;
+    if (widget.rosterStream != null) {
+      _rosterStream = widget.rosterStream!;
+      return;
+    }
+
+    final courseId = (widget.classData['courseId'] ?? '').toString();
+    final className =
+        (widget.classData['class'] ?? widget.classData['className'] ?? '')
+            .toString();
+    final section = (widget.classData['section'] ?? '').toString();
+    if (courseId.isEmpty || className.isEmpty || section.isEmpty) {
+      _rosterStream = Stream.error(
+        StateError('Course, class and section details are required.'),
+      );
+      return;
+    }
+    _rosterStream = CourseRepository().watchAssignedRoster(
+      courseId: courseId,
+      className: className,
+      section: section,
+    );
+  }
+
+  @override
+  void didUpdateWidget(covariant StudentListScreen oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.rosterStream != widget.rosterStream ||
+        _rosterIdentity(oldWidget.classData) !=
+            _rosterIdentity(widget.classData)) {
+      _bindRosterStream();
+    }
+  }
+
+  void _retryRoster() {
+    setState(_bindRosterStream);
   }
 
   @override
   void dispose() {
+    _searchController.removeListener(_handleSearchChanged);
     _searchController.dispose();
     super.dispose();
   }
@@ -38,7 +97,8 @@ class _StudentListScreenState extends State<StudentListScreen> {
     setState(() => _selectedIndex = index);
     switch (index) {
       case 0:
-        Navigator.pushNamedAndRemoveUntil(context, AppRoutes.teacherDashboard, (_) => false);
+        Navigator.pushNamedAndRemoveUntil(
+            context, AppRoutes.teacherDashboard, (_) => false);
         break;
       case 1:
         Navigator.pushNamed(context, AppRoutes.teacherClasses);
@@ -62,43 +122,70 @@ class _StudentListScreenState extends State<StudentListScreen> {
   Widget build(BuildContext context) {
     final classData = widget.classData;
     final courseId = (classData['courseId'] ?? '').toString();
-    final className = (classData['class'] ?? classData['className'] ?? '').toString();
+    final className =
+        (classData['class'] ?? classData['className'] ?? '').toString();
     final section = (classData['section'] ?? '').toString();
     final theme = Theme.of(context);
 
     if (courseId.isEmpty || className.isEmpty || section.isEmpty) {
-      return const Scaffold(body: Center(child: Text('Missing course, class or section details.')));
+      return const Scaffold(
+        body: Center(child: Text('Missing course, class or section details.')),
+      );
     }
 
     return Scaffold(
       backgroundColor: theme.scaffoldBackgroundColor,
       body: Column(
         children: [
-          StudentListHeader(classData: classData, onBackPressed: () => Navigator.pop(context), isLoading: false),
+          StudentListHeader(
+            classData: classData,
+            onBackPressed: () => Navigator.pop(context),
+            isLoading: false,
+          ),
           StudentSearchBar(controller: _searchController, isLoading: false),
           Expanded(
             child: StreamBuilder<List<Map<String, dynamic>>>(
-              stream: CourseRepository().watchAssignedRoster(
-                courseId: courseId,
-                className: className,
-                section: section,
-              ),
+              key: ValueKey(_rosterRevision),
+              stream: _rosterStream,
               builder: (context, snapshot) {
                 if (snapshot.hasError) {
-                  return const Center(
+                  return Center(
                     child: Padding(
-                      padding: EdgeInsets.all(16),
-                      child: Text('Roster could not be loaded. Please verify assignment and enrollment access.'),
+                      padding: const EdgeInsets.all(24),
+                      child: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          const Icon(Icons.error_outline, size: 40),
+                          const SizedBox(height: 12),
+                          const Text(
+                            'Roster could not be loaded. Please verify assignment and enrollment access.',
+                            textAlign: TextAlign.center,
+                          ),
+                          const SizedBox(height: 12),
+                          OutlinedButton.icon(
+                            onPressed: _retryRoster,
+                            icon: const Icon(Icons.refresh),
+                            label: const Text('Retry'),
+                          ),
+                        ],
+                      ),
                     ),
                   );
                 }
-                if (snapshot.connectionState == ConnectionState.waiting) {
-                  return StudentsListSection(students: const [], onStudentTap: (_) {}, isLoading: true);
+                if (snapshot.connectionState == ConnectionState.waiting &&
+                    !snapshot.hasData) {
+                  return StudentsListSection(
+                    students: const [],
+                    onStudentTap: (_) {},
+                    isLoading: true,
+                  );
                 }
 
                 final entries = (snapshot.data ?? []).where((entry) {
-                  final name = (entry['studentName'] ?? '').toString().toLowerCase();
-                  final roll = (entry['rollNumber'] ?? '').toString().toLowerCase();
+                  final name =
+                      (entry['studentName'] ?? '').toString().toLowerCase();
+                  final roll =
+                      (entry['rollNumber'] ?? '').toString().toLowerCase();
                   return name.contains(_query) || roll.contains(_query);
                 }).toList();
                 final students = entries.map(_detailData).toList();
@@ -108,7 +195,10 @@ class _StudentListScreenState extends State<StudentListScreen> {
                   onStudentTap: (student) => Navigator.push(
                     context,
                     MaterialPageRoute(
-                      builder: (_) => StudentDetailScreen(studentData: student, classData: classData),
+                      builder: (_) => StudentDetailScreen(
+                        studentData: student,
+                        classData: classData,
+                      ),
                     ),
                   ),
                   isLoading: false,
@@ -118,7 +208,10 @@ class _StudentListScreenState extends State<StudentListScreen> {
           ),
         ],
       ),
-      bottomNavigationBar: TeacherBottomNavigation(selectedIndex: _selectedIndex, onTap: _onBottomNavTap),
+      bottomNavigationBar: TeacherBottomNavigation(
+        selectedIndex: _selectedIndex,
+        onTap: _onBottomNavTap,
+      ),
     );
   }
 }
