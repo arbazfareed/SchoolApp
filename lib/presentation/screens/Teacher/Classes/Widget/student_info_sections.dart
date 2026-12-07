@@ -98,7 +98,7 @@ class StudentInfoSections extends StatelessWidget {
   }
 
   String _initials(String name) {
-    final parts = name.trim().split(RegExp(r'\\s+')).where((part) => part.isNotEmpty).toList();
+    final parts = name.trim().split(RegExp(r'\s+')).where((part) => part.isNotEmpty).toList();
     if (parts.isEmpty) return 'S';
     return parts.take(2).map((part) => part[0].toUpperCase()).join();
   }
