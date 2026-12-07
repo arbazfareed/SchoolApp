@@ -445,3 +445,12 @@ Admin assignment updates may deactivate an old assignment even after its teacher
 - The student progress report previously derived its class and section dropdown options from existing student records. That could expose a class or section after it had been deactivated or removed from the school registry.
 - The report now loads class/section options from the active `school_classes` registry and intersects them with the actual student roster when listing students. Empty active registries and registry/student read failures are reported distinctly.
 - Existing student-specific marks, attendance history, date-range filtering, diagnostics, and CSV export remain unchanged. Registry options are refreshed when the report screen loads; live updates while the screen remains open are not yet implemented.
+
+
+## Automatic stale timetable reconciliation
+
+- Added a Firestore Cloud Function trigger for canonical course/class/section teacher-assignment changes.
+- When an assignment is deactivated, its active timetable periods are deactivated. When the assigned teacher changes, periods still naming the previous teacher are deactivated while periods already matching the new teacher remain active.
+- Timetable documents are retained as historical records; current teacher and student timetable streams already filter to active periods.
+- Reconciliation is idempotent, retries safely, and chunks writes below Firestore's 500-write batch limit.
+- Deploy the updated Cloud Functions for this behavior to run in Firebase. Existing stale timetable records are not backfilled until their corresponding assignment is updated; live Firebase and device behavior remain unverified.
