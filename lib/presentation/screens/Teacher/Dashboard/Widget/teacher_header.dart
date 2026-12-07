@@ -108,33 +108,17 @@ class TeacherHeader extends StatelessWidget {
               borderRadius: BorderRadius.all(Radius.circular(20)),
             )
           else
-            Stack(
-              children: [
-                IconButton(
-                  onPressed: onNotificationTap,
-                  icon: Icon(
-                    Icons.notifications_outlined,
-                    color: theme.iconTheme.color,
-                  ),
-                  style: IconButton.styleFrom(
-                    backgroundColor: theme.primaryColor.withOpacity(0.1),
-                    shape: const CircleBorder(),
-                  ),
-                ),
-                // Notification Badge
-                Positioned(
-                  top: 8,
-                  right: 8,
-                  child: Container(
-                    width: 8,
-                    height: 8,
-                    decoration: const BoxDecoration(
-                      color: Colors.red,
-                      shape: BoxShape.circle,
-                    ),
-                  ),
-                ),
-              ],
+            IconButton(
+              onPressed: onNotificationTap,
+              icon: Icon(
+                Icons.notifications_outlined,
+                color: theme.iconTheme.color,
+              ),
+              style: IconButton.styleFrom(
+                backgroundColor: theme.primaryColor.withOpacity(0.1),
+                shape: const CircleBorder(),
+              ),
+              tooltip: 'School announcements',
             ),
 
           const SizedBox(width: 8),
