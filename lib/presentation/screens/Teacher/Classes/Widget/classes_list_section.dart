@@ -4,35 +4,100 @@ import 'package:school_system/data/repositories/course_repository.dart';
 import 'package:school_system/presentation/widgets/common/shimmer_loader.dart';
 import 'package:school_system/presentation/screens/Teacher/Classes/class_detail_screen.dart';
 
-class ClassesListSection extends StatelessWidget {
-  final String searchQuery;
+typedef TeacherAssignmentsStreamFactory =
+    Stream<List<Map<String, dynamic>>> Function();
 
-  const ClassesListSection({super.key, this.searchQuery = ''});
+class ClassesListSection extends StatefulWidget {
+  final String searchQuery;
+  final String? teacherId;
+  final TeacherAssignmentsStreamFactory? assignmentsStreamFactory;
+
+  const ClassesListSection({
+    super.key,
+    this.searchQuery = '',
+    this.teacherId,
+    this.assignmentsStreamFactory,
+  });
+
+  @override
+  State<ClassesListSection> createState() => _ClassesListSectionState();
+}
+
+class _ClassesListSectionState extends State<ClassesListSection> {
+  Stream<List<Map<String, dynamic>>>? _assignmentsStream;
+  int _streamRevision = 0;
+
+  @override
+  void initState() {
+    super.initState();
+    _bindAssignmentsStream();
+  }
+
+  @override
+  void didUpdateWidget(covariant ClassesListSection oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.teacherId != widget.teacherId ||
+        oldWidget.assignmentsStreamFactory !=
+            widget.assignmentsStreamFactory) {
+      _bindAssignmentsStream();
+    }
+  }
+
+  void _bindAssignmentsStream() {
+    _streamRevision++;
+    final teacherId =
+        widget.teacherId ?? FirebaseAuth.instance.currentUser?.uid;
+    if (widget.assignmentsStreamFactory != null) {
+      _assignmentsStream = widget.assignmentsStreamFactory!();
+    } else if (teacherId == null || teacherId.trim().isEmpty) {
+      _assignmentsStream = null;
+    } else {
+      _assignmentsStream = CourseRepository().watchTeacherAssignments(
+        teacherId,
+      );
+    }
+  }
+
+  void _retry() {
+    setState(_bindAssignmentsStream);
+  }
 
   @override
   Widget build(BuildContext context) {
-    final uid = FirebaseAuth.instance.currentUser?.uid;
-    if (uid == null) {
+    if (_assignmentsStream == null) {
       return const Center(
         child: Text('Please sign in to view your assigned classes.'),
       );
     }
 
     return StreamBuilder<List<Map<String, dynamic>>>(
-      stream: CourseRepository().watchTeacherAssignments(uid),
+      key: ValueKey(_streamRevision),
+      stream: _assignmentsStream,
       builder: (context, snapshot) {
         if (snapshot.hasError) {
           return Center(
             child: Padding(
               padding: const EdgeInsets.all(24),
-              child: Text(
-                'Could not load assigned classes. Please check your connection and try again.',
-                textAlign: TextAlign.center,
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  const Text(
+                    'Could not load assigned classes. Please check your connection and try again.',
+                    textAlign: TextAlign.center,
+                  ),
+                  const SizedBox(height: 8),
+                  TextButton.icon(
+                    onPressed: _retry,
+                    icon: const Icon(Icons.refresh),
+                    label: const Text('Retry'),
+                  ),
+                ],
               ),
             ),
           );
         }
-        if (snapshot.connectionState == ConnectionState.waiting) {
+        if (snapshot.connectionState == ConnectionState.waiting &&
+            !snapshot.hasData) {
           return _shimmer();
         }
 
@@ -46,7 +111,7 @@ class ClassesListSection extends StatelessWidget {
           );
         }
 
-        final query = searchQuery.trim().toLowerCase();
+        final query = widget.searchQuery.trim().toLowerCase();
         final filtered = assignments.where((assignment) {
           final course = (assignment['courseName'] ??
                   assignment['courseCode'] ??
