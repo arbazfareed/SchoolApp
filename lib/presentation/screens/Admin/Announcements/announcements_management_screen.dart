@@ -217,6 +217,39 @@ class _AnnouncementsManagementScreenState extends State<AnnouncementsManagementS
       ).toList();
     }
 
+    if (filteredAnnouncements.isEmpty && announcementVM.error != null) {
+      return Center(
+        child: Padding(
+          padding: const EdgeInsets.all(24),
+          child: Column(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              Icon(Icons.cloud_off_outlined, size: 56, color: Colors.grey[500]),
+              const SizedBox(height: 12),
+              const Text(
+                'Announcements could not be loaded',
+                style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
+                textAlign: TextAlign.center,
+              ),
+              const SizedBox(height: 8),
+              const Text(
+                'Check your connection and try again. Your announcements have not been deleted.',
+                textAlign: TextAlign.center,
+              ),
+              const SizedBox(height: 16),
+              ElevatedButton.icon(
+                onPressed: announcementVM.isLoading
+                    ? null
+                    : announcementVM.loadAnnouncements,
+                icon: const Icon(Icons.refresh),
+                label: const Text('Retry'),
+              ),
+            ],
+          ),
+        ),
+      );
+    }
+
     if (filteredAnnouncements.isEmpty) {
       return Center(
         child: Column(
