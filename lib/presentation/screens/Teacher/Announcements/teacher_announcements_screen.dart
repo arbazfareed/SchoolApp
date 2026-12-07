@@ -4,14 +4,14 @@ import 'package:school_system/data/models/announcement_model.dart';
 import 'package:school_system/presentation/viewmodels/announcement_viewmodel.dart';
 
 /// Read-only announcements available to the signed-in teacher.
-class AddAnnouncementScreen extends StatefulWidget {
-  const AddAnnouncementScreen({super.key});
+class TeacherAnnouncementsScreen extends StatefulWidget {
+  const TeacherAnnouncementsScreen({super.key});
 
   @override
-  State<AddAnnouncementScreen> createState() => _AddAnnouncementScreenState();
+  State<TeacherAnnouncementsScreen> createState() => _TeacherAnnouncementsScreenState();
 }
 
-class _AddAnnouncementScreenState extends State<AddAnnouncementScreen> {
+class _TeacherAnnouncementsScreenState extends State<TeacherAnnouncementsScreen> {
   @override
   void initState() {
     super.initState();
