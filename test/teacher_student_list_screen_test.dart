@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:school_system/config/theme.dart';
 import 'package:school_system/presentation/screens/Teacher/Classes/student_list_screen.dart';
 
 void main() {
@@ -12,13 +13,16 @@ void main() {
     'name': 'Grade 6 A',
   };
 
+  Widget app(Stream<List<Map<String, dynamic>>> stream) => MaterialApp(
+        theme: AppTheme.lightTheme,
+        home: StudentListScreen(classData: classData, rosterStream: stream),
+      );
+
   testWidgets('search rebuilds keep the current roster stream subscribed',
       (tester) async {
     final roster = StreamController<List<Map<String, dynamic>>>.broadcast();
 
-    await tester.pumpWidget(MaterialApp(
-      home: StudentListScreen(classData: classData, rosterStream: roster.stream),
-    ));
+    await tester.pumpWidget(app(roster.stream));
     roster.add([
       {
         'studentId': 'student-1',
@@ -58,13 +62,16 @@ void main() {
       (tester) async {
     final roster = StreamController<List<Map<String, dynamic>>>.broadcast();
 
-    await tester.pumpWidget(MaterialApp(
-      home: StudentListScreen(classData: classData, rosterStream: roster.stream),
-    ));
+    await tester.pumpWidget(app(roster.stream));
     roster.addError(StateError('temporary roster failure'));
     await tester.pump();
 
-    expect(find.text('Roster could not be loaded. Please verify assignment and enrollment access.'), findsOneWidget);
+    expect(
+      find.text(
+        'Roster could not be loaded. Please verify assignment and enrollment access.',
+      ),
+      findsOneWidget,
+    );
     expect(find.text('Retry'), findsOneWidget);
 
     await tester.tap(find.text('Retry'));
