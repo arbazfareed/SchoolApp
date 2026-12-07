@@ -74,6 +74,58 @@ Future<void> _openAssessment(
 }
 
 void main() {
+  testWidgets('explains that blank scores are left unchanged', (tester) async {
+    final source = TeacherMarksDataSource(
+      watchMarks: ({
+        required String courseId,
+        required String className,
+        required String section,
+        required String assessmentId,
+      }) => const Stream<TeacherMarksResult>.empty(),
+    );
+
+    await tester.pumpWidget(
+      MaterialApp(
+        home: TeacherMarksScreen(
+          classData: {
+            'courseId': 'math',
+            'class': 'Grade 8',
+            'section': 'A',
+          },
+          teacherId: 'teacher-1',
+          marksDataSource: source,
+          watchRoster: ({
+            required String courseId,
+            required String className,
+            required String section,
+          }) => Stream.value([
+            {
+              'studentId': 'student-1',
+              'studentName': 'Student One',
+              'rollNumber': '08',
+            },
+          ]),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(
+      find.text(
+        'Only students with a score entered are saved. Blank scores are left unchanged.',
+      ),
+      findsOneWidget,
+    );
+    // The save action is below the roster in a scrollable form; build it before asserting.
+    await tester.scrollUntilVisible(
+      find.text('Save entered scores'),
+      300,
+      scrollable: find.byType(Scrollable).first,
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('Save entered scores'), findsOneWidget);
+  });
+
   testWidgets(
     'shows malformed-record warning while retaining valid student scores',
     (tester) async {
@@ -116,6 +168,13 @@ void main() {
     await tester.pump();
 
     expect(find.textContaining('saved mark record(s) could not be displayed'), findsNothing);
+    // Student rows are lazily built and may sit below the assessment form.
+    await tester.scrollUntilVisible(
+      find.text('Student One'),
+      300,
+      scrollable: find.byType(Scrollable).first,
+    );
+    await tester.pumpAndSettle();
     expect(find.text('Student One'), findsOneWidget);
     final scoreFields = tester.widgetList<TextField>(find.byType(TextField));
     expect(scoreFields.any((field) => field.controller?.text == '8.0'), isTrue);

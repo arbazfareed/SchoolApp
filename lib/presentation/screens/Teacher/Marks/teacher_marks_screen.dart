@@ -384,6 +384,11 @@ class _TeacherMarksScreenState extends State<TeacherMarksScreen> {
         ),
         const SizedBox(height: 12),
         Text('Student scores', style: Theme.of(context).textTheme.titleLarge),
+        const SizedBox(height: 4),
+        Text(
+          'Only students with a score entered are saved. Blank scores are left unchanged.',
+          style: Theme.of(context).textTheme.bodySmall,
+        ),
         ...students.map((student) {
           final id = (student['studentId'] ?? '').toString();
           return Card(
@@ -410,7 +415,7 @@ class _TeacherMarksScreenState extends State<TeacherMarksScreen> {
           icon: _saving
               ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2))
               : const Icon(Icons.save),
-          label: Text(_saving ? 'Saving...' : hasExisting ? 'Update marks' : 'Save marks for class'),
+          label: Text(_saving ? 'Saving...' : hasExisting ? 'Update entered scores' : 'Save entered scores'),
         ),
       ],
     );
@@ -462,7 +467,11 @@ class _TeacherMarksScreenState extends State<TeacherMarksScreen> {
         maxScore: max,
       );
       if (mounted) {
-        _message('Updated marks for ${entries.length} students.');
+        final unchangedCount = students.length - entries.length;
+        _message(
+          'Saved scores for ${entries.length} students. '
+          '${unchangedCount} blank score(s) were left unchanged.',
+        );
       }
     } catch (error) {
       _message(error is FormatException
