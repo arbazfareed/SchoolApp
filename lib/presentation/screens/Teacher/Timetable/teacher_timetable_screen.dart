@@ -26,6 +26,7 @@ class _TeacherTimetableScreenState extends State<TeacherTimetableScreen> {
   };
 
   late Stream<List<ClassSchedule>> _scheduleStream;
+  int _streamRevision = 0;
 
   @override
   void initState() {
@@ -34,6 +35,7 @@ class _TeacherTimetableScreenState extends State<TeacherTimetableScreen> {
   }
 
   void _bindScheduleStream() {
+    _streamRevision++;
     if (widget.schedules != null) {
       _scheduleStream = widget.schedules!;
       return;
@@ -46,6 +48,18 @@ class _TeacherTimetableScreenState extends State<TeacherTimetableScreen> {
     _scheduleStream = ClassScheduleRepository().watchTeacherSchedules(uid);
   }
 
+  @override
+  void didUpdateWidget(covariant TeacherTimetableScreen oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.teacherId != widget.teacherId ||
+        oldWidget.schedules != widget.schedules) {
+      // A reused route can receive a different teacher or stream. Rebind and
+      // reset StreamBuilder state so the previous teacher's periods are not
+      // kept visible while the replacement stream is waiting.
+      _bindScheduleStream();
+    }
+  }
+
   void _retry() => setState(_bindScheduleStream);
 
   @override
@@ -53,6 +67,7 @@ class _TeacherTimetableScreenState extends State<TeacherTimetableScreen> {
     return Scaffold(
       appBar: AppBar(title: const Text('My Weekly Timetable')),
       body: StreamBuilder<List<ClassSchedule>>(
+        key: ValueKey(_streamRevision),
         stream: _scheduleStream,
         builder: (context, snapshot) {
           if (snapshot.hasError) {
