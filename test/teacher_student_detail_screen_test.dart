@@ -95,7 +95,7 @@ void main() {
     expect(find.text('Late: 1'), findsOneWidget);
     expect(find.text('Excused: 1'), findsOneWidget);
     expect(find.text('Attendance rate: 66.7%'), findsOneWidget);
-    expect(find.text('2 attended out of 3 eligible days; 1 excused days excluded.'), findsOneWidget);
+    expect(find.text('2 attended out of 3 eligible days; 1 excused day excluded.'), findsOneWidget);
     expect(find.text('07/12/2026'), findsOneWidget);
     expect(find.text('06/12/2026'), findsOneWidget);
     expect(find.text('Assessment results'), findsOneWidget);
