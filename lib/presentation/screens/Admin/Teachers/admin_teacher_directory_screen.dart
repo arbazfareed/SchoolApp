@@ -171,7 +171,40 @@ class _AdminTeacherDirectoryScreenState extends State<AdminTeacherDirectoryScree
                           child: ListTile(
                             leading: CircleAvatar(child: Text(initials.isEmpty ? 'T' : initials)),
                             title: Text(name.isEmpty ? 'Unnamed teacher' : name),
-                            subtitle: Text(email.isEmpty ? 'No email on profile' : email),
+                            subtitle: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                Text(email.isEmpty ? 'No email on profile' : email),
+                                const SizedBox(height: 5),
+                                Row(
+                                  mainAxisSize: MainAxisSize.min,
+                                  children: [
+                                    Icon(
+                                      data['accountDisabled'] == true
+                                          ? Icons.pause_circle_outline
+                                          : Icons.check_circle_outline,
+                                      size: 15,
+                                      color: data['accountDisabled'] == true
+                                          ? theme.colorScheme.error
+                                          : theme.colorScheme.primary,
+                                    ),
+                                    const SizedBox(width: 5),
+                                    Text(
+                                      data['accountDisabled'] == true
+                                          ? 'Account disabled'
+                                          : 'Account active',
+                                      style: theme.textTheme.labelSmall?.copyWith(
+                                        color: data['accountDisabled'] == true
+                                            ? theme.colorScheme.error
+                                            : theme.colorScheme.primary,
+                                        fontWeight: FontWeight.w600,
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ],
+                            ),
                             trailing: const Icon(Icons.chevron_right),
                             onTap: () => Navigator.pushNamed(
                               context,
