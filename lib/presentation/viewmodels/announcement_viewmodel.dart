@@ -23,6 +23,8 @@ class AnnouncementViewModel extends ChangeNotifier {
   String? _successMessage;
   List<AnnouncementModel> _announcements = [];
   List<AnnouncementModel> _recentAnnouncements = [];
+  bool _isLoadingRecentAnnouncements = false;
+  String? _recentAnnouncementsError;
   AnnouncementModel? _currentAnnouncement;
   bool _isEditMode = false;
   String? _editingAnnouncementId;
@@ -37,6 +39,8 @@ class AnnouncementViewModel extends ChangeNotifier {
   String? get successMessage => _successMessage;
   List<AnnouncementModel> get announcements => _announcements;
   List<AnnouncementModel> get recentAnnouncements => _recentAnnouncements;
+  bool get isLoadingRecentAnnouncements => _isLoadingRecentAnnouncements;
+  String? get recentAnnouncementsError => _recentAnnouncementsError;
   AnnouncementModel? get currentAnnouncement => _currentAnnouncement;
   bool get isEditMode => _isEditMode;
   bool get isFormValid => _validateForm();
@@ -73,13 +77,19 @@ class AnnouncementViewModel extends ChangeNotifier {
   /// Load recent announcements for dashboard
   Future<void> loadRecentAnnouncements({int limit = 5}) async {
     print("📥 AnnouncementViewModel: Loading recent announcements (limit: $limit)");
+    _isLoadingRecentAnnouncements = true;
+    _recentAnnouncementsError = null;
+    notifyListeners();
 
     try {
-      _recentAnnouncements = await _repository.getRecentAnnouncements(limit: limit);
-      print("✅ AnnouncementViewModel: Loaded ${_recentAnnouncements.length} recent announcements");
-      notifyListeners();
+      final items = await _repository.getRecentAnnouncements(limit: limit);
+      _recentAnnouncements = items;
     } catch (e) {
       print("❌ AnnouncementViewModel: Error loading recent announcements: $e");
+      _recentAnnouncementsError = 'Unable to load announcements. Check your connection and retry.';
+    } finally {
+      _isLoadingRecentAnnouncements = false;
+      notifyListeners();
     }
   }
 
