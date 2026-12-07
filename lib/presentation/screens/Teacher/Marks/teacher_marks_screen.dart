@@ -44,6 +44,7 @@ class _TeacherMarksScreenState extends State<TeacherMarksScreen> {
   late final TeacherMarksDataSource _marksDataSource;
   late Stream<List<Map<String, dynamic>>> _rosterStream;
   int _rosterRevision = 0;
+  String? _boundTeacherId;
 
   @override
   void initState() {
@@ -57,6 +58,7 @@ class _TeacherMarksScreenState extends State<TeacherMarksScreen> {
         TeacherMarksDataSource(
           watchMarks: _marksRepository!.watchClassMarksWithDiagnostics,
         );
+    _boundTeacherId = widget.teacherId;
     _bindRosterStream();
   }
 
@@ -103,12 +105,26 @@ class _TeacherMarksScreenState extends State<TeacherMarksScreen> {
   }
 
   @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final currentTeacherId = widget.teacherId ??
+        Provider.of<AuthViewModel>(context, listen: false).userData?.uid;
+    if (_boundTeacherId != currentTeacherId) {
+      _boundTeacherId = currentTeacherId;
+      _bindRosterStream(clearAssessment: true);
+    }
+  }
+
+  @override
   void didUpdateWidget(covariant TeacherMarksScreen oldWidget) {
     super.didUpdateWidget(oldWidget);
-    if (_rosterIdentity(oldWidget.classData) !=
-            _rosterIdentity(widget.classData) ||
-        oldWidget.teacherId != widget.teacherId ||
+    final classChanged = _rosterIdentity(oldWidget.classData) !=
+        _rosterIdentity(widget.classData);
+    final teacherChanged = oldWidget.teacherId != widget.teacherId;
+    if (classChanged || teacherChanged ||
         oldWidget.watchRoster != widget.watchRoster) {
+      _boundTeacherId = widget.teacherId ??
+          Provider.of<AuthViewModel>(context, listen: false).userData?.uid;
       // Never carry a previous class/teacher's roster snapshot or scores into
       // the replacement context.
       _bindRosterStream(clearAssessment: true);
