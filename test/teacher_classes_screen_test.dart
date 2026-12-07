@@ -26,6 +26,7 @@ void main() {
     var streamCreations = 0;
     var listens = 0;
     final assignments = StreamController<List<Map<String, dynamic>>>.broadcast(
+      sync: true,
       onListen: () => listens++,
     );
     Stream<List<Map<String, dynamic>>> factory() {
@@ -83,8 +84,8 @@ void main() {
   });
 
   testWidgets('assignment stream failure can be retried', (tester) async {
-    final first = StreamController<List<Map<String, dynamic>>>.broadcast();
-    final second = StreamController<List<Map<String, dynamic>>>.broadcast();
+    final first = StreamController<List<Map<String, dynamic>>>.broadcast(sync: true);
+    final second = StreamController<List<Map<String, dynamic>>>.broadcast(sync: true);
     var streamCreations = 0;
     Stream<List<Map<String, dynamic>>> factory() {
       streamCreations++;
