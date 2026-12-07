@@ -5,17 +5,37 @@ import 'package:school_system/data/repositories/attendance_repository.dart';
 import 'package:school_system/data/repositories/course_repository.dart';
 import 'package:school_system/data/utils/teacher_attendance_save_policy.dart';
 
+typedef TeacherAttendanceRosterStreamFactory = Stream<List<Map<String, dynamic>>> Function(
+  String courseId,
+  String className,
+  String section,
+);
+typedef TeacherAttendanceLoader = Future<List<AttendanceRecord>> Function(
+  String courseId,
+  String className,
+  String section,
+  String dateKey,
+);
+
 class TeacherAttendanceScreen extends StatefulWidget {
   final Map<String, dynamic> classData;
-  const TeacherAttendanceScreen({super.key, required this.classData});
+  final TeacherAttendanceRosterStreamFactory? rosterStreamFactory;
+  final TeacherAttendanceLoader? existingAttendanceLoader;
+
+  const TeacherAttendanceScreen({
+    super.key,
+    required this.classData,
+    this.rosterStreamFactory,
+    this.existingAttendanceLoader,
+  });
 
   @override
   State<TeacherAttendanceScreen> createState() => _TeacherAttendanceScreenState();
 }
 
 class _TeacherAttendanceScreenState extends State<TeacherAttendanceScreen> {
-  final _repo = AttendanceRepository();
   late Stream<List<Map<String, dynamic>>> _rosterStream;
+  int _rosterRevision = 0;
   DateTime _date = DateTime.now();
   bool _saving = false, _loadingExisting = true;
   String? _loadError;
@@ -36,6 +56,11 @@ class _TeacherAttendanceScreenState extends State<TeacherAttendanceScreen> {
   String get _class => (widget.classData['class'] ?? widget.classData['className'] ?? '').toString();
   String get _section => (widget.classData['section'] ?? '').toString();
 
+  String _rosterIdentity(Map<String, dynamic> data) =>
+      '${data['courseId'] ?? ''}|'
+      '${data['class'] ?? data['className'] ?? ''}|'
+      '${data['section'] ?? ''}';
+
   Future<void> _loadExisting() async {
     final token = ++_loadToken;
     final requestedDate = _dateKey;
@@ -46,7 +71,13 @@ class _TeacherAttendanceScreenState extends State<TeacherAttendanceScreen> {
       });
     }
     try {
-      final records = await _repo.classDate(_course, _class, _section, requestedDate);
+      final loader = widget.existingAttendanceLoader;
+      final records = loader != null
+          ? await loader(_course, _class, _section, requestedDate)
+          : await AttendanceRepository().classDate(
+              _course, _class, _section, requestedDate);
+      if (!mounted || token != _loadToken ||
+          requestedDate != _dateKey) return;
       if (!mounted || token != _loadToken || requestedDate != _dateKey) return;
       _existing = records;
       _status.clear();
@@ -116,7 +147,7 @@ class _TeacherAttendanceScreenState extends State<TeacherAttendanceScreen> {
           updatedAt: now,
         ));
       }
-      await _repo.saveAll(records);
+      await AttendanceRepository().saveAll(records);
       saved = records.length;
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
@@ -139,19 +170,46 @@ class _TeacherAttendanceScreenState extends State<TeacherAttendanceScreen> {
   @override
   void initState() {
     super.initState();
-    _rosterStream = _createRosterStream();
+    _bindRosterStream();
     _loadExisting();
   }
 
-  Stream<List<Map<String, dynamic>>> _createRosterStream() =>
-      CourseRepository().watchAssignedRoster(
-        courseId: _course,
-        className: _class,
-        section: _section,
-      );
+  Stream<List<Map<String, dynamic>>> _createRosterStream() {
+    final factory = widget.rosterStreamFactory;
+    return factory != null
+        ? factory(_course, _class, _section)
+        : CourseRepository().watchAssignedRoster(
+            courseId: _course,
+            className: _class,
+            section: _section,
+          );
+  }
+
+  void _bindRosterStream() {
+    _rosterRevision++;
+    _loadToken++;
+    _students = [];
+    _existing = [];
+    _status.clear();
+    _loadError = null;
+    _loadingExisting = true;
+    _rosterStream = _createRosterStream();
+  }
+
+  @override
+  void didUpdateWidget(covariant TeacherAttendanceScreen oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (_rosterIdentity(oldWidget.classData) != _rosterIdentity(widget.classData) ||
+        oldWidget.rosterStreamFactory != widget.rosterStreamFactory ||
+        oldWidget.existingAttendanceLoader != widget.existingAttendanceLoader) {
+      _bindRosterStream();
+      _loadExisting();
+    }
+  }
 
   void _retryRoster() {
-    setState(() => _rosterStream = _createRosterStream());
+    setState(_bindRosterStream);
+    _loadExisting();
   }
 
   @override
@@ -165,6 +223,7 @@ class _TeacherAttendanceScreenState extends State<TeacherAttendanceScreen> {
         actions: [IconButton(icon: const Icon(Icons.calendar_month), tooltip: 'Choose date', onPressed: _saving ? null : _chooseDate)],
       ),
       body: StreamBuilder<List<Map<String, dynamic>>>(
+        key: ValueKey(_rosterRevision),
         stream: _rosterStream,
         builder: (context, snapshot) {
           if (snapshot.hasError) {
