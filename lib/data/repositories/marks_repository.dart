@@ -91,6 +91,85 @@ class MarksRepository {
             ));
   }
 
+  /// Streams the latest assessments entered by this teacher. Marks are
+  /// stored per student, so identical assessment metadata is grouped into one
+  /// dashboard item rather than showing one card per student.
+  ///
+  /// The bounded query avoids reading an unbounded marks history. The
+  /// teacherId/createdAt composite index is declared in firestore.indexes.json.
+  Stream<List<Map<String, dynamic>>> watchRecentTeacherAssessments(
+    String teacherId, {
+    int documentLimit = 500,
+  }) {
+    final normalizedTeacherId = teacherId.trim();
+    if (normalizedTeacherId.isEmpty) {
+      throw ArgumentError('Teacher ID is required.');
+    }
+    if (documentLimit < 1 || documentLimit > 1000) {
+      throw ArgumentError('Document limit must be between 1 and 1000.');
+    }
+
+    return _marks
+        .where('teacherId', isEqualTo: normalizedTeacherId)
+        .orderBy('createdAt', descending: true)
+        .limit(documentLimit)
+        .snapshots()
+        .map((snapshot) {
+      final grouped = <String, Map<String, dynamic>>{};
+      for (final document in snapshot.docs) {
+        final data = document.data();
+        final courseId = data['courseId'];
+        final className = data['class'];
+        final section = data['section'];
+        final assessmentId = data['assessmentId'];
+        final title = data['assessmentTitle'];
+        final type = data['assessmentType'];
+        final createdAtValue = data['createdAt'];
+        final assessmentDateValue = data['date'];
+        if (courseId is! String ||
+            className is! String ||
+            section is! String ||
+            assessmentId is! String ||
+            title is! String ||
+            type is! String ||
+            createdAtValue is! Timestamp) {
+          continue;
+        }
+
+        final key = [
+          courseId,
+          className,
+          section,
+          assessmentId,
+        ].join('|');
+        final existing = grouped[key];
+        if (existing == null) {
+          grouped[key] = {
+            'courseId': courseId,
+            'class': className,
+            'section': section,
+            'assessmentId': assessmentId,
+            'title': title,
+            'type': type,
+            'createdAt': createdAtValue.toDate(),
+            'assessmentDate': assessmentDateValue is Timestamp
+                ? assessmentDateValue.toDate()
+                : createdAtValue.toDate(),
+            'studentRecordCount': 1,
+          };
+        } else {
+          existing['studentRecordCount'] =
+              (existing['studentRecordCount'] as int) + 1;
+        }
+      }
+
+      final assessments = grouped.values.toList()
+        ..sort((a, b) =>
+            (b['createdAt'] as DateTime).compareTo(a['createdAt'] as DateTime));
+      return assessments.take(3).toList(growable: false);
+    });
+  }
+
   Future<void> saveAssessment({
     required String teacherId,
     required String courseId,
