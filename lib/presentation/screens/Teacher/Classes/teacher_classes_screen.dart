@@ -1,4 +1,3 @@
-// lib/presentation/screens/Teacher/Classes/teacher_classes_screen.dart
 import 'package:flutter/material.dart';
 import 'package:school_system/presentation/screens/Teacher/Classes/Widget/classes_list_section.dart';
 import 'package:school_system/presentation/screens/Teacher/Classes/Widget/teacher_classes_header.dart';
@@ -13,88 +12,56 @@ class TeacherClassesScreen extends StatefulWidget {
 }
 
 class _TeacherClassesScreenState extends State<TeacherClassesScreen> {
-  bool _isLoading = true;
-  int _selectedIndex = 1; // Classes tab is selected
+  int _selectedIndex = 1;
+  bool _isSearchActive = false;
+  String _searchQuery = '';
 
-  @override
-  void initState() {
-    super.initState();
-    // Simulate loading time for shimmer effect
-    Future.delayed(const Duration(seconds: 2), () {
-      if (mounted) {
-        setState(() {
-          _isLoading = false;
-        });
-      }
+  void _toggleSearch() {
+    setState(() {
+      _isSearchActive = !_isSearchActive;
+      if (!_isSearchActive) _searchQuery = '';
     });
   }
 
-  // In teacher_assignments_screen.dart
-// Replace the existing _onBottomNavTap method with this fixed version
-
   void _onBottomNavTap(int index) {
-    setState(() {
-      _selectedIndex = index;
-    });
-
-    // Handle navigation based on index
+    setState(() => _selectedIndex = index);
     switch (index) {
       case 0:
-      // Go back to Teacher Dashboard (reset stack)
         Navigator.pushNamedAndRemoveUntil(
           context,
           AppRoutes.teacherDashboard,
-              (route) => false,
+          (route) => false,
         );
         break;
       case 1:
-      // Navigate to Classes
         Navigator.pushReplacementNamed(context, AppRoutes.teacherClasses);
         break;
       case 2:
-      // Navigate to Assignments
         Navigator.pushReplacementNamed(context, AppRoutes.teacherAssignments);
         break;
       case 3:
-      // Navigate to Announcements
         Navigator.pushReplacementNamed(context, AppRoutes.teacherAnnouncements);
         break;
     }
   }
 
-
-  void _onSearchTap() {
-    // Implement search functionality
-    ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(
-        content: Text('Search functionality coming soon'),
-        duration: Duration(seconds: 2),
-      ),
-    );
-  }
-
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-
     return Scaffold(
-      backgroundColor: theme.scaffoldBackgroundColor,
+      backgroundColor: Theme.of(context).scaffoldBackgroundColor,
       body: Column(
         children: [
-          // Header
           TeacherClassesHeader(
-            onSearchTap: _onSearchTap,
-            isLoading: _isLoading,
+            isSearchActive: _isSearchActive,
+            searchQuery: _searchQuery,
+            onSearchTap: _toggleSearch,
+            onSearchChanged: (value) => setState(() => _searchQuery = value),
           ),
-
-          // Main Content
           Expanded(
-            child: ClassesListSection(isLoading: _isLoading),
+            child: ClassesListSection(searchQuery: _searchQuery),
           ),
         ],
       ),
-
-      // Bottom Navigation
       bottomNavigationBar: TeacherBottomNavigation(
         selectedIndex: _selectedIndex,
         onTap: _onBottomNavTap,
