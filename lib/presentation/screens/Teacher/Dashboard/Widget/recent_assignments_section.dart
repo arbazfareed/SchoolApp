@@ -24,7 +24,6 @@ class RecentAssignmentsSection extends StatefulWidget {
 }
 
 class _RecentAssignmentsSectionState extends State<RecentAssignmentsSection> {
-  final MarksRepository _repository = MarksRepository();
   Stream<List<Map<String, dynamic>>>? _assessmentsStream;
   int _streamRevision = 0;
 
@@ -46,11 +45,14 @@ class _RecentAssignmentsSectionState extends State<RecentAssignmentsSection> {
   void _bindAssessmentsStream() {
     _streamRevision++;
     final teacherId = widget.teacherId?.trim();
-    _assessmentsStream = teacherId == null || teacherId.isEmpty
-        ? null
-        : (widget.assessmentsStreamFactory ?? _repository.watchRecentTeacherAssessments)(
-            teacherId,
-          );
+    if (teacherId == null || teacherId.isEmpty) {
+      _assessmentsStream = null;
+      return;
+    }
+    final streamFactory = widget.assessmentsStreamFactory;
+    _assessmentsStream = streamFactory != null
+        ? streamFactory(teacherId)
+        : MarksRepository().watchRecentTeacherAssessments(teacherId);
   }
 
   void _retry() {
