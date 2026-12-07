@@ -10,6 +10,7 @@ import '../../../../../data/models/student_data_model.dart';
 import '../../../../../data/repositories/attendance_repository.dart';
 import '../../../../../data/repositories/marks_repository.dart';
 import '../../../../../data/repositories/student_repository.dart';
+import '../../../../../data/repositories/class_registry_repository.dart';
 import '../../../../../data/models/student_marks_result.dart';
 import 'student_progress_summary.dart';
 
@@ -21,6 +22,8 @@ class StudentReportScreen extends StatefulWidget {
 
 class _StudentReportScreenState extends State<StudentReportScreen> {
   final _studentsRepo = StudentRepository();
+  final _classRegistryRepo = ClassRegistryRepository();
+  Map<String, List<String>> _activeClasses = {};
   final _attendanceRepo = AttendanceRepository();
   final _marksRepo = MarksRepository();
   List<StudentDataModel> _students = [];
@@ -34,8 +37,8 @@ class _StudentReportScreenState extends State<StudentReportScreen> {
   int _generation = 0;
   bool _hasGeneratedReport = false;
 
-  List<String> get _classes => _students.map((s) => s.studentClass).where((v) => v.trim().isNotEmpty).toSet().toList()..sort();
-  List<String> get _sections => _students.where((s) => s.studentClass == _className).map((s) => s.section).where((v) => v.trim().isNotEmpty).toSet().toList()..sort();
+  List<String> get _classes => _activeClasses.keys.toList()..sort();
+  List<String> get _sections => _className == null ? <String>[] : (_activeClasses[_className] ?? <String>[]);
   List<StudentDataModel> get _filtered => _students.where((s) => s.studentClass == _className && s.section == _section).toList()..sort((a,b) => a.rollNumber.compareTo(b.rollNumber));
   StudentDataModel? get _selectedStudent {
     for (final s in _filtered) { if (s.uid == _studentId) return s; }
@@ -48,10 +51,25 @@ class _StudentReportScreenState extends State<StudentReportScreen> {
   Future<void> _loadStudents() async {
     setState(() => _loadingStudents = true);
     try {
+      final registry = await _classRegistryRepo.watchActiveClasses().first;
       final list = await _studentsRepo.getAllStudents(forceRefresh: true);
-      if (mounted) setState(() { _students = list; _error = null; });
+      if (mounted) setState(() {
+        _activeClasses = registry;
+        _students = list;
+        if (!_activeClasses.containsKey(_className)) {
+          _className = null;
+          _section = null;
+          _studentId = null;
+          _clearReport();
+        } else if (!(_activeClasses[_className] ?? []).contains(_section)) {
+          _section = null;
+          _studentId = null;
+          _clearReport();
+        }
+        _error = null;
+      });
     } catch (e) {
-      if (mounted) setState(() => _error = 'Student registry load failed: $e');
+      if (mounted) setState(() => _error = 'Class or student registry load failed: $e');
     } finally { if (mounted) setState(() => _loadingStudents = false); }
   }
 
@@ -156,7 +174,9 @@ class _StudentReportScreenState extends State<StudentReportScreen> {
       ),
       body: ListView(padding: const EdgeInsets.all(16), children: [
         if (_loadingStudents) const LinearProgressIndicator(),
-        if (!_loadingStudents && _students.isEmpty && _error == null)
+        if (!_loadingStudents && _activeClasses.isEmpty && _error == null)
+          const Padding(padding: EdgeInsets.only(bottom: 12), child: Text('No active classes or sections are configured in the class registry.')),
+        if (!_loadingStudents && _activeClasses.isNotEmpty && _students.isEmpty && _error == null)
           const Padding(padding: EdgeInsets.only(bottom: 12), child: Text('No students are available in the student registry.')),
         DropdownButtonFormField<String>(
           value: _classes.contains(_className) ? _className : null,
