@@ -264,4 +264,85 @@ void main() {
     expect(find.text('Student One'), findsOneWidget);
     expect(find.text('Roster access failed. Check teacher assignment and enrollment permissions.'), findsNothing);
   });
+  testWidgets('changing class rebinds roster and clears previous student scores',
+      (tester) async {
+    final gradeEight = StreamController<List<Map<String, dynamic>>>.broadcast(
+      sync: true,
+    );
+    final gradeNine = StreamController<List<Map<String, dynamic>>>.broadcast(
+      sync: true,
+    );
+    final rosterStreams = <String, StreamController<List<Map<String, dynamic>>>>{
+      'Grade 8': gradeEight,
+      'Grade 9': gradeNine,
+    };
+    final requestedClasses = <String>[];
+    Stream<List<Map<String, dynamic>>> watchRoster({
+      required String courseId,
+      required String className,
+      required String section,
+    }) {
+      requestedClasses.add(className);
+      return rosterStreams[className]!.stream;
+    }
+
+    final source = TeacherMarksDataSource(
+      watchMarks: ({
+        required String courseId,
+        required String className,
+        required String section,
+        required String assessmentId,
+      }) => const Stream<TeacherMarksResult>.empty(),
+    );
+
+    Widget app(Map<String, dynamic> classData) => MaterialApp(
+          home: TeacherMarksScreen(
+            classData: classData,
+            teacherId: 'teacher-1',
+            marksDataSource: source,
+            watchRoster: watchRoster,
+          ),
+        );
+
+    await tester.pumpWidget(app({
+      'courseId': 'math',
+      'class': 'Grade 8',
+      'section': 'A',
+    }));
+    expect(requestedClasses, ['Grade 8']);
+    gradeEight.add([
+      {
+        'studentId': 'student-old',
+        'studentName': 'Old Class Student',
+        'rollNumber': '08',
+      },
+    ]);
+    await tester.pump();
+    expect(find.text('Old Class Student'), findsOneWidget);
+
+    await tester.pumpWidget(app({
+      'courseId': 'science',
+      'class': 'Grade 9',
+      'section': 'B',
+    }));
+    await tester.pump();
+    expect(requestedClasses, ['Grade 8', 'Grade 9']);
+    expect(find.text('Old Class Student'), findsNothing);
+    expect(find.byType(CircularProgressIndicator), findsOneWidget);
+
+    gradeNine.add([
+      {
+        'studentId': 'student-new',
+        'studentName': 'New Class Student',
+        'rollNumber': '09',
+      },
+    ]);
+    await tester.pump();
+    expect(find.text('New Class Student'), findsOneWidget);
+    expect(find.text('Old Class Student'), findsNothing);
+
+    await gradeEight.close();
+    await gradeNine.close();
+  });
+
 }
