@@ -51,6 +51,31 @@ class MarksRepository {
             ));
   }
 
+  /// Teacher-facing student results constrained to one assigned course/class/section.
+  /// Every filter is required so Firestore Rules can prove the teacher's access.
+  Stream<List<MarkRecord>> watchStudentClassMarks({
+    required String studentId,
+    required String courseId,
+    required String className,
+    required String section,
+  }) {
+    if ([studentId, courseId, className, section]
+        .any((value) => value.trim().isEmpty)) {
+      throw ArgumentError('Student, course, class and section are required.');
+    }
+    return _marks
+        .where('studentId', isEqualTo: studentId.trim())
+        .where('courseId', isEqualTo: courseId.trim())
+        .where('class', isEqualTo: className.trim())
+        .where('section', isEqualTo: section.trim())
+        .orderBy('date', descending: true)
+        .snapshots()
+        .map((snapshot) => snapshot.docs
+            .map((doc) => MarkRecord.tryFromData(id: doc.id, data: doc.data()))
+            .whereType<MarkRecord>()
+            .toList(growable: false));
+  }
+
   Stream<List<MarkRecord>> watchClassMarks({
     required String courseId,
     required String className,
