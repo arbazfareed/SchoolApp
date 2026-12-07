@@ -35,6 +35,10 @@ void main() {
       (tester) async {
     final controller = createController();
     var factoryCalls = 0;
+    final streamFactory = (String _) {
+      factoryCalls++;
+      return controller.stream;
+    };
 
     await tester.pumpWidget(MaterialApp(
       theme: AppTheme.lightTheme,
@@ -49,10 +53,7 @@ void main() {
               ),
               RecentAssignmentsSection(
                 teacherId: 'teacher-1',
-                assessmentsStreamFactory: (_) {
-                  factoryCalls++;
-                  return controller.stream;
-                },
+                assessmentsStreamFactory: streamFactory,
               ),
             ],
           ),
