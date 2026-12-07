@@ -206,6 +206,12 @@ class StudentInfoSections extends StatelessWidget {
     final excused = attendanceRecords
         .where((record) => record.status == AttendanceStatus.excused)
         .length;
+    // Excused days are excluded from the attendance-rate denominator.
+    // Late arrivals count as attended, alongside present records.
+    final eligibleDays = present + absent + late;
+    final attendedDays = present + late;
+    final attendanceRate =
+        eligibleDays == 0 ? null : attendedDays / eligibleDays * 100;
 
     return Card(
       child: Padding(
@@ -243,6 +249,42 @@ class StudentInfoSections extends StatelessWidget {
             else if (attendanceRecords.isEmpty)
               const Text('No attendance records are available for this student in this class yet.')
             else ...[
+              Text(
+                attendanceRate == null
+                    ? 'Attendance rate unavailable (no eligible days recorded)'
+                    : 'Attendance rate: ${attendanceRate.toStringAsFixed(1)}%',
+                style: theme.textTheme.titleMedium?.copyWith(
+                  fontWeight: FontWeight.bold,
+                  color: attendanceRate != null && attendanceRate < 75
+                      ? theme.colorScheme.error
+                      : theme.colorScheme.primary,
+                ),
+              ),
+              if (attendanceRate != null) ...[
+                const SizedBox(height: 8),
+                ClipRRect(
+                  borderRadius: BorderRadius.circular(6),
+                  child: LinearProgressIndicator(
+                    value: attendanceRate / 100,
+                    minHeight: 8,
+                    backgroundColor: theme.colorScheme.surfaceContainerHighest,
+                  ),
+                ),
+                const SizedBox(height: 8),
+                Text(
+                  '$attendedDays attended out of $eligibleDays eligible days; '
+                  '$excused excused days excluded.',
+                  style: theme.textTheme.bodySmall,
+                ),
+              ] else
+                Padding(
+                  padding: const EdgeInsets.only(top: 8),
+                  child: Text(
+                    '$excused excused days excluded.',
+                    style: theme.textTheme.bodySmall,
+                  ),
+                ),
+              const SizedBox(height: 12),
               Wrap(
                 spacing: 12,
                 runSpacing: 8,
