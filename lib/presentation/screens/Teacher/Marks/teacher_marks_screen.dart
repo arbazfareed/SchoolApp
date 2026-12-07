@@ -43,7 +43,8 @@ class _TeacherMarksScreenState extends State<TeacherMarksScreen> {
   late final MarksRepository? _marksRepository;
   late final TeacherMarksDataSource _marksDataSource;
   late Stream<List<Map<String, dynamic>>> _rosterStream;
-  late final Stream<List<Map<String, dynamic>>> Function() _createRosterStream;
+  int _rosterRevision = 0;
+  String? _boundTeacherId;
 
   @override
   void initState() {
@@ -57,32 +58,81 @@ class _TeacherMarksScreenState extends State<TeacherMarksScreen> {
         TeacherMarksDataSource(
           watchMarks: _marksRepository!.watchClassMarksWithDiagnostics,
         );
+    _boundTeacherId = widget.teacherId;
+    _bindRosterStream();
+  }
+
+  String _rosterIdentity(Map<String, dynamic> data) =>
+      '${data['courseId'] ?? ''}|'
+      '${data['class'] ?? data['className'] ?? ''}|'
+      '${data['section'] ?? ''}';
+
+  Stream<List<Map<String, dynamic>>> _createRosterStream() {
     final data = widget.classData;
     final courseId = (data['courseId'] ?? '').toString();
     final className = (data['class'] ?? data['className'] ?? '').toString();
     final section = (data['section'] ?? '').toString();
     final injectedRoster = widget.watchRoster;
     if (injectedRoster != null) {
-      _createRosterStream = () => injectedRoster(
-            courseId: courseId,
-            className: className,
-            section: section,
-          );
-    } else {
-      // Construct Firestore-backed dependencies only on the production path.
-      // Widget tests can inject a roster stream without initializing Firebase.
-      final repository = CourseRepository();
-      _createRosterStream = () => repository.watchAssignedRoster(
-            courseId: courseId,
-            className: className,
-            section: section,
-          );
+      return injectedRoster(
+        courseId: courseId,
+        className: className,
+        section: section,
+      );
+    }
+    // Construct Firestore-backed dependencies only on the production path.
+    // Widget tests can inject a roster stream without initializing Firebase.
+    return CourseRepository().watchAssignedRoster(
+      courseId: courseId,
+      className: className,
+      section: section,
+    );
+  }
+
+  void _bindRosterStream({bool clearAssessment = false}) {
+    _rosterRevision++;
+    if (clearAssessment) {
+      _loadedAssessmentId = null;
+      _lookupRequested = false;
+      _title.clear();
+      _type.text = 'Exam';
+      _max.text = '100';
+      for (final controller in _scores.values) {
+        controller.clear();
+      }
     }
     _rosterStream = _createRosterStream();
   }
 
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final currentTeacherId = widget.teacherId ??
+        Provider.of<AuthViewModel>(context, listen: false).userData?.uid;
+    if (_boundTeacherId != currentTeacherId) {
+      _boundTeacherId = currentTeacherId;
+      _bindRosterStream(clearAssessment: true);
+    }
+  }
+
+  @override
+  void didUpdateWidget(covariant TeacherMarksScreen oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    final classChanged = _rosterIdentity(oldWidget.classData) !=
+        _rosterIdentity(widget.classData);
+    final teacherChanged = oldWidget.teacherId != widget.teacherId;
+    if (classChanged || teacherChanged ||
+        oldWidget.watchRoster != widget.watchRoster) {
+      _boundTeacherId = widget.teacherId ??
+          Provider.of<AuthViewModel>(context, listen: false).userData?.uid;
+      // Never carry a previous class/teacher's roster snapshot or scores into
+      // the replacement context.
+      _bindRosterStream(clearAssessment: true);
+    }
+  }
+
   void _retryRoster() {
-    setState(() => _rosterStream = _createRosterStream());
+    setState(_bindRosterStream);
   }
 
   @override
@@ -147,6 +197,7 @@ class _TeacherMarksScreenState extends State<TeacherMarksScreen> {
     return Scaffold(
       appBar: AppBar(title: Text('Marks • $cls $section')),
       body: StreamBuilder<List<Map<String, dynamic>>>(
+        key: ValueKey(_rosterRevision),
         stream: _rosterStream,
         builder: (context, snapshot) {
           if (snapshot.hasError) {
