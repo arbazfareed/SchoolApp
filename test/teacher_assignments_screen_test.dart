@@ -61,12 +61,13 @@ void main() {
     final first = controller();
     final second = controller();
     var calls = 0;
+    final factory = (String _) => ++calls == 1 ? first.stream : second.stream;
 
     await tester.pumpWidget(MaterialApp(
       theme: AppTheme.lightTheme,
       home: TeacherAssignmentsScreen(
         teacherId: 'teacher-1',
-        assessmentsStreamFactory: (_) => ++calls == 1 ? first.stream : second.stream,
+        assessmentsStreamFactory: factory,
       ),
     ));
     await tester.pump();
@@ -89,6 +90,10 @@ void main() {
     final second = controller();
     var teacherId = 'teacher-1';
     final requestedTeachers = <String>[];
+    final factory = (String id) {
+      requestedTeachers.add(id);
+      return id == 'teacher-1' ? first.stream : second.stream;
+    };
 
     await tester.pumpWidget(MaterialApp(
       theme: AppTheme.lightTheme,
@@ -103,10 +108,7 @@ void main() {
             Expanded(
               child: TeacherAssignmentsScreen(
                 teacherId: teacherId,
-                assessmentsStreamFactory: (id) {
-                  requestedTeachers.add(id);
-                  return id == 'teacher-1' ? first.stream : second.stream;
-                },
+                assessmentsStreamFactory: factory,
               ),
             ),
           ],
