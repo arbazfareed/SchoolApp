@@ -58,7 +58,7 @@ class AnnouncementRepository {
       return items;
     } catch (e) {
       print('AnnouncementRepository: load-recent failed: $e');
-      return _recentCache[safeLimit] ?? [];
+      rethrow;
     }
   }
 
