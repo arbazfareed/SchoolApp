@@ -1,230 +1,290 @@
-// lib/presentation/screens/Teacher/Announcements/add_announcement_screen.dart
 import 'package:flutter/material.dart';
-import 'package:school_system/presentation/screens/Teacher/Announcements/Widget/add_announcement_header.dart';
-import 'package:school_system/presentation/screens/Teacher/Announcements/Widget/announcement_form.dart';
+import 'package:provider/provider.dart';
+import 'package:school_system/data/models/announcement_model.dart';
+import 'package:school_system/presentation/viewmodels/announcement_viewmodel.dart';
 
-
-class AddAnnouncementScreen extends StatefulWidget {
-  final Map<String, dynamic>? editingAnnouncement;
-
-  const AddAnnouncementScreen({
-    super.key,
-    this.editingAnnouncement,
-  });
+/// Read-only announcements available to the signed-in teacher.
+class TeacherAnnouncementsScreen extends StatefulWidget {
+  const TeacherAnnouncementsScreen({super.key});
 
   @override
-  State<AddAnnouncementScreen> createState() => _AddAnnouncementScreenState();
+  State<TeacherAnnouncementsScreen> createState() => _TeacherAnnouncementsScreenState();
 }
 
-class _AddAnnouncementScreenState extends State<AddAnnouncementScreen> {
-  final _formKey = GlobalKey<FormState>();
-  final _titleController = TextEditingController();
-  final _descriptionController = TextEditingController();
-  final _dateController = TextEditingController();
-  final _timeController = TextEditingController();
-
-  List<String> _selectedClasses = [];
-  bool _isAllStudents = false;
-  List<String> _attachedFiles = [];
-  bool _isSaving = false;
-
-  final List<String> _availableClasses = [
-    'Class 10 - Section A',
-    'Class 11 - Section B',
-    'Class 9 - Section C',
-    'Class 12 - Section A',
-  ];
-
+class _TeacherAnnouncementsScreenState extends State<TeacherAnnouncementsScreen> {
   @override
   void initState() {
     super.initState();
-    if (widget.editingAnnouncement != null) {
-      _populateEditingData();
-    }
-  }
-
-  void _populateEditingData() {
-    final announcement = widget.editingAnnouncement!;
-    _titleController.text = announcement['title'] ?? '';
-    _descriptionController.text = announcement['description'] ?? '';
-    _dateController.text = announcement['date'] ?? '';
-    _timeController.text = announcement['time'] ?? '';
-  }
-
-  @override
-  void dispose() {
-    _titleController.dispose();
-    _descriptionController.dispose();
-    _dateController.dispose();
-    _timeController.dispose();
-    super.dispose();
-  }
-
-  void _onClassSelectionChanged(String className, bool isSelected) {
-    setState(() {
-      if (isSelected) {
-        _selectedClasses.add(className);
-      } else {
-        _selectedClasses.remove(className);
-      }
-      _isAllStudents = false;
-    });
-  }
-
-  void _onAllStudentsChanged(bool isSelected) {
-    setState(() {
-      _isAllStudents = isSelected;
-      if (isSelected) {
-        _selectedClasses.clear();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) {
+        context.read<AnnouncementViewModel>().loadRecentAnnouncements(
+          limit: 50,
+          audience: 'teachers',
+        );
       }
     });
   }
 
-  void _onFileAttached(String fileName) {
-    setState(() {
-      _attachedFiles.add(fileName);
-    });
-  }
-
-  void _onFileRemoved(String fileName) {
-    setState(() {
-      _attachedFiles.remove(fileName);
-    });
-  }
-
-  Future<void> _selectDate() async {
-    final selectedDate = await showDatePicker(
-      context: context,
-      initialDate: DateTime.now(),
-      firstDate: DateTime.now(),
-      lastDate: DateTime.now().add(const Duration(days: 365)),
+  Future<void> _refresh() {
+    return context.read<AnnouncementViewModel>().loadRecentAnnouncements(
+      limit: 50,
+      audience: 'teachers',
     );
-
-    if (selectedDate != null) {
-      setState(() {
-        _dateController.text =
-        '${selectedDate.day}/${selectedDate.month}/${selectedDate.year}';
-      });
-    }
-  }
-
-  Future<void> _selectTime() async {
-    final selectedTime = await showTimePicker(
-      context: context,
-      initialTime: TimeOfDay.now(),
-    );
-
-    if (selectedTime != null) {
-      setState(() {
-        _timeController.text = selectedTime.format(context);
-      });
-    }
-  }
-
-  Future<void> _saveDraft() async {
-    if (_titleController.text
-        .trim()
-        .isEmpty) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('Please enter a title to save draft'),
-          backgroundColor: Colors.orange,
-        ),
-      );
-      return;
-    }
-
-    setState(() => _isSaving = true);
-
-    // Simulate saving
-    await Future.delayed(const Duration(seconds: 1));
-
-    setState(() => _isSaving = false);
-
-    if (mounted) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('Draft saved successfully'),
-          backgroundColor: Colors.green,
-        ),
-      );
-    }
-  }
-
-  Future<void> _publishAnnouncement() async {
-    if (!_formKey.currentState!.validate()) {
-      return;
-    }
-
-    if (_selectedClasses.isEmpty && !_isAllStudents) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('Please select target audience'),
-          backgroundColor: Colors.orange,
-        ),
-      );
-      return;
-    }
-
-    setState(() => _isSaving = true);
-
-    // Simulate publishing
-    await Future.delayed(const Duration(seconds: 2));
-
-    setState(() => _isSaving = false);
-
-    if (mounted) {
-      Navigator.pop(context);
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('Announcement published successfully'),
-          backgroundColor: Colors.green,
-        ),
-      );
-    }
   }
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final isEditing = widget.editingAnnouncement != null;
 
     return Scaffold(
-      backgroundColor: theme.scaffoldBackgroundColor,
-      body: Column(
-        children: [
-          // Custom Header
-          AddAnnouncementHeader(
-            title: isEditing ? 'Edit Announcement' : 'New Event/Announcement',
-            onBackPressed: () => Navigator.pop(context),
-          ),
+      appBar: AppBar(title: const Text('School Announcements')),
+      body: Consumer<AnnouncementViewModel>(
+        builder: (context, viewModel, child) {
+          final announcements = viewModel.recentAnnouncements
+              .where((item) =>
+                  item.audience.toLowerCase() == 'all' ||
+                  item.audience.toLowerCase() == 'teacher' ||
+                  item.audience.toLowerCase() == 'teachers')
+              .toList();
 
-          // Form Content
-          Expanded(
-            child: AnnouncementForm(
-              formKey: _formKey,
-              titleController: _titleController,
-              descriptionController: _descriptionController,
-              dateController: _dateController,
-              timeController: _timeController,
-              selectedClasses: _selectedClasses,
-              availableClasses: _availableClasses,
-              isAllStudents: _isAllStudents,
-              attachedFiles: _attachedFiles,
-              onClassSelectionChanged: _onClassSelectionChanged,
-              onAllStudentsChanged: _onAllStudentsChanged,
-              onFileAttached: _onFileAttached,
-              onFileRemoved: _onFileRemoved,
-              onSelectDate: _selectDate,
-              onSelectTime: _selectTime,
-              onSaveDraft: _saveDraft,
-              onPublish: _publishAnnouncement,
-              isSaving: _isSaving,
-              isEditing: isEditing,
+          if (viewModel.isLoadingRecentAnnouncements &&
+              announcements.isEmpty) {
+            return const Center(child: CircularProgressIndicator());
+          }
+
+          if (viewModel.recentAnnouncementsError != null &&
+              announcements.isEmpty) {
+            return _buildScrollableState(
+              context,
+              icon: Icons.cloud_off_outlined,
+              title: 'Announcements could not be loaded',
+              message: viewModel.recentAnnouncementsError!,
+              actionLabel: 'Retry',
+              onAction: _refresh,
+            );
+          }
+
+          if (announcements.isEmpty) {
+            return _buildScrollableState(
+              context,
+              icon: Icons.campaign_outlined,
+              title: 'No announcements yet',
+              message: 'New school announcements for teachers will appear here.',
+            );
+          }
+
+          return RefreshIndicator(
+            onRefresh: _refresh,
+            child: ListView.separated(
+              physics: const AlwaysScrollableScrollPhysics(),
+              padding: const EdgeInsets.all(16),
+              itemCount: announcements.length,
+              separatorBuilder: (_, __) => const SizedBox(height: 12),
+              itemBuilder: (context, index) => _buildAnnouncementCard(
+                context,
+                theme,
+                announcements[index],
+              ),
             ),
+          );
+        },
+      ),
+    );
+  }
+
+  Widget _buildScrollableState(
+    BuildContext context, {
+    required IconData icon,
+    required String title,
+    required String message,
+    String? actionLabel,
+    Future<void> Function()? onAction,
+  }) {
+    final theme = Theme.of(context);
+    return RefreshIndicator(
+      onRefresh: _refresh,
+      child: ListView(
+        physics: const AlwaysScrollableScrollPhysics(),
+        padding: const EdgeInsets.all(24),
+        children: [
+          const SizedBox(height: 100),
+          Icon(icon, size: 52, color: theme.disabledColor),
+          const SizedBox(height: 16),
+          Text(title, textAlign: TextAlign.center,
+              style: theme.textTheme.titleMedium?.copyWith(
+                fontWeight: FontWeight.w600,
+              )),
+          const SizedBox(height: 8),
+          Text(message, textAlign: TextAlign.center,
+              style: theme.textTheme.bodyMedium),
+          if (actionLabel != null && onAction != null) ...[
+            const SizedBox(height: 20),
+            Center(
+              child: OutlinedButton(
+                onPressed: onAction,
+                child: Text(actionLabel),
+              ),
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+
+  Widget _buildAnnouncementCard(
+    BuildContext context,
+    ThemeData theme,
+    AnnouncementModel announcement,
+  ) {
+    return Card(
+      margin: EdgeInsets.zero,
+      elevation: 1,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(14),
+        side: BorderSide(
+          color: announcement.isUrgent
+              ? Colors.red.withOpacity(0.35)
+              : theme.dividerColor,
+        ),
+      ),
+      child: InkWell(
+        borderRadius: BorderRadius.circular(14),
+        onTap: () => _showAnnouncementDetails(context, announcement),
+        child: Padding(
+          padding: const EdgeInsets.all(16),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Icon(
+                    announcement.isUrgent
+                        ? Icons.priority_high
+                        : Icons.campaign_outlined,
+                    color: announcement.isUrgent
+                        ? Colors.red
+                        : theme.colorScheme.primary,
+                  ),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: Text(
+                      announcement.title,
+                      style: theme.textTheme.titleMedium?.copyWith(
+                        fontWeight: FontWeight.w700,
+                        color: announcement.isUrgent ? Colors.red : null,
+                      ),
+                    ),
+                  ),
+                  if (announcement.isUrgent)
+                    const Chip(
+                      label: Text('URGENT'),
+                      visualDensity: VisualDensity.compact,
+                      labelStyle: TextStyle(
+                        color: Colors.red,
+                        fontSize: 10,
+                        fontWeight: FontWeight.bold,
+                      ),
+                      backgroundColor: Color(0x1AFF0000),
+                      side: BorderSide.none,
+                    ),
+                ],
+              ),
+              const SizedBox(height: 8),
+              Text(
+                announcement.message,
+                maxLines: 3,
+                overflow: TextOverflow.ellipsis,
+                style: theme.textTheme.bodyMedium,
+              ),
+              const SizedBox(height: 12),
+              Row(
+                children: [
+                  Expanded(
+                    child: Text(
+                      announcement.authorName.isEmpty
+                          ? 'School administration'
+                          : announcement.authorName,
+                      style: theme.textTheme.bodySmall?.copyWith(
+                        color: theme.hintColor,
+                      ),
+                    ),
+                  ),
+                  Text(
+                    _formatDate(announcement.createdAt),
+                    style: theme.textTheme.bodySmall?.copyWith(
+                      color: theme.hintColor,
+                    ),
+                  ),
+                ],
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  void _showAnnouncementDetails(
+    BuildContext context,
+    AnnouncementModel announcement,
+  ) {
+    showDialog<void>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: Row(
+          children: [
+            Icon(
+              announcement.isUrgent
+                  ? Icons.priority_high
+                  : Icons.campaign_outlined,
+              color: announcement.isUrgent ? Colors.red : null,
+            ),
+            const SizedBox(width: 8),
+            Expanded(child: Text(announcement.title)),
+          ],
+        ),
+        content: SingleChildScrollView(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              if (announcement.isUrgent) ...[
+                const Text('URGENT',
+                    style: TextStyle(
+                      color: Colors.red,
+                      fontWeight: FontWeight.bold,
+                    )),
+                const SizedBox(height: 8),
+              ],
+              Text(announcement.message),
+              const SizedBox(height: 16),
+              Text(
+                'Posted by ${announcement.authorName.isEmpty ? 'School administration' : announcement.authorName}',
+                style: Theme.of(dialogContext).textTheme.bodySmall,
+              ),
+              const SizedBox(height: 4),
+              Text(
+                _formatDate(announcement.createdAt),
+                style: Theme.of(dialogContext).textTheme.bodySmall,
+              ),
+            ],
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(dialogContext).pop(),
+            child: const Text('Close'),
           ),
         ],
       ),
     );
+  }
+
+  String _formatDate(DateTime date) {
+    final local = date.toLocal();
+    final day = local.day.toString().padLeft(2, '0');
+    final month = local.month.toString().padLeft(2, '0');
+    return '$day/$month/${local.year}';
   }
 }
