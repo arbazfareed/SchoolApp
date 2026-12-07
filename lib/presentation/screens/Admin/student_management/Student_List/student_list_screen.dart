@@ -34,9 +34,9 @@ class _StudentListScreenState extends State<StudentListScreen> {
     });
   }
 
-  void _loadStudents() {
+  Future<void> _loadStudents() async {
     final viewModel = Provider.of<StudentViewModel>(context, listen: false);
-    viewModel.loadStudents(
+    await viewModel.loadStudents(
       studentClass: _selectedClassFilter,
       studentSection: _selectedSectionFilter,
     );
@@ -254,7 +254,7 @@ class _StudentListScreenState extends State<StudentListScreen> {
     }
 
     return RefreshIndicator(
-      onRefresh: () async => _loadStudents(),
+      onRefresh: _loadStudents,
       child: ListView.builder(
         padding: const EdgeInsets.all(16),
         physics: const AlwaysScrollableScrollPhysics(),
