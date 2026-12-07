@@ -1,6 +1,3 @@
-// lib/presentation/screens/Teacher/Dashboard/teacher_dashboard_loading.dart
-// (Replace the existing _onBottomNavTap method with this updated version)
-
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:school_system/presentation/screens/Teacher/Dashboard/Widget/announcements_section.dart';
@@ -23,11 +20,6 @@ class TeacherDashboard extends StatefulWidget {
 class _TeacherDashboardState extends State<TeacherDashboard> {
   int _selectedIndex = 0;
 
-  @override
-  void initState() {
-    super.initState();
-  }
-
   void _navigateToSettings(BuildContext context) {
     Navigator.push(
       context,
@@ -49,9 +41,6 @@ class _TeacherDashboardState extends State<TeacherDashboard> {
       ),
     );
   }
-
-  // lib/presentation/screens/Teacher/Dashboard/teacher_dashboard_loading.dart
-// Replace the existing _onBottomNavTap method with this fixed version
 
   void _onBottomNavTap(int index) {
     setState(() {
@@ -120,26 +109,28 @@ class _TeacherDashboardState extends State<TeacherDashboard> {
                     physics: const AlwaysScrollableScrollPhysics(),
                     padding: const EdgeInsets.all(16),
                     child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      // Teacher's live timetable shortcut
-                      TeacherTimetableShortcut(
-                        onTap: () => Navigator.pushNamed(context, AppRoutes.teacherTimetable),
-                      ),
-                      const SizedBox(height: 24),
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        // Teacher's live timetable shortcut
+                        TeacherTimetableShortcut(
+                          onTap: () => Navigator.pushNamed(
+                            context,
+                            AppRoutes.teacherTimetable,
+                          ),
+                        ),
+                        const SizedBox(height: 24),
 
-                      // Recent Assignments Section
-                      RecentAssignmentsSection(
-                        teacherId: authVM.userData?.uid,
-                      ),
-                      const SizedBox(height: 24),
+                        // Recent assessment records for this teacher.
+                        RecentAssignmentsSection(
+                          teacherId: authVM.userData?.uid,
+                        ),
+                        const SizedBox(height: 24),
 
-                      // Announcements Section
-                      const AnnouncementsSection(),
+                        const AnnouncementsSection(),
 
-                      // Add bottom padding for navigation bar
-                      const SizedBox(height: 80),
-                    ],
+                        // Add bottom padding for navigation bar.
+                        const SizedBox(height: 80),
+                      ],
                     ),
                   ),
                 ),
