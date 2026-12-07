@@ -104,7 +104,7 @@ class _StudentDetailScreenState extends State<StudentDetailScreen> {
         _attendanceRecords = records;
         _attendanceLoading = false;
       });
-    } catch (error) {
+    } catch (_) {
       if (!mounted || revision != _requestRevision) return;
       setState(() {
         _attendanceLoading = false;
