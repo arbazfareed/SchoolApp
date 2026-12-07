@@ -78,11 +78,6 @@ class ClassesListSection extends StatelessWidget {
                   const Icon(Icons.search_off, size: 44),
                   const SizedBox(height: 12),
                   const Text('No assigned classes match your search.'),
-                  const SizedBox(height: 8),
-                  TextButton(
-                    onPressed: () {},
-                    child: const Text('Clear the search above'),
-                  ),
                 ],
               ),
             ),
