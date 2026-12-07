@@ -23,7 +23,7 @@ class _TeacherAssignmentsScreenState extends State<TeacherAssignmentsScreen> {
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
-    final nextTeacherId = context.read<AuthViewModel>().userData?.uid;
+    final nextTeacherId = Provider.of<AuthViewModel>(context).userData?.uid;
     if (nextTeacherId != _teacherId) {
       _teacherId = nextTeacherId;
       _assessmentsStream = nextTeacherId == null || nextTeacherId.trim().isEmpty
