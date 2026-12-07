@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:school_system/config/theme.dart';
 import 'package:school_system/data/models/attendance_record.dart';
+import 'package:school_system/data/models/mark_record.dart';
 import 'package:school_system/presentation/screens/Teacher/Classes/student_detail_screen.dart';
 
 void main() {
@@ -30,6 +31,28 @@ void main() {
         updatedAt: DateTime(2026, 12, 1),
       );
 
+  MarkRecord mark({
+    required String title,
+    required double score,
+    required double maxScore,
+  }) =>
+      MarkRecord(
+        id: title,
+        studentId: 'student-1',
+        courseId: 'math',
+        className: 'Grade 8',
+        section: 'A',
+        assessmentId: title,
+        assessmentTitle: title,
+        assessmentType: 'Quiz',
+        teacherId: 'teacher-1',
+        score: score,
+        maxScore: maxScore,
+        date: DateTime(2026, 12, 7),
+        createdAt: DateTime(2026, 12, 7),
+        updatedAt: DateTime(2026, 12, 7),
+      );
+
   testWidgets('shows attendance summary and recent records for this class',
       (tester) async {
     String? loadedStudent;
@@ -42,6 +65,10 @@ void main() {
       home: StudentDetailScreen(
         studentData: student,
         classData: classData,
+        assessmentMarksStream: Stream.value([
+          mark(title: 'Unit Test', score: 18, maxScore: 20),
+          mark(title: 'Quiz 1', score: 8, maxScore: 10),
+        ]),
         attendanceHistoryLoader: (studentId, courseId, className, section) async {
           loadedStudent = studentId;
           loadedCourse = courseId;
@@ -65,6 +92,10 @@ void main() {
     expect(find.text('Absent: 1'), findsOneWidget);
     expect(find.text('07/12/2026'), findsOneWidget);
     expect(find.text('06/12/2026'), findsOneWidget);
+    expect(find.text('Assessment results'), findsOneWidget);
+    expect(find.text('Unit Test'), findsOneWidget);
+    expect(find.text('18 / 20'), findsOneWidget);
+    expect(find.text('90.0%'), findsOneWidget);
   });
 
   testWidgets('attendance history failure can be retried', (tester) async {
@@ -75,6 +106,9 @@ void main() {
       home: StudentDetailScreen(
         studentData: student,
         classData: classData,
+        assessmentMarksStream: Stream.value([
+          mark(title: 'Quiz 1', score: 8, maxScore: 10),
+        ]),
         attendanceHistoryLoader: (_, __, ___, ____) async {
           attempts++;
           if (attempts == 1) throw StateError('temporary failure');

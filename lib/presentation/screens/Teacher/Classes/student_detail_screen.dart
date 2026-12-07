@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:school_system/data/models/attendance_record.dart';
+import 'package:school_system/data/models/mark_record.dart';
 import 'package:school_system/data/repositories/attendance_repository.dart';
+import 'package:school_system/data/repositories/marks_repository.dart';
 import 'package:school_system/presentation/screens/Teacher/Classes/Widget/student_detail_header.dart';
 import 'package:school_system/presentation/screens/Teacher/Classes/Widget/student_info_sections.dart';
 
@@ -15,12 +17,14 @@ class StudentDetailScreen extends StatefulWidget {
   final Map<String, dynamic> studentData;
   final Map<String, dynamic> classData;
   final AttendanceHistoryLoader? attendanceHistoryLoader;
+  final Stream<List<MarkRecord>>? assessmentMarksStream;
 
   const StudentDetailScreen({
     super.key,
     required this.studentData,
     required this.classData,
     this.attendanceHistoryLoader,
+    this.assessmentMarksStream,
   });
 
   @override
@@ -32,6 +36,8 @@ class _StudentDetailScreenState extends State<StudentDetailScreen> {
   bool _attendanceLoading = true;
   String? _attendanceError;
   int _requestRevision = 0;
+  late Stream<List<MarkRecord>> _assessmentMarksStream;
+  int _marksRevision = 0;
 
   String _studentId(Map<String, dynamic> student) =>
       (student['id'] ?? student['studentId'] ?? '').toString().trim();
@@ -49,6 +55,7 @@ class _StudentDetailScreenState extends State<StudentDetailScreen> {
   void initState() {
     super.initState();
     _loadAttendanceHistory();
+    _bindAssessmentMarks();
   }
 
   @override
@@ -61,6 +68,40 @@ class _StudentDetailScreenState extends State<StudentDetailScreen> {
         oldWidget.attendanceHistoryLoader != widget.attendanceHistoryLoader) {
       _loadAttendanceHistory();
     }
+    if (_studentId(oldWidget.studentData) != _studentId(widget.studentData) ||
+        _courseId(oldWidget.classData) != _courseId(widget.classData) ||
+        _className(oldWidget.classData) != _className(widget.classData) ||
+        _section(oldWidget.classData) != _section(widget.classData) ||
+        oldWidget.assessmentMarksStream != widget.assessmentMarksStream) {
+      _bindAssessmentMarks();
+    }
+  }
+
+  void _bindAssessmentMarks() {
+    _marksRevision++;
+    final studentId = _studentId(widget.studentData);
+    final courseId = _courseId(widget.classData);
+    final className = _className(widget.classData);
+    final section = _section(widget.classData);
+    if (widget.assessmentMarksStream != null) {
+      _assessmentMarksStream = widget.assessmentMarksStream!;
+    } else if ([studentId, courseId, className, section]
+        .any((value) => value.isEmpty)) {
+      _assessmentMarksStream = Stream.error(
+        StateError('Student and assigned class details are required.'),
+      );
+    } else {
+      _assessmentMarksStream = MarksRepository().watchStudentClassMarks(
+        studentId: studentId,
+        courseId: courseId,
+        className: className,
+        section: section,
+      );
+    }
+  }
+
+  void _retryAssessmentMarks() {
+    setState(_bindAssessmentMarks);
   }
 
   Future<void> _loadAttendanceHistory() async {
@@ -134,6 +175,9 @@ class _StudentDetailScreenState extends State<StudentDetailScreen> {
                   attendanceLoading: _attendanceLoading,
                   attendanceError: _attendanceError,
                   onRetryAttendance: _loadAttendanceHistory,
+                  assessmentMarksStream: _assessmentMarksStream,
+                  marksRevision: _marksRevision,
+                  onRetryAssessmentMarks: _retryAssessmentMarks,
                 ),
               ),
             ),

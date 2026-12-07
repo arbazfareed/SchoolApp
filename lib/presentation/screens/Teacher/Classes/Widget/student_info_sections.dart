@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:school_system/data/models/attendance_record.dart';
+import 'package:school_system/data/models/mark_record.dart';
 
 class StudentInfoSections extends StatelessWidget {
   final Map<String, dynamic> studentData;
@@ -8,6 +9,9 @@ class StudentInfoSections extends StatelessWidget {
   final bool attendanceLoading;
   final String? attendanceError;
   final VoidCallback onRetryAttendance;
+  final Stream<List<MarkRecord>>? assessmentMarksStream;
+  final int marksRevision;
+  final VoidCallback onRetryAssessmentMarks;
 
   const StudentInfoSections({
     super.key,
@@ -17,6 +21,9 @@ class StudentInfoSections extends StatelessWidget {
     this.attendanceLoading = false,
     this.attendanceError,
     this.onRetryAttendance = _noOp,
+    this.assessmentMarksStream,
+    this.marksRevision = 0,
+    this.onRetryAssessmentMarks = _noOp,
   });
 
   static void _noOp() {}
@@ -59,6 +66,8 @@ class StudentInfoSections extends StatelessWidget {
           const SizedBox(height: 12),
           _attendanceCard(context),
           const SizedBox(height: 12),
+          _assessmentCard(context),
+          const SizedBox(height: 12),
           Card(
             child: Padding(
               padding: const EdgeInsets.all(16),
@@ -69,7 +78,7 @@ class StudentInfoSections extends StatelessWidget {
                   const SizedBox(width: 12),
                   const Expanded(
                     child: Text(
-                      'Marks, parent contact details and messaging are not available in this teacher student profile.',
+                      'Parent contact details and messaging are not available in this teacher student profile.',
                     ),
                   ),
                 ],
@@ -80,6 +89,108 @@ class StudentInfoSections extends StatelessWidget {
       ),
     );
   }
+
+  Widget _assessmentCard(BuildContext context) {
+    final theme = Theme.of(context);
+    return Card(
+      child: Padding(
+        padding: const EdgeInsets.all(16),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text('Assessment results',
+                style: theme.textTheme.titleMedium
+                    ?.copyWith(fontWeight: FontWeight.bold)),
+            const SizedBox(height: 12),
+            if (assessmentMarksStream == null)
+              const Text('Assessment results are unavailable.')
+            else
+              StreamBuilder<List<MarkRecord>>(
+                key: ValueKey(marksRevision),
+                stream: assessmentMarksStream,
+                builder: (context, snapshot) {
+                  if (snapshot.hasError) {
+                    return Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text('Assessment results could not be loaded. Please retry.',
+                            style: TextStyle(color: theme.colorScheme.error)),
+                        Align(
+                          alignment: Alignment.centerRight,
+                          child: TextButton.icon(
+                            onPressed: onRetryAssessmentMarks,
+                            icon: const Icon(Icons.refresh),
+                            label: const Text('Retry'),
+                          ),
+                        ),
+                      ],
+                    );
+                  }
+                  if (snapshot.connectionState == ConnectionState.waiting &&
+                      !snapshot.hasData) {
+                    return const Center(
+                      child: Padding(
+                        padding: EdgeInsets.all(16),
+                        child: CircularProgressIndicator(),
+                      ),
+                    );
+                  }
+                  final marks = snapshot.data ?? const <MarkRecord>[];
+                  if (marks.isEmpty) {
+                    return const Text('No assessment results are recorded for this student in this class yet.');
+                  }
+                  final average = marks.fold<double>(
+                        0,
+                        (sum, mark) => sum + mark.percentage,
+                      ) /
+                      marks.length;
+                  return Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Chip(
+                        label: Text('Average: ${average.toStringAsFixed(1)}%'),
+                      ),
+                      const SizedBox(height: 8),
+                      ...marks.take(10).map((mark) => ListTile(
+                            dense: true,
+                            contentPadding: EdgeInsets.zero,
+                            title: Text(mark.assessmentTitle),
+                            subtitle: Text(
+                              '${mark.assessmentType} • ${_formatMarkDate(mark.date)}',
+                            ),
+                            trailing: Column(
+                              mainAxisSize: MainAxisSize.min,
+                              crossAxisAlignment: CrossAxisAlignment.end,
+                              children: [
+                                Text(
+                                  '${_formatScore(mark.score)} / ${_formatScore(mark.maxScore)}',
+                                  style: theme.textTheme.labelLarge
+                                      ?.copyWith(fontWeight: FontWeight.w700),
+                                ),
+                                Text('${mark.percentage.toStringAsFixed(1)}%',
+                                    style: theme.textTheme.bodySmall),
+                              ],
+                            ),
+                          )),
+                      if (marks.length > 10)
+                        Text('Showing the 10 most recent of ${marks.length} results.',
+                            style: theme.textTheme.bodySmall),
+                    ],
+                  );
+                },
+              ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  String _formatScore(double value) =>
+      value == value.roundToDouble() ? value.toStringAsFixed(0) : value.toStringAsFixed(1);
+
+  String _formatMarkDate(DateTime date) =>
+      '${date.day.toString().padLeft(2, '0')}/'
+      '${date.month.toString().padLeft(2, '0')}/${date.year}';
 
   Widget _attendanceCard(BuildContext context) {
     final theme = Theme.of(context);
