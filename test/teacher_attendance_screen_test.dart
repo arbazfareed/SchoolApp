@@ -1,0 +1,151 @@
+import 'dart:async';
+
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:school_system/config/theme.dart';
+import 'package:school_system/data/models/attendance_record.dart';
+import 'package:school_system/presentation/screens/Teacher/Classes/teacher_attendance_screen.dart';
+
+void main() {
+  const classA = <String, dynamic>{
+    'courseId': 'math',
+    'class': 'Grade 6',
+    'section': 'A',
+  };
+  const classB = <String, dynamic>{
+    'courseId': 'science',
+    'class': 'Grade 7',
+    'section': 'B',
+  };
+
+  Widget app({
+    required Map<String, dynamic> classData,
+    required TeacherAttendanceRosterStreamFactory streamFactory,
+    required TeacherAttendanceLoader attendanceLoader,
+  }) =>
+      MaterialApp(
+        theme: AppTheme.lightTheme,
+        home: TeacherAttendanceScreen(
+          classData: classData,
+          rosterStreamFactory: streamFactory,
+          existingAttendanceLoader: attendanceLoader,
+        ),
+      );
+
+  Future<List<AttendanceRecord>> noSavedAttendance(
+    String courseId,
+    String className,
+    String section,
+    String dateKey,
+  ) async =>
+      <AttendanceRecord>[];
+
+  testWidgets('changing class replaces the roster and clears previous students',
+      (tester) async {
+    final gradeSix = StreamController<List<Map<String, dynamic>>>.broadcast(
+      sync: true,
+    );
+    final gradeSeven = StreamController<List<Map<String, dynamic>>>.broadcast(
+      sync: true,
+    );
+    final streams = <String, StreamController<List<Map<String, dynamic>>>>{
+      'Grade 6': gradeSix,
+      'Grade 7': gradeSeven,
+    };
+    Stream<List<Map<String, dynamic>>> factory(
+      String courseId,
+      String className,
+      String section,
+    ) =>
+        streams[className]!.stream;
+
+    await tester.pumpWidget(app(
+      classData: classA,
+      streamFactory: factory,
+      attendanceLoader: noSavedAttendance,
+    ));
+    gradeSix.add([
+      {
+        'studentId': 'student-old',
+        'studentName': 'Old Class Student',
+        'rollNumber': '06',
+      },
+    ]);
+    await tester.pump();
+    expect(find.text('Old Class Student'), findsOneWidget);
+
+    await tester.pumpWidget(app(
+      classData: classB,
+      streamFactory: factory,
+      attendanceLoader: noSavedAttendance,
+    ));
+    await tester.pump();
+    expect(find.text('Old Class Student'), findsNothing);
+    expect(find.byType(CircularProgressIndicator), findsOneWidget);
+
+    gradeSeven.add([
+      {
+        'studentId': 'student-new',
+        'studentName': 'New Class Student',
+        'rollNumber': '07',
+      },
+    ]);
+    await tester.pump();
+    expect(find.text('New Class Student'), findsOneWidget);
+    expect(find.text('Old Class Student'), findsNothing);
+
+    await gradeSix.close();
+    await gradeSeven.close();
+  });
+
+  testWidgets('roster retry resets the failed snapshot and recovers',
+      (tester) async {
+    final first = StreamController<List<Map<String, dynamic>>>.broadcast(
+      sync: true,
+    );
+    final second = StreamController<List<Map<String, dynamic>>>.broadcast(
+      sync: true,
+    );
+    var creations = 0;
+    Stream<List<Map<String, dynamic>>> factory(
+      String courseId,
+      String className,
+      String section,
+    ) {
+      creations++;
+      return creations == 1 ? first.stream : second.stream;
+    }
+
+    await tester.pumpWidget(app(
+      classData: classA,
+      streamFactory: factory,
+      attendanceLoader: noSavedAttendance,
+    ));
+    first.addError(StateError('temporary roster failure'));
+    await tester.pump();
+
+    expect(
+      find.text(
+        'Could not load the enrolled student roster. Check your connection and class assignment, then retry.',
+      ),
+      findsOneWidget,
+    );
+    await tester.tap(find.text('Retry roster'));
+    await tester.pump();
+    expect(creations, 2);
+
+    second.add([
+      {
+        'studentId': 'student-recovered',
+        'studentName': 'Recovered Student',
+        'rollNumber': '08',
+      },
+    ]);
+    await tester.pump();
+    expect(find.text('Recovered Student'), findsOneWidget);
+    expect(find.text('Retry roster'), findsNothing);
+
+    await first.close();
+    await second.close();
+  });
+}
