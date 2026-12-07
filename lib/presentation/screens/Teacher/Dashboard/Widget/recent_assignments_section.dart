@@ -2,14 +2,20 @@ import 'package:flutter/material.dart';
 import 'package:school_system/data/repositories/marks_repository.dart';
 import 'package:school_system/presentation/widgets/common/shimmer_loader.dart';
 
+typedef TeacherAssessmentsStreamFactory = Stream<List<Map<String, dynamic>>> Function(
+  String teacherId,
+);
+
 class RecentAssignmentsSection extends StatefulWidget {
   final bool isLoading;
   final String? teacherId;
+  final TeacherAssessmentsStreamFactory? assessmentsStreamFactory;
 
   const RecentAssignmentsSection({
     super.key,
     this.isLoading = false,
     this.teacherId,
+    this.assessmentsStreamFactory,
   });
 
   @override
@@ -19,22 +25,41 @@ class RecentAssignmentsSection extends StatefulWidget {
 
 class _RecentAssignmentsSectionState extends State<RecentAssignmentsSection> {
   final MarksRepository _repository = MarksRepository();
-  int _retryVersion = 0;
+  Stream<List<Map<String, dynamic>>>? _assessmentsStream;
+  int _streamRevision = 0;
 
-  Stream<List<Map<String, dynamic>>>? get _assessmentsStream {
+  @override
+  void initState() {
+    super.initState();
+    _bindAssessmentsStream();
+  }
+
+  @override
+  void didUpdateWidget(covariant RecentAssignmentsSection oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.teacherId != widget.teacherId ||
+        oldWidget.assessmentsStreamFactory != widget.assessmentsStreamFactory) {
+      _bindAssessmentsStream();
+    }
+  }
+
+  void _bindAssessmentsStream() {
+    _streamRevision++;
     final teacherId = widget.teacherId?.trim();
-    if (teacherId == null || teacherId.isEmpty) return null;
-    return _repository.watchRecentTeacherAssessments(teacherId);
+    _assessmentsStream = teacherId == null || teacherId.isEmpty
+        ? null
+        : (widget.assessmentsStreamFactory ?? _repository.watchRecentTeacherAssessments)(
+            teacherId,
+          );
   }
 
   void _retry() {
-    setState(() => _retryVersion++);
+    setState(_bindAssessmentsStream);
   }
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final assessmentsStream = _assessmentsStream;
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -48,15 +73,15 @@ class _RecentAssignmentsSectionState extends State<RecentAssignmentsSection> {
         const SizedBox(height: 12),
         if (widget.isLoading)
           _buildShimmerAssignmentCard(theme)
-        else if (assessmentsStream == null)
+        else if (_assessmentsStream == null)
           _buildMessageCard(
             theme,
             'Teacher account information is not available.',
           )
         else
           StreamBuilder<List<Map<String, dynamic>>>(
-            key: ValueKey(_retryVersion),
-            stream: assessmentsStream,
+            key: ValueKey(_streamRevision),
+            stream: _assessmentsStream,
             builder: (context, snapshot) {
               if (snapshot.hasError) {
                 return _buildErrorCard(theme);
