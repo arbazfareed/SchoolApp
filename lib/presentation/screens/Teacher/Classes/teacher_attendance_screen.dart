@@ -15,6 +15,7 @@ class TeacherAttendanceScreen extends StatefulWidget {
 
 class _TeacherAttendanceScreenState extends State<TeacherAttendanceScreen> {
   final _repo = AttendanceRepository();
+  late Stream<List<Map<String, dynamic>>> _rosterStream;
   DateTime _date = DateTime.now();
   bool _saving = false, _loadingExisting = true;
   String? _loadError;
@@ -138,7 +139,19 @@ class _TeacherAttendanceScreenState extends State<TeacherAttendanceScreen> {
   @override
   void initState() {
     super.initState();
+    _rosterStream = _createRosterStream();
     _loadExisting();
+  }
+
+  Stream<List<Map<String, dynamic>>> _createRosterStream() =>
+      CourseRepository().watchAssignedRoster(
+        courseId: _course,
+        className: _class,
+        section: _section,
+      );
+
+  void _retryRoster() {
+    setState(() => _rosterStream = _createRosterStream());
   }
 
   @override
@@ -152,9 +165,32 @@ class _TeacherAttendanceScreenState extends State<TeacherAttendanceScreen> {
         actions: [IconButton(icon: const Icon(Icons.calendar_month), tooltip: 'Choose date', onPressed: _saving ? null : _chooseDate)],
       ),
       body: StreamBuilder<List<Map<String, dynamic>>>(
-        stream: CourseRepository().watchAssignedRoster(courseId: _course, className: _class, section: _section),
+        stream: _rosterStream,
         builder: (context, snapshot) {
-          if (snapshot.hasError) return Center(child: Text('Roster error: ${snapshot.error}'));
+          if (snapshot.hasError) {
+            return Center(
+              child: Padding(
+                padding: const EdgeInsets.all(24),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    const Icon(Icons.cloud_off_outlined, size: 44),
+                    const SizedBox(height: 12),
+                    const Text(
+                      'Could not load the enrolled student roster. Check your connection and class assignment, then retry.',
+                      textAlign: TextAlign.center,
+                    ),
+                    const SizedBox(height: 12),
+                    OutlinedButton.icon(
+                      onPressed: _saving ? null : _retryRoster,
+                      icon: const Icon(Icons.refresh),
+                      label: const Text('Retry roster'),
+                    ),
+                  ],
+                ),
+              ),
+            );
+          }
           if (snapshot.connectionState == ConnectionState.waiting) return const Center(child: CircularProgressIndicator());
           _students = snapshot.data ?? [];
           if (_students.isEmpty) return const Center(child: Text('No enrolled students in this class.'));
