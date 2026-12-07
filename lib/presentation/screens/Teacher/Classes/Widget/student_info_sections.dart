@@ -255,9 +255,7 @@ class StudentInfoSections extends StatelessWidget {
                     : 'Attendance rate: ${attendanceRate.toStringAsFixed(1)}%',
                 style: theme.textTheme.titleMedium?.copyWith(
                   fontWeight: FontWeight.bold,
-                  color: attendanceRate != null && attendanceRate < 75
-                      ? theme.colorScheme.error
-                      : theme.colorScheme.primary,
+                  color: theme.colorScheme.primary,
                 ),
               ),
               if (attendanceRate != null) ...[
@@ -273,14 +271,14 @@ class StudentInfoSections extends StatelessWidget {
                 const SizedBox(height: 8),
                 Text(
                   '$attendedDays attended out of $eligibleDays eligible days; '
-                  '$excused excused days excluded.',
+                  '$excused excused ${excused == 1 ? "day" : "days"} excluded.',
                   style: theme.textTheme.bodySmall,
                 ),
               ] else
                 Padding(
                   padding: const EdgeInsets.only(top: 8),
                   child: Text(
-                    '$excused excused days excluded.',
+                    '$excused excused ${excused == 1 ? "day" : "days"} excluded.',
                     style: theme.textTheme.bodySmall,
                   ),
                 ),
