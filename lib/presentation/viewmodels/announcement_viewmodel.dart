@@ -75,14 +75,14 @@ class AnnouncementViewModel extends ChangeNotifier {
   }
 
   /// Load recent announcements for dashboard
-  Future<void> loadRecentAnnouncements({int limit = 5}) async {
-    print("📥 AnnouncementViewModel: Loading recent announcements (limit: $limit)");
+  Future<void> loadRecentAnnouncements({int limit = 5, String audience = 'teachers'}) async {
+    print("📥 AnnouncementViewModel: Loading recent announcements (limit: $limit, audience: $audience)");
     _isLoadingRecentAnnouncements = true;
     _recentAnnouncementsError = null;
     notifyListeners();
 
     try {
-      final items = await _repository.getRecentAnnouncements(limit: limit);
+      final items = await _repository.getRecentAnnouncements(limit: limit, audience: audience);
       _recentAnnouncements = items;
     } catch (e) {
       print("❌ AnnouncementViewModel: Error loading recent announcements: $e");
