@@ -174,8 +174,59 @@ class _TeacherDashboardState extends State<TeacherDashboard> {
       backgroundColor: theme.scaffoldBackgroundColor,
       body: Consumer<AuthViewModel>(
         builder: (context, authVM, child) {
-          if (authVM.userData == null) {
+          if (authVM.isLoading) {
             return const Center(child: CircularProgressIndicator());
+          }
+
+          if (!authVM.isAuthenticated) {
+            return Center(
+              child: Padding(
+                padding: const EdgeInsets.all(24),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    const Icon(Icons.lock_outline, size: 40),
+                    const SizedBox(height: 12),
+                    const Text(
+                      'Your session has ended. Please sign in again.',
+                      textAlign: TextAlign.center,
+                    ),
+                    const SizedBox(height: 12),
+                    FilledButton.icon(
+                      onPressed: () => Navigator.of(context)
+                          .pushNamedAndRemoveUntil(AppRoutes.login, (route) => false),
+                      icon: const Icon(Icons.login),
+                      label: const Text('Sign in'),
+                    ),
+                  ],
+                ),
+              ),
+            );
+          }
+
+          if (authVM.userData == null) {
+            return Center(
+              child: Padding(
+                padding: const EdgeInsets.all(24),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    const Icon(Icons.cloud_off_outlined, size: 40),
+                    const SizedBox(height: 12),
+                    const Text(
+                      'We could not load your teacher profile. Check your connection and try again.',
+                      textAlign: TextAlign.center,
+                    ),
+                    const SizedBox(height: 12),
+                    OutlinedButton.icon(
+                      onPressed: authVM.retryProfileLoad,
+                      icon: const Icon(Icons.refresh),
+                      label: const Text('Retry profile'),
+                    ),
+                  ],
+                ),
+              ),
+            );
           }
 
           return Column(

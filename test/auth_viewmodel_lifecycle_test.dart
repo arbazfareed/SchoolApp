@@ -245,6 +245,31 @@ void main() {
       expect(repository.signOutCalls, 0);
     });
 
+    test('authenticated user can retry a failed profile read', () async {
+      repository.activeUser = _FakeUser('test-uid', 'admin@example.com');
+      repository.profile = null;
+      repository.emitAuthState(repository.activeUser);
+      await Future<void>.delayed(const Duration(milliseconds: 850));
+
+      expect(viewModel.isAuthenticated, isTrue);
+      expect(viewModel.userData, isNull);
+      expect(viewModel.isLoading, isFalse);
+
+      repository.profile = UserDataModel(
+        uid: 'test-uid',
+        fullName: 'School Admin',
+        email: 'admin@example.com',
+        role: 'teacher',
+        createdAt: DateTime(2026),
+      );
+      await viewModel.retryProfileLoad();
+
+      expect(viewModel.isAuthenticated, isTrue);
+      expect(viewModel.userData?.uid, 'test-uid');
+      expect(viewModel.userRole, 'teacher');
+      expect(viewModel.isLoading, isFalse);
+    });
+
     test('sign-out clears the authenticated identity', () async {
       repository.profile = UserDataModel(
         uid: 'test-uid',

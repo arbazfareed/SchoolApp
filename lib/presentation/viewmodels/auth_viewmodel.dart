@@ -178,6 +178,41 @@ class AuthViewModel extends ChangeNotifier {
     }
   }
 
+  /// Retry loading the authenticated user's Firestore profile after a transient
+  /// failure. The current Firebase identity remains the source of truth.
+  Future<void> retryProfileLoad() async {
+    final user = _currentUser;
+    if (user == null) return;
+
+    if (_repository.currentUser?.uid != user.uid) {
+      ++_authRevision;
+      ++_profileRevision;
+      _currentUser = null;
+      _userData = null;
+      _isLoading = false;
+      _notify();
+      return;
+    }
+
+    final revision = ++_authRevision;
+    ++_profileRevision;
+    _userData = null;
+    _profileFailureDetail = null;
+    _error = null;
+    _isLoading = true;
+    _notify();
+
+    await _loadProfileWithRetry(user, revision);
+    if (_disposed || revision != _authRevision) return;
+
+    _isLoading = false;
+    if (_userData == null) {
+      _error = _profileFailureDetail ??
+          'Your account profile could not be loaded. Please try again.';
+    }
+    _notify();
+  }
+
   Future<void> _loadProfileWithRetry(User user, int authRevision) async {
     // Allow Firestore a short window to expose a newly written signup profile.
     for (var attempt = 0; attempt < 3; attempt++) {
