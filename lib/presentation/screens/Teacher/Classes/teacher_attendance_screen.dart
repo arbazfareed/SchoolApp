@@ -76,8 +76,6 @@ class _TeacherAttendanceScreenState extends State<TeacherAttendanceScreen> {
           ? await loader(_course, _class, _section, requestedDate)
           : await AttendanceRepository().classDate(
               _course, _class, _section, requestedDate);
-      if (!mounted || token != _loadToken ||
-          requestedDate != _dateKey) return;
       if (!mounted || token != _loadToken || requestedDate != _dateKey) return;
       _existing = records;
       _status.clear();
