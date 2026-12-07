@@ -432,3 +432,10 @@ Admin assignment updates may deactivate an old assignment even after its teacher
 - Active enrollments attached to each invalidated assignment are also deactivated. Historical enrollment documents and all marks/attendance records are retained.
 - Reconciliation is idempotent and retries safely; writes are chunked below Firestore's 500-write batch limit.
 - Deploy the updated Cloud Functions for this behavior to run in Firebase. Existing stale records are reconciled when their related course/class/teacher receives a qualifying update; this change does not perform a one-time full-database migration.
+
+
+## Admin attendance reports — use the active class and section registry
+- The attendance report previously accepted free-text class and section values, allowing spelling mistakes or inactive/unregistered placements to produce misleading empty reports.
+- Class and section filters now come from the canonical active `school_classes` registry. Changing a class resets its section and invalidates the previous report; registry changes that remove the selected class/section also clear stale results.
+- Report generation is disabled until a currently registered active class and section are selected. Registry read failures are shown separately from an empty report result.
+- This removes manual class/section entry but retains the optional course ID filter. Live Firestore access and device behavior still require runtime verification.
