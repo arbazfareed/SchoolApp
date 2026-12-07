@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:school_system/data/models/attendance_record.dart';
-import 'package:school_system/data/repositories/attendance_repository.dart';
 import 'package:school_system/data/models/mark_record.dart';
+import 'package:school_system/data/repositories/attendance_repository.dart';
 import 'package:school_system/data/repositories/marks_repository.dart';
 import 'package:school_system/presentation/screens/Teacher/Classes/Widget/student_detail_header.dart';
 import 'package:school_system/presentation/screens/Teacher/Classes/Widget/student_info_sections.dart';
