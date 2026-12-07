@@ -65,7 +65,62 @@ class AdminManageClassesScreen extends StatelessWidget {
                   title: Text(name),
                   subtitle: Text('${sections.length} section(s): ${sections.isEmpty ? 'none' : sections.join(', ')} • ${active ? 'Active' : 'Inactive'}'),
                   isThreeLine: true,
-                  trailing: const Icon(Icons.chevron_right),
+                  trailing: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    if (data['className'] == doc.id)
+                      IconButton(
+                        tooltip: active ? 'Deactivate class' : 'Activate class',
+                        icon: Icon(active ? Icons.pause_circle_outline : Icons.play_circle_outline),
+                        onPressed: () async {
+                          final action = active ? 'deactivate' : 'activate';
+                          final confirmed = await showDialog<bool>(
+                            context: context,
+                            builder: (dialogContext) => AlertDialog(
+                              title: Text('${active ? 'Deactivate' : 'Activate'} $name?'),
+                              content: Text(active
+                                  ? 'This class will be removed from active class/section pickers. Its invalid teacher assignments, active enrollments and timetable periods will be deactivated automatically. Historical marks and attendance will be retained.'
+                                  : 'This class will become available in active class/section pickers. Previous teacher assignments, enrollments and timetable periods will remain inactive; review and recreate valid assignments before scheduling or enrolling students.'),
+                              actions: [
+                                TextButton(
+                                  onPressed: () => Navigator.pop(dialogContext, false),
+                                  child: const Text('Cancel'),
+                                ),
+                                FilledButton(
+                                  onPressed: () => Navigator.pop(dialogContext, true),
+                                  child: Text(active ? 'Deactivate' : 'Activate'),
+                                ),
+                              ],
+                            ),
+                          );
+                          if (confirmed != true || !context.mounted) return;
+                          try {
+                            await db.collection('school_classes').doc(doc.id).update({
+                              'active': !active,
+                              'updatedAt': Timestamp.now(),
+                            });
+                            if (context.mounted) {
+                              ScaffoldMessenger.of(context).showSnackBar(
+                                SnackBar(content: Text('Class $name ${action}d.')),
+                              );
+                            }
+                          } catch (error) {
+                            if (context.mounted) {
+                              ScaffoldMessenger.of(context).showSnackBar(
+                                SnackBar(content: Text('Could not $action class: $error')),
+                              );
+                            }
+                          }
+                        },
+                      )
+                    else
+                      const Tooltip(
+                        message: 'Legacy class is read-only',
+                        child: Icon(Icons.lock_outline),
+                      ),
+                    const Icon(Icons.chevron_right),
+                  ],
+                ),
                   onTap: () => Navigator.push(
                     context,
                     MaterialPageRoute(
