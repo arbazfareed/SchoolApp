@@ -34,6 +34,7 @@ class _RecentAssignmentsSectionState extends State<RecentAssignmentsSection> {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final assessmentsStream = _assessmentsStream;
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -47,7 +48,7 @@ class _RecentAssignmentsSectionState extends State<RecentAssignmentsSection> {
         const SizedBox(height: 12),
         if (widget.isLoading)
           _buildShimmerAssignmentCard(theme)
-        else if (_assessmentsStream == null)
+        else if (assessmentsStream == null)
           _buildMessageCard(
             theme,
             'Teacher account information is not available.',
@@ -55,7 +56,7 @@ class _RecentAssignmentsSectionState extends State<RecentAssignmentsSection> {
         else
           StreamBuilder<List<Map<String, dynamic>>>(
             key: ValueKey(_retryVersion),
-            stream: _assessmentsStream,
+            stream: assessmentsStream,
             builder: (context, snapshot) {
               if (snapshot.hasError) {
                 return _buildErrorCard(theme);
