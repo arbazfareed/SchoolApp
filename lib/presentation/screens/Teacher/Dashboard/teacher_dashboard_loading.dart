@@ -34,10 +34,108 @@ class _TeacherDashboardState extends State<TeacherDashboard> {
   }
 
   void _showNotifications(BuildContext context) {
-    ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(
-        content: Text('No new notifications'),
-        duration: Duration(seconds: 2),
+    showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      showDragHandle: true,
+      builder: (sheetContext) => SafeArea(
+        child: Consumer<AnnouncementViewModel>(
+          builder: (context, viewModel, child) {
+            final announcements = viewModel.recentAnnouncements
+                .where((item) =>
+                    item.audience.toLowerCase() == 'all' ||
+                    item.audience.toLowerCase() == 'teachers')
+                .toList();
+
+            return SizedBox(
+              height: MediaQuery.of(context).size.height * 0.65,
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(20, 8, 20, 12),
+                    child: Text(
+                      'School announcements',
+                      style: Theme.of(context).textTheme.titleLarge,
+                    ),
+                  ),
+                  Expanded(
+                    child: viewModel.isLoadingRecentAnnouncements &&
+                            announcements.isEmpty
+                        ? const Center(child: CircularProgressIndicator())
+                        : viewModel.recentAnnouncementsError != null &&
+                                announcements.isEmpty
+                            ? Center(
+                                child: Padding(
+                                  padding: const EdgeInsets.all(24),
+                                  child: Column(
+                                    mainAxisSize: MainAxisSize.min,
+                                    children: [
+                                      const Text(
+                                        'Unable to load announcements.',
+                                        textAlign: TextAlign.center,
+                                      ),
+                                      TextButton.icon(
+                                        onPressed: viewModel.loadRecentAnnouncements,
+                                        icon: const Icon(Icons.refresh),
+                                        label: const Text('Retry'),
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                              )
+                            : announcements.isEmpty
+                                ? const Center(
+                                    child: Text(
+                                      'No announcements for teachers right now.',
+                                    ),
+                                  )
+                                : ListView.separated(
+                                    itemCount: announcements.length,
+                                    separatorBuilder: (_, __) =>
+                                        const Divider(height: 1),
+                                    itemBuilder: (context, index) {
+                                      final announcement = announcements[index];
+                                      return ListTile(
+                                        leading: Icon(
+                                          announcement.isUrgent
+                                              ? Icons.priority_high
+                                              : Icons.campaign_outlined,
+                                          color: announcement.isUrgent
+                                              ? Theme.of(context).colorScheme.error
+                                              : Theme.of(context).colorScheme.primary,
+                                        ),
+                                        title: Text(announcement.title),
+                                        subtitle: Text(
+                                          '${announcement.authorName.isEmpty ? 'School Administration' : announcement.authorName} · ${announcement.timeAgo}',
+                                        ),
+                                        onTap: () {
+                                          showDialog<void>(
+                                            context: context,
+                                            builder: (dialogContext) => AlertDialog(
+                                              title: Text(announcement.title),
+                                              content: SingleChildScrollView(
+                                                child: Text(announcement.message),
+                                              ),
+                                              actions: [
+                                                TextButton(
+                                                  onPressed: () =>
+                                                      Navigator.pop(dialogContext),
+                                                  child: const Text('Close'),
+                                                ),
+                                              ],
+                                            ),
+                                          );
+                                        },
+                                      );
+                                    },
+                                  ),
+                  ),
+                ],
+              ),
+            );
+          },
+        ),
       ),
     );
   }
