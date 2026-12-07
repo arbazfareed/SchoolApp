@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import '../models/mark_record.dart';
 import '../models/student_marks_result.dart';
@@ -89,6 +90,145 @@ class MarksRepository {
         .map((snapshot) => TeacherMarksResult.fromDocuments(
               snapshot.docs.map((doc) => MapEntry(doc.id, doc.data())),
             ));
+  }
+
+  /// Streams assessments for the teacher's currently active class/course
+  /// assignments. Marks are stored per student, so matching records are
+  /// grouped into one dashboard item. Each marks query is scoped to one
+  /// active assignment so Firestore Rules can enforce class-level access.
+  Stream<List<Map<String, dynamic>>> watchRecentTeacherAssessments(
+    String teacherId, {
+    int documentLimit = 500,
+  }) {
+    final normalizedTeacherId = teacherId.trim();
+    if (normalizedTeacherId.isEmpty) {
+      throw ArgumentError('Teacher ID is required.');
+    }
+    if (documentLimit < 1 || documentLimit > 1000) {
+      throw ArgumentError('Document limit must be between 1 and 1000.');
+    }
+
+    final controller = StreamController<List<Map<String, dynamic>>>();
+    final assignments = _db
+        .collection('course_assignments')
+        .where('teacherId', isEqualTo: normalizedTeacherId)
+        .where('active', isEqualTo: true);
+    final subscriptions =
+        <StreamSubscription<QuerySnapshot<Map<String, dynamic>>>>[];
+    final documentsByAssignment = <String, List<QueryDocumentSnapshot<Map<String, dynamic>>>>{};
+    StreamSubscription<QuerySnapshot<Map<String, dynamic>>>? assignmentSubscription;
+
+    void emitRecent() {
+      final grouped = <String, Map<String, dynamic>>{};
+      for (final documents in documentsByAssignment.values) {
+        for (final document in documents) {
+          final data = document.data();
+          final courseId = data['courseId'];
+          final className = data['class'];
+          final section = data['section'];
+          final assessmentId = data['assessmentId'];
+          final title = data['assessmentTitle'];
+          final type = data['assessmentType'];
+          final createdAtValue = data['createdAt'];
+          final assessmentDateValue = data['date'];
+          if (courseId is! String ||
+              className is! String ||
+              section is! String ||
+              assessmentId is! String ||
+              title is! String ||
+              type is! String ||
+              createdAtValue is! Timestamp) {
+            continue;
+          }
+
+          final key = [courseId, className, section, assessmentId].join('|');
+          final existing = grouped[key];
+          if (existing == null) {
+            grouped[key] = {
+              'courseId': courseId,
+              'class': className,
+              'section': section,
+              'assessmentId': assessmentId,
+              'title': title,
+              'type': type,
+              'createdAt': createdAtValue.toDate(),
+              'assessmentDate': assessmentDateValue is Timestamp
+                  ? assessmentDateValue.toDate()
+                  : createdAtValue.toDate(),
+              'studentRecordCount': 1,
+            };
+          } else {
+            existing['studentRecordCount'] =
+                (existing['studentRecordCount'] as int) + 1;
+          }
+        }
+      }
+
+      final recent = grouped.values.toList()
+        ..sort((a, b) =>
+            (b['createdAt'] as DateTime).compareTo(a['createdAt'] as DateTime));
+      if (!controller.isClosed) {
+        controller.add(recent.take(3).toList(growable: false));
+      }
+    }
+
+    assignmentSubscription = assignments.snapshots().listen(
+      (snapshot) async {
+        await Future.wait(subscriptions.map((subscription) => subscription.cancel()));
+        subscriptions.clear();
+        documentsByAssignment.clear();
+
+        if (snapshot.docs.isEmpty) {
+          emitRecent();
+          return;
+        }
+
+        for (final assignment in snapshot.docs) {
+          final data = assignment.data();
+          final courseId = data['courseId'];
+          final className = data['class'];
+          final section = data['section'];
+          if (courseId is! String ||
+              className is! String ||
+              section is! String) {
+            continue;
+          }
+
+          final assignmentKey = assignment.id;
+          final query = _marks
+              .where('courseId', isEqualTo: courseId)
+              .where('class', isEqualTo: className)
+              .where('section', isEqualTo: section)
+              .orderBy('createdAt', descending: true)
+              .limit(documentLimit);
+
+          subscriptions.add(query.snapshots().listen(
+            (marksSnapshot) {
+              documentsByAssignment[assignmentKey] = marksSnapshot.docs;
+              emitRecent();
+            },
+            onError: (Object error, StackTrace stackTrace) {
+              if (!controller.isClosed) {
+                controller.addError(error, stackTrace);
+              }
+            },
+          ));
+        }
+
+        if (subscriptions.isEmpty) emitRecent();
+      },
+      onError: (Object error, StackTrace stackTrace) {
+        if (!controller.isClosed) {
+          controller.addError(error, stackTrace);
+        }
+      },
+    );
+
+    controller.onCancel = () async {
+      await assignmentSubscription?.cancel();
+      await Future.wait(subscriptions.map((subscription) => subscription.cancel()));
+    };
+    return controller.stream;
   }
 
   Future<void> saveAssessment({

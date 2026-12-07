@@ -1,40 +1,85 @@
-// lib/presentation/widgets/Teacher/recent_assignments_section.dart
 import 'package:flutter/material.dart';
+import 'package:school_system/data/repositories/marks_repository.dart';
 import 'package:school_system/presentation/widgets/common/shimmer_loader.dart';
 
-class RecentAssignmentsSection extends StatelessWidget {
+class RecentAssignmentsSection extends StatefulWidget {
   final bool isLoading;
+  final String? teacherId;
 
   const RecentAssignmentsSection({
     super.key,
     this.isLoading = false,
+    this.teacherId,
   });
+
+  @override
+  State<RecentAssignmentsSection> createState() =>
+      _RecentAssignmentsSectionState();
+}
+
+class _RecentAssignmentsSectionState extends State<RecentAssignmentsSection> {
+  final MarksRepository _repository = MarksRepository();
+  int _retryVersion = 0;
+
+  Stream<List<Map<String, dynamic>>>? get _assessmentsStream {
+    final teacherId = widget.teacherId?.trim();
+    if (teacherId == null || teacherId.isEmpty) return null;
+    return _repository.watchRecentTeacherAssessments(teacherId);
+  }
+
+  void _retry() {
+    setState(() => _retryVersion++);
+  }
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final assessmentsStream = _assessmentsStream;
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        // Section Title
-        if (isLoading)
-          const ShimmerLoader(width: 200, height: 24)
-        else
-          Text(
-            'Recent Assignments Due',
-            style: theme.textTheme.titleLarge?.copyWith(
-              fontWeight: FontWeight.bold,
-              color: theme.textTheme.titleLarge?.color,
-            ),
+        Text(
+          'Recent Assessments',
+          style: theme.textTheme.titleLarge?.copyWith(
+            fontWeight: FontWeight.bold,
           ),
+        ),
         const SizedBox(height: 12),
-
-        // Assignment Card
-        if (isLoading)
+        if (widget.isLoading)
           _buildShimmerAssignmentCard(theme)
+        else if (assessmentsStream == null)
+          _buildMessageCard(
+            theme,
+            'Teacher account information is not available.',
+          )
         else
-          _buildAssignmentCard(context, theme),
+          StreamBuilder<List<Map<String, dynamic>>>(
+            key: ValueKey(_retryVersion),
+            stream: assessmentsStream,
+            builder: (context, snapshot) {
+              if (snapshot.hasError) {
+                return _buildErrorCard(theme);
+              }
+              if (snapshot.connectionState == ConnectionState.waiting &&
+                  !snapshot.hasData) {
+                return _buildShimmerAssignmentCard(theme);
+              }
+              final assessments = snapshot.data ?? const [];
+              if (assessments.isEmpty) {
+                return _buildMessageCard(
+                  theme,
+                  'No assessments have been recorded yet.',
+                );
+              }
+              return Column(
+                children: assessments
+                    .map((assessment) =>
+                        _buildAssessmentCard(theme, assessment))
+                    .toList(growable: false),
+              );
+            },
+          ),
       ],
     );
   }
@@ -63,8 +108,8 @@ class RecentAssignmentsSection extends StatelessWidget {
           ),
           SizedBox(width: 16),
           ShimmerLoader(
-            width: 60,
-            height: 60,
+            width: 48,
+            height: 48,
             borderRadius: BorderRadius.all(Radius.circular(12)),
           ),
         ],
@@ -72,96 +117,112 @@ class RecentAssignmentsSection extends StatelessWidget {
     );
   }
 
-  Widget _buildAssignmentCard(BuildContext context, ThemeData theme) {
-    return GestureDetector(
-      onTap: () => _onAssignmentTap(context),
-      child: Container(
-        padding: const EdgeInsets.all(16),
-        decoration: BoxDecoration(
-          color: theme.cardColor,
-          borderRadius: BorderRadius.circular(12),
-          border: Border.all(color: theme.dividerColor),
-          boxShadow: [
-            BoxShadow(
-              color: Colors.black.withOpacity(0.05),
-              blurRadius: 4,
-              offset: const Offset(0, 2),
-            ),
-          ],
-        ),
-        child: Row(
-          children: [
-            // Assignment Details
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  // Due Status
-                  Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-                    decoration: BoxDecoration(
-                      color: theme.primaryColor.withOpacity(0.1),
-                      borderRadius: BorderRadius.circular(12),
-                    ),
-                    child: Text(
-                      'Due Today',
-                      style: TextStyle(
-                        fontSize: 12,
-                        fontWeight: FontWeight.bold,
-                        color: theme.primaryColor,
-                      ),
-                    ),
-                  ),
-                  const SizedBox(height: 8),
+  Widget _buildAssessmentCard(
+    ThemeData theme,
+    Map<String, dynamic> assessment,
+  ) {
+    final createdAt = assessment['createdAt'] as DateTime;
+    final className = assessment['class'] as String;
+    final section = assessment['section'] as String;
+    final type = assessment['type'] as String;
+    final count = assessment['studentRecordCount'] as int;
 
-                  // Assignment Title
-                  Text(
-                    'Math 101 - Chapter 3 Quiz',
-                    style: theme.textTheme.titleMedium?.copyWith(
-                      fontWeight: FontWeight.bold,
-                      color: theme.textTheme.titleMedium?.color,
-                    ),
-                  ),
-                  const SizedBox(height: 4),
-
-                  // Due Time
-                  Text(
-                    'Due by 11:59 PM',
-                    style: theme.textTheme.bodySmall?.copyWith(
-                      color: theme.textTheme.bodySmall?.color?.withOpacity(0.7),
-                    ),
-                  ),
-                ],
-              ),
+    return Container(
+      margin: const EdgeInsets.only(bottom: 10),
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        color: theme.cardColor,
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: theme.dividerColor),
+      ),
+      child: Row(
+        children: [
+          Container(
+            width: 48,
+            height: 48,
+            decoration: BoxDecoration(
+              color: theme.colorScheme.primary.withOpacity(0.10),
+              borderRadius: BorderRadius.circular(12),
             ),
-            const SizedBox(width: 16),
-
-            // Assignment Icon
-            Container(
-              width: 60,
-              height: 60,
-              decoration: BoxDecoration(
-                color: Colors.orange.withOpacity(0.1),
-                borderRadius: BorderRadius.circular(12),
-              ),
-              child: const Icon(
-                Icons.assignment_outlined,
-                color: Colors.orange,
-                size: 28,
-              ),
+            child: Icon(
+              Icons.assignment_outlined,
+              color: theme.colorScheme.primary,
             ),
-          ],
-        ),
+          ),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  (assessment['title'] as String).trim(),
+                  style: theme.textTheme.titleMedium
+                      ?.copyWith(fontWeight: FontWeight.w600),
+                ),
+                const SizedBox(height: 4),
+                Text(
+                  '$type • $className $section',
+                  style: theme.textTheme.bodySmall,
+                ),
+                const SizedBox(height: 4),
+                Text(
+                  '$count student record(s) • Added ${_formatDate(createdAt)}',
+                  style: theme.textTheme.bodySmall?.copyWith(
+                    color: theme.textTheme.bodySmall?.color?.withOpacity(0.7),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ],
       ),
     );
   }
 
-  void _onAssignmentTap(BuildContext context) {
-    ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(
-        content: Text('Opening assignment details'),
-        duration: Duration(seconds: 2),
+  Widget _buildMessageCard(ThemeData theme, String message) {
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        color: theme.cardColor,
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: theme.dividerColor),
+      ),
+      child: Text(message, style: theme.textTheme.bodyMedium),
+    );
+  }
+
+  Widget _buildErrorCard(ThemeData theme) {
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        color: theme.cardColor,
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: theme.colorScheme.error.withOpacity(0.4)),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          const Text('Could not load recent assessments.'),
+          const SizedBox(height: 8),
+          Align(
+            alignment: Alignment.centerLeft,
+            child: TextButton.icon(
+              onPressed: _retry,
+              icon: const Icon(Icons.refresh),
+              label: const Text('Retry'),
+            ),
+          ),
+        ],
       ),
     );
+  }
+
+  String _formatDate(DateTime value) {
+    final local = value.toLocal();
+    return '${local.day.toString().padLeft(2, '0')}/'
+        '${local.month.toString().padLeft(2, '0')}/'
+        '${local.year}';
   }
 }
