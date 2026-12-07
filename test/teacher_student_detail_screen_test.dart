@@ -79,6 +79,8 @@ void main() {
             record('2026-12-06', AttendanceStatus.absent),
             record('2026-12-05', AttendanceStatus.late),
             record('2026-12-04', AttendanceStatus.excused),
+            record('2026-11-30', AttendanceStatus.present),
+            record('2026-11-29', AttendanceStatus.absent),
           ];
         },
       ),
@@ -90,12 +92,17 @@ void main() {
     expect(loadedClass, 'Grade 8');
     expect(loadedSection, 'A');
     expect(find.text('Attendance history'), findsOneWidget);
-    expect(find.text('Present: 1'), findsOneWidget);
-    expect(find.text('Absent: 1'), findsOneWidget);
+    expect(find.text('Present: 2'), findsOneWidget);
+    expect(find.text('Absent: 2'), findsOneWidget);
     expect(find.text('Late: 1'), findsOneWidget);
     expect(find.text('Excused: 1'), findsOneWidget);
-    expect(find.text('Attendance rate: 66.7%'), findsOneWidget);
-    expect(find.text('2 attended out of 3 eligible days; 1 excused day excluded.'), findsOneWidget);
+    expect(find.text('Attendance rate: 60.0%'), findsOneWidget);
+    expect(find.text('3 attended out of 5 eligible days; 1 excused day excluded.'), findsOneWidget);
+    expect(find.text('Monthly attendance trend'), findsOneWidget);
+    expect(find.text('December 2026'), findsOneWidget);
+    expect(find.text('November 2026'), findsOneWidget);
+    expect(find.text('66.7% (2/3)'), findsOneWidget);
+    expect(find.text('50.0% (1/2)'), findsOneWidget);
     expect(find.text('07/12/2026'), findsOneWidget);
     expect(find.text('06/12/2026'), findsOneWidget);
     expect(find.text('Assessment results'), findsOneWidget);
