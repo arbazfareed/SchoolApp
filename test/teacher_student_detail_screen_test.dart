@@ -77,6 +77,8 @@ void main() {
           return [
             record('2026-12-07', AttendanceStatus.present),
             record('2026-12-06', AttendanceStatus.absent),
+            record('2026-12-05', AttendanceStatus.late),
+            record('2026-12-04', AttendanceStatus.excused),
           ];
         },
       ),
@@ -90,6 +92,10 @@ void main() {
     expect(find.text('Attendance history'), findsOneWidget);
     expect(find.text('Present: 1'), findsOneWidget);
     expect(find.text('Absent: 1'), findsOneWidget);
+    expect(find.text('Late: 1'), findsOneWidget);
+    expect(find.text('Excused: 1'), findsOneWidget);
+    expect(find.text('Attendance rate: 66.7%'), findsOneWidget);
+    expect(find.text('2 attended out of 3 eligible days; 1 excused days excluded.'), findsOneWidget);
     expect(find.text('07/12/2026'), findsOneWidget);
     expect(find.text('06/12/2026'), findsOneWidget);
     expect(find.text('Assessment results'), findsOneWidget);
