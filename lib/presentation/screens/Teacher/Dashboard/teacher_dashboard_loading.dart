@@ -1,6 +1,3 @@
-// lib/presentation/screens/Teacher/Dashboard/teacher_dashboard_loading.dart
-// (Replace the existing _onBottomNavTap method with this updated version)
-
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:school_system/presentation/screens/Teacher/Dashboard/Widget/announcements_section.dart';
@@ -8,6 +5,7 @@ import 'package:school_system/presentation/screens/Teacher/Dashboard/Widget/rece
 import 'package:school_system/presentation/screens/Teacher/Dashboard/Widget/teacher_bottom_navigation.dart';
 import 'package:school_system/presentation/screens/Teacher/Dashboard/Widget/teacher_header.dart';
 import 'package:school_system/presentation/screens/Teacher/Dashboard/Widget/upcoming_classes_section.dart';
+import 'package:school_system/presentation/viewmodels/announcement_viewmodel.dart';
 import 'package:school_system/presentation/viewmodels/auth_viewmodel.dart';
 import 'package:school_system/presentation/widgets/common/Setting/settings_screen.dart';
 import 'package:school_system/routes/app_routes.dart'; // Add this import
@@ -20,21 +18,7 @@ class TeacherDashboard extends StatefulWidget {
 }
 
 class _TeacherDashboardState extends State<TeacherDashboard> {
-  bool _isLoading = true;
   int _selectedIndex = 0;
-
-  @override
-  void initState() {
-    super.initState();
-    // Simulate loading time for shimmer effect
-    Future.delayed(const Duration(seconds: 2), () {
-      if (mounted) {
-        setState(() {
-          _isLoading = false;
-        });
-      }
-    });
-  }
 
   void _navigateToSettings(BuildContext context) {
     Navigator.push(
@@ -57,9 +41,6 @@ class _TeacherDashboardState extends State<TeacherDashboard> {
       ),
     );
   }
-
-  // lib/presentation/screens/Teacher/Dashboard/teacher_dashboard_loading.dart
-// Replace the existing _onBottomNavTap method with this fixed version
 
   void _onBottomNavTap(int index) {
     setState(() {
@@ -116,36 +97,41 @@ class _TeacherDashboardState extends State<TeacherDashboard> {
                 userAvatar: authVM.userData?.fullName ?? 'T',
                 onNotificationTap: () => _showNotifications(context),
                 onSettingsTap: () => _navigateToSettings(context),
-                isLoading: _isLoading,
               ),
 
               // Main Content
               Expanded(
-                child: SingleChildScrollView(
-                  padding: const EdgeInsets.all(16),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      // Teacher's live timetable shortcut
-                      TeacherTimetableShortcut(
-                        isLoading: _isLoading,
-                        onTap: () => Navigator.pushNamed(context, AppRoutes.teacherTimetable),
-                      ),
-                      const SizedBox(height: 24),
+                child: RefreshIndicator(
+                  onRefresh: () => context
+                      .read<AnnouncementViewModel>()
+                      .loadRecentAnnouncements(),
+                  child: SingleChildScrollView(
+                    physics: const AlwaysScrollableScrollPhysics(),
+                    padding: const EdgeInsets.all(16),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        // Teacher's live timetable shortcut
+                        TeacherTimetableShortcut(
+                          onTap: () => Navigator.pushNamed(
+                            context,
+                            AppRoutes.teacherTimetable,
+                          ),
+                        ),
+                        const SizedBox(height: 24),
 
-                      // Recent Assignments Section
-                      RecentAssignmentsSection(
-                        isLoading: _isLoading,
-                        teacherId: authVM.userData?.uid,
-                      ),
-                      const SizedBox(height: 24),
+                        // Recent assessment records for this teacher.
+                        RecentAssignmentsSection(
+                          teacherId: authVM.userData?.uid,
+                        ),
+                        const SizedBox(height: 24),
 
-                      // Announcements Section
-                      AnnouncementsSection(isLoading: _isLoading),
+                        const AnnouncementsSection(),
 
-                      // Add bottom padding for navigation bar
-                      const SizedBox(height: 80),
-                    ],
+                        // Add bottom padding for navigation bar.
+                        const SizedBox(height: 80),
+                      ],
+                    ),
                   ),
                 ),
               ),
