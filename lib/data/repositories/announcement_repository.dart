@@ -36,7 +36,9 @@ class AnnouncementRepository {
       return items;
     } catch (e) {
       print('AnnouncementRepository: load-all failed: $e');
-      return _cachedAnnouncements ?? [];
+      // Do not turn a failed Firestore read into a successful empty result.
+      // The ViewModel needs the exception to show an error and offer a retry.
+      rethrow;
     }
   }
 
