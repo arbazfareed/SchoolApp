@@ -99,6 +99,7 @@ class MarksRepository {
   Stream<List<Map<String, dynamic>>> watchRecentTeacherAssessments(
     String teacherId, {
     int documentLimit = 500,
+    int assessmentLimit = 3,
   }) {
     final normalizedTeacherId = teacherId.trim();
     if (normalizedTeacherId.isEmpty) {
@@ -106,6 +107,9 @@ class MarksRepository {
     }
     if (documentLimit < 1 || documentLimit > 1000) {
       throw ArgumentError('Document limit must be between 1 and 1000.');
+    }
+    if (assessmentLimit < 1 || assessmentLimit > 100) {
+      throw ArgumentError('Assessment limit must be between 1 and 100.');
     }
 
     final controller = StreamController<List<Map<String, dynamic>>>();
@@ -168,7 +172,7 @@ class MarksRepository {
         ..sort((a, b) =>
             (b['createdAt'] as DateTime).compareTo(a['createdAt'] as DateTime));
       if (!controller.isClosed) {
-        controller.add(recent.take(3).toList(growable: false));
+        controller.add(recent.take(assessmentLimit).toList(growable: false));
       }
     }
 
