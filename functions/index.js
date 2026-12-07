@@ -8,6 +8,7 @@ const {
   updateTeacherProfileHandler,
   setTeacherAccountDisabledHandler,
 } = require("./src/teacher_management");
+const { reconcileSchedulesForAssignment } = require("./src/schedule_reconciliation");
 const {
   reconcileInvalidAssignments,
   shouldReconcileCourse,
@@ -79,5 +80,22 @@ exports.reconcileTeacherDeactivation = onDocumentUpdated(
     return reconcileInvalidAssignments({
       firestore, kind: "teacher", documentId: event.params.userId,
     });
+  },
+);
+
+
+// Close obsolete timetable periods whenever their canonical assignment is
+// deactivated or reassigned. The event snapshot is authoritative for this
+// transition, so a rapid later reactivation cannot preserve the old teacher's
+// periods.
+exports.reconcileAssignmentTimetable = onDocumentUpdated(
+  { document: "course_assignments/{assignmentId}", region: "us-central1", retry: true },
+  async (event) => {
+    const before = event.data.before.data();
+    const after = event.data.after.data();
+    const becameInactive = before.active === true && after.active !== true;
+    const teacherChanged = before.teacherId !== after.teacherId;
+    if (!becameInactive && !teacherChanged) return null;
+    return reconcileSchedulesForAssignment({ firestore, assignment: after });
   },
 );
