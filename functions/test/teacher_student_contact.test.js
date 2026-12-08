@@ -1,6 +1,6 @@
 const test = require("node:test");
 const assert = require("node:assert/strict");
-const { getAssignedStudentParentContactHandler } = require("../src/teacher_student_contact");
+const { getAssignedStudentContactPhoneHandler } = require("../src/teacher_student_contact");
 
 function harness({
   teacher = { role: "teacher", accountDisabled: false },
@@ -47,7 +47,7 @@ function harness({
   };
   return {
     reads,
-    handler: getAssignedStudentParentContactHandler({ firestore }),
+    handler: getAssignedStudentContactPhoneHandler({ firestore }),
   };
 }
 
