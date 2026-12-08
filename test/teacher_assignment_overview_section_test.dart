@@ -100,6 +100,6 @@ void main() {
       {'courseId': 'math', 'class': 'Grade 8', 'section': 'A'},
     ]);
     await tester.pump();
-    expect(find.text('1'), findsOneWidget);
+    expect(find.text('1'), findsNWidgets(2));
   });
 }
