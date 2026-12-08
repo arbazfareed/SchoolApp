@@ -12,12 +12,12 @@ class StudentInfoSections extends StatelessWidget {
   final Stream<List<MarkRecord>>? assessmentMarksStream;
   final int marksRevision;
   final VoidCallback onRetryAssessmentMarks;
-  final String? parentPhone;
-  final bool parentContactLoading;
-  final String? parentContactError;
-  final VoidCallback onRetryParentContact;
-  final VoidCallback onCallParent;
-  final VoidCallback onMessageParent;
+  final String? contactPhone;
+  final bool contactPhoneLoading;
+  final String? contactPhoneError;
+  final VoidCallback onRetryContactPhone;
+  final VoidCallback onCallContact;
+  final VoidCallback onMessageContact;
 
   const StudentInfoSections({
     super.key,
@@ -30,12 +30,12 @@ class StudentInfoSections extends StatelessWidget {
     this.assessmentMarksStream,
     this.marksRevision = 0,
     this.onRetryAssessmentMarks = _noOp,
-    this.parentPhone,
-    this.parentContactLoading = false,
-    this.parentContactError,
-    this.onRetryParentContact = _noOp,
-    this.onCallParent = _noOp,
-    this.onMessageParent = _noOp,
+    this.contactPhone,
+    this.contactPhoneLoading = false,
+    this.contactPhoneError,
+    this.onRetryContactPhone = _noOp,
+    this.onCallContact = _noOp,
+    this.onMessageContact = _noOp,
   });
 
   static void _noOp() {}
@@ -95,36 +95,36 @@ class StudentInfoSections extends StatelessWidget {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Text(
-              'Parent contact',
+              'Saved contact',
               style: theme.textTheme.titleMedium
                   ?.copyWith(fontWeight: FontWeight.bold),
             ),
             const SizedBox(height: 10),
-            if (parentContactLoading)
+            if (contactPhoneLoading)
               const Center(
                 child: Padding(
                   padding: EdgeInsets.all(12),
                   child: CircularProgressIndicator(),
                 ),
               )
-            else if (parentContactError != null)
+            else if (contactPhoneError != null)
               Row(
                 children: [
                   Expanded(
                     child: Text(
-                      parentContactError!,
+                      contactPhoneError!,
                       style: TextStyle(color: theme.colorScheme.error),
                     ),
                   ),
                   TextButton.icon(
-                    onPressed: onRetryParentContact,
+                    onPressed: onRetryContactPhone,
                     icon: const Icon(Icons.refresh),
                     label: const Text('Retry'),
                   ),
                 ],
               )
-            else if (parentPhone == null || parentPhone!.trim().isEmpty)
-              const Text('No parent phone number is recorded for this student.')
+            else if (contactPhone == null || contactPhone!.trim().isEmpty)
+              const Text('No contact phone number is recorded for this student.')
             else ...[
               Row(
                 children: [
@@ -132,7 +132,7 @@ class StudentInfoSections extends StatelessWidget {
                   const SizedBox(width: 10),
                   Expanded(
                     child: SelectableText(
-                      parentPhone!,
+                      contactPhone!,
                       style: theme.textTheme.bodyLarge,
                     ),
                   ),
@@ -143,15 +143,15 @@ class StudentInfoSections extends StatelessWidget {
                 children: [
                   Expanded(
                     child: OutlinedButton.icon(
-                      onPressed: onCallParent,
+                      onPressed: onCallContact,
                       icon: const Icon(Icons.call),
-                      label: const Text('Call parent'),
+                      label: const Text('Call contact'),
                     ),
                   ),
                   const SizedBox(width: 12),
                   Expanded(
                     child: FilledButton.icon(
-                      onPressed: onMessageParent,
+                      onPressed: onMessageContact,
                       icon: const Icon(Icons.message),
                       label: const Text('Message'),
                     ),
