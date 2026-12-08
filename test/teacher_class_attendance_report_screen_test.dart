@@ -69,6 +69,8 @@ void main() {
     expect(find.text('Absent: 2'), findsOneWidget);
     expect(find.text('Late: 1'), findsOneWidget);
     expect(find.text('Excused: 2'), findsOneWidget);
+    await tester.ensureVisible(find.text('Student ID: student-1'));
+    await tester.pumpAndSettle();
     expect(find.text('Student ID: student-1'), findsOneWidget);
     expect(find.text('Student attendance summary'), findsOneWidget);
     expect(find.text('50.0%'), findsOneWidget);
