@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:school_system/presentation/screens/Teacher/Dashboard/Widget/announcements_section.dart';
+import 'package:school_system/presentation/screens/Teacher/Dashboard/Widget/teacher_assignment_overview_section.dart';
 import 'package:school_system/presentation/screens/Teacher/Dashboard/Widget/recent_assignments_section.dart';
 import 'package:school_system/presentation/screens/Teacher/Dashboard/Widget/teacher_bottom_navigation.dart';
 import 'package:school_system/presentation/screens/Teacher/Dashboard/Widget/teacher_header.dart';
@@ -251,6 +252,12 @@ class _TeacherDashboardState extends State<TeacherDashboard> {
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
+                        // Live counts derived from this teacher's active assignments.
+                        TeacherAssignmentOverviewSection(
+                          teacherId: authVM.userData?.uid,
+                        ),
+                        const SizedBox(height: 24),
+
                         // Teacher's live timetable shortcut
                         TeacherTimetableShortcut(
                           onTap: () => Navigator.pushNamed(
