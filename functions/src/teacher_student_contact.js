@@ -8,7 +8,7 @@ function requiredId(value, field) {
   return value.trim();
 }
 
-function getAssignedStudentParentContactHandler({ firestore }) {
+function getAssignedStudentContactPhoneHandler({ firestore }) {
   return async (request) => {
     const teacherId = request.auth && request.auth.uid;
     if (!teacherId) {
@@ -68,4 +68,4 @@ function getAssignedStudentParentContactHandler({ firestore }) {
   };
 }
 
-module.exports = { getAssignedStudentParentContactHandler };
+module.exports = { getAssignedStudentContactPhoneHandler };
