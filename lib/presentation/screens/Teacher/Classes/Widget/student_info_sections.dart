@@ -86,7 +86,7 @@ class StudentInfoSections extends StatelessWidget {
     );
   }
 
-  Widget _parentContactCard(BuildContext context) {
+  Widget _savedContactCard(BuildContext context) {
     final theme = Theme.of(context);
     return Card(
       child: Padding(
