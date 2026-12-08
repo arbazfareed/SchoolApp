@@ -375,6 +375,7 @@ class _TeacherClassAttendanceReportScreenState
         return Icons.event_busy_outlined;
     }
   }
+}
 
 class _StudentAttendanceSummary {
   final String studentId;
@@ -393,5 +394,4 @@ class _StudentAttendanceSummary {
   int get eligibleDays => attendedDays + absent;
   double get attendanceRate =>
       eligibleDays == 0 ? 0 : attendedDays * 100 / eligibleDays;
-}
 }
