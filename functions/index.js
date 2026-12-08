@@ -46,6 +46,12 @@ exports.setTeacherAccountDisabled = onCall(
 );
 
 
+exports.getAssignedStudentContactPhone = onCall(
+  { region: "us-central1" },
+  getAssignedStudentContactPhoneHandler({ firestore }),
+);
+
+
 // Keep current teaching assignments and active enrollments consistent when
 // an administrator deactivates a course/class/section or disables a teacher.
 exports.reconcileCourseDeactivation = onDocumentUpdated(
