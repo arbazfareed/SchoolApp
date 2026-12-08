@@ -99,9 +99,16 @@ void main() {
 
     expect(find.text('2 assessment(s) • 3 student result(s)'), findsOneWidget);
     expect(find.text('Class average'), findsOneWidget);
-    expect(find.text('80.0%'), findsOneWidget);
-    expect(find.text('Fractions Quiz'), findsOneWidget);
-    expect(find.text('Term Exam'), findsOneWidget);
+    expect(find.text('80.0%'), findsNWidgets(2));
+    expect(find.text('Student performance summary'), findsOneWidget);
+    expect(find.text('student-1'), findsOneWidget);
+    expect(find.text('student-2'), findsOneWidget);
+    expect(find.text('student-3'), findsOneWidget);
+    expect(find.text('90.0%'), findsOneWidget);
+    expect(find.text('70.0%'), findsOneWidget);
+    expect(find.text('1 assessment result(s)'), findsNWidgets(3));
+    // Assessment cards are below the new per-student summary in a lazy ListView.
+    // Scroll them into the widget tree before asserting their titles.
     expect(requestedCourse, 'math');
     expect(requestedClass, 'Grade 6');
     expect(requestedSection, 'A');
@@ -109,7 +116,34 @@ void main() {
     expect(requestedEnd, isNotNull);
     expect(requestedEnd!.difference(requestedStart!).inDays, 29);
 
+    final reportList = find.byType(Scrollable).last;
+    await tester.scrollUntilVisible(
+      find.text('Fractions Quiz'),
+      250,
+      scrollable: reportList,
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('Fractions Quiz'), findsOneWidget);
+    await tester.scrollUntilVisible(
+      find.text('Term Exam'),
+      200,
+      scrollable: reportList,
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('Term Exam'), findsOneWidget);
+    await tester.scrollUntilVisible(
+      find.text('Fractions Quiz'),
+      200,
+      scrollable: reportList,
+    );
+    await tester.pumpAndSettle();
     await tester.tap(find.text('Fractions Quiz'));
+    await tester.pumpAndSettle();
+    await tester.scrollUntilVisible(
+      find.text('Student ID: student-1'),
+      200,
+      scrollable: reportList,
+    );
     await tester.pumpAndSettle();
     expect(find.text('Student ID: student-1'), findsOneWidget);
     expect(find.text('Student ID: student-2'), findsOneWidget);
