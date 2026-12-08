@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:school_system/data/models/mark_record.dart';
 import 'package:school_system/data/repositories/marks_repository.dart';
+import 'package:school_system/data/utils/csv_encoder.dart';
+import 'package:school_system/data/utils/csv_exporter.dart';
 
 typedef TeacherClassAssessmentReportLoader = Future<List<MarkRecord>> Function({
   required String courseId,
@@ -156,6 +158,35 @@ class _TeacherClassAssessmentReportScreenState
       : _records.fold<double>(0, (sum, record) => sum + record.percentage) /
           _records.length;
 
+  String get _csv => encodeCsvRows([
+        ['Assessment ID', 'Assessment Title', 'Assessment Type', 'Date', 'Student ID', 'Score', 'Maximum Score', 'Percentage'],
+        ..._records.map((record) => [
+              record.assessmentId,
+              record.assessmentTitle,
+              record.assessmentType,
+              _dateLabel(record.date),
+              record.studentId,
+              record.score,
+              record.maxScore,
+              record.percentage.toStringAsFixed(2),
+            ]),
+      ]);
+
+  Future<void> _shareCsv() async {
+    try {
+      await shareCsvFile(
+        csv: _csv,
+        fileName: 'class_assessments_${_start.year}${_start.month.toString().padLeft(2, '0')}${_start.day.toString().padLeft(2, '0')}_${_end.year}${_end.month.toString().padLeft(2, '0')}${_end.day.toString().padLeft(2, '0')}.csv',
+        subject: 'Class assessment report • $_className $_section',
+      );
+    } catch (error) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Could not export CSV: $error')),
+      );
+    }
+  }
+
   @override
   void dispose() {
     _requestRevision++;
@@ -171,6 +202,11 @@ class _TeacherClassAssessmentReportScreenState
       appBar: AppBar(
         title: Text('Assessment Report • $_className $_section'),
         actions: [
+          IconButton(
+            tooltip: 'Export CSV',
+            onPressed: _loading || _records.isEmpty ? null : _shareCsv,
+            icon: const Icon(Icons.share),
+          ),
           IconButton(
             tooltip: 'Refresh report',
             onPressed: _loading ? null : _loadReport,

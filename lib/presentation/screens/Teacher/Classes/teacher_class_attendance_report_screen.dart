@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:school_system/data/models/attendance_record.dart';
 import 'package:school_system/data/repositories/attendance_repository.dart';
+import 'package:school_system/data/utils/csv_encoder.dart';
+import 'package:school_system/data/utils/csv_exporter.dart';
 
 typedef TeacherClassAttendanceReportLoader = Future<List<AttendanceRecord>> Function({
   required String className,
@@ -146,6 +148,35 @@ class _TeacherClassAttendanceReportScreenState
       '${date.day.toString().padLeft(2, '0')}/'
       '${date.month.toString().padLeft(2, '0')}/${date.year}';
 
+  String get _csv => encodeCsvRows([
+        ['Student ID', 'Course ID', 'Class', 'Section', 'Date', 'Status', 'Marked By', 'Note'],
+        ..._records.map((record) => [
+              record.studentId,
+              record.courseId,
+              record.className,
+              record.section,
+              record.dateKey,
+              record.status.name,
+              record.markedBy,
+              record.note,
+            ]),
+      ]);
+
+  Future<void> _shareCsv() async {
+    try {
+      await shareCsvFile(
+        csv: _csv,
+        fileName: 'class_attendance_${_start.year}${_start.month.toString().padLeft(2, '0')}${_start.day.toString().padLeft(2, '0')}_${_end.year}${_end.month.toString().padLeft(2, '0')}${_end.day.toString().padLeft(2, '0')}.csv',
+        subject: 'Class attendance report • $_className $_section',
+      );
+    } catch (error) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Could not export CSV: $error')),
+      );
+    }
+  }
+
   @override
   void dispose() {
     _requestRevision++;
@@ -159,6 +190,11 @@ class _TeacherClassAttendanceReportScreenState
       appBar: AppBar(
         title: Text('Attendance Report • $_className $_section'),
         actions: [
+          IconButton(
+            tooltip: 'Export CSV',
+            onPressed: _loading || _records.isEmpty ? null : _shareCsv,
+            icon: const Icon(Icons.share),
+          ),
           IconButton(
             tooltip: 'Refresh report',
             onPressed: _loading ? null : _loadReport,
