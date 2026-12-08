@@ -22,6 +22,8 @@ void main() {
     required Map<String, dynamic> classData,
     required TeacherAttendanceRosterStreamFactory streamFactory,
     required TeacherAttendanceLoader attendanceLoader,
+    TeacherAttendanceSaver? attendanceSaver,
+    String? teacherId,
   }) =>
       MaterialApp(
         theme: AppTheme.lightTheme,
@@ -29,6 +31,8 @@ void main() {
           classData: classData,
           rosterStreamFactory: streamFactory,
           existingAttendanceLoader: attendanceLoader,
+          attendanceSaver: attendanceSaver,
+          teacherId: teacherId,
         ),
       );
 
@@ -159,6 +163,78 @@ void main() {
     expect(find.text('Amina Khan'), findsOneWidget);
     expect(find.text('Bilal Ahmed'), findsOneWidget);
     expect(find.text('Sara Ali'), findsOneWidget);
+
+    await roster.close();
+  });
+
+  testWidgets('loads existing note and saves edited per-student reason',
+      (tester) async {
+    final roster = StreamController<List<Map<String, dynamic>>>.broadcast(
+      sync: true,
+    );
+    Stream<List<Map<String, dynamic>>> factory(
+      String courseId,
+      String className,
+      String section,
+    ) => roster.stream;
+
+    final dateKey = AttendanceRecord.dateKeyFor(DateTime.now());
+    Future<List<AttendanceRecord>> existing(
+      String courseId,
+      String className,
+      String section,
+      String requestedDate,
+    ) async => [
+      AttendanceRecord(
+        studentId: 'student-note',
+        courseId: courseId,
+        className: className,
+        section: section,
+        dateKey: requestedDate,
+        status: AttendanceStatus.absent,
+        markedBy: 'teacher-1',
+        createdAt: DateTime(2026, 1, 1),
+        updatedAt: DateTime(2026, 1, 1),
+        note: 'Parent reported illness',
+      ),
+    ];
+
+    List<AttendanceRecord>? savedRecords;
+    Future<void> save(List<AttendanceRecord> records) async {
+      savedRecords = records;
+    }
+
+    await tester.pumpWidget(app(
+      classData: classA,
+      streamFactory: factory,
+      attendanceLoader: existing,
+      attendanceSaver: save,
+      teacherId: 'teacher-1',
+    ));
+    roster.add([
+      {
+        'studentId': 'student-note',
+        'studentName': 'Amina Khan',
+        'rollNumber': '06-01',
+      },
+    ]);
+    await tester.pumpAndSettle();
+
+    final noteField = find.byType(TextField).last;
+    expect(
+      (tester.widget<TextField>(noteField).controller!).text,
+      'Parent reported illness',
+    );
+    await tester.enterText(noteField, 'Parent confirmed fever');
+    await tester.tap(find.text('Save Attendance'));
+    await tester.pumpAndSettle();
+
+    expect(savedRecords, isNotNull);
+    expect(savedRecords, hasLength(1));
+    expect(savedRecords!.single.studentId, 'student-note');
+    expect(savedRecords!.single.note, 'Parent confirmed fever');
+    expect(savedRecords!.single.status, AttendanceStatus.absent);
+    expect(dateKey, isNotEmpty);
 
     await roster.close();
   });
