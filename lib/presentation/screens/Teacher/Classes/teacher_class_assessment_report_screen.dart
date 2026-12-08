@@ -158,6 +158,18 @@ class _TeacherClassAssessmentReportScreenState
       : _records.fold<double>(0, (sum, record) => sum + record.percentage) /
           _records.length;
 
+  List<_StudentAssessmentSummary> get _studentSummaries {
+    final grouped = <String, List<MarkRecord>>{};
+    for (final record in _records) {
+      grouped.putIfAbsent(record.studentId, () => <MarkRecord>[]).add(record);
+    }
+    final summaries = grouped.entries
+        .map((entry) => _StudentAssessmentSummary(entry.key, entry.value))
+        .toList()
+      ..sort((a, b) => a.studentId.compareTo(b.studentId));
+    return summaries;
+  }
+
   String get _csv => encodeCsvRows([
         ['Assessment ID', 'Assessment Title', 'Assessment Type', 'Date', 'Student ID', 'Score', 'Maximum Score', 'Percentage'],
         ..._records.map((record) => [
@@ -299,6 +311,38 @@ class _TeacherClassAssessmentReportScreenState
                                   ),
                                 ),
                               ),
+                              const SizedBox(height: 16),
+                              Text(
+                                'Student performance summary',
+                                style: theme.textTheme.titleMedium?.copyWith(
+                                  fontWeight: FontWeight.bold,
+                                ),
+                              ),
+                              const SizedBox(height: 8),
+                              ..._studentSummaries.map((summary) => Card(
+                                    margin: const EdgeInsets.only(bottom: 8),
+                                    child: ListTile(
+                                      title: Text(summary.studentId),
+                                      subtitle: Text(
+                                        '${summary.resultCount} assessment result(s)',
+                                      ),
+                                      trailing: Column(
+                                        mainAxisAlignment: MainAxisAlignment.center,
+                                        crossAxisAlignment: CrossAxisAlignment.end,
+                                        children: [
+                                          Text(
+                                            '${summary.averagePercentage.toStringAsFixed(1)}%',
+                                            style: theme.textTheme.titleMedium
+                                                ?.copyWith(fontWeight: FontWeight.bold),
+                                          ),
+                                          const Text(
+                                            'average result',
+                                            style: TextStyle(fontSize: 10),
+                                          ),
+                                        ],
+                                      ),
+                                    ),
+                                  )),
                               const SizedBox(height: 8),
                               ...assessments.map((entry) {
                                 final records = entry.value;
@@ -353,4 +397,18 @@ class _TeacherClassAssessmentReportScreenState
       ),
     );
   }
+}
+
+class _StudentAssessmentSummary {
+  final String studentId;
+  final List<MarkRecord> records;
+
+  const _StudentAssessmentSummary(this.studentId, this.records);
+
+  int get resultCount => records.length;
+
+  double get averagePercentage => records.fold<double>(
+        0,
+        (sum, record) => sum + record.percentage,
+      ) / records.length;
 }
