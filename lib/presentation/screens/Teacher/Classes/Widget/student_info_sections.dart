@@ -139,6 +139,8 @@ class StudentInfoSections extends StatelessWidget {
                   if (marks.isEmpty) {
                     return const Text('No assessment results are recorded for this student in this class yet.');
                   }
+                  final recentMarks = [...marks]
+                    ..sort((a, b) => b.date.compareTo(a.date));
                   final average = marks.fold<double>(
                         0,
                         (sum, mark) => sum + mark.percentage,
@@ -150,8 +152,63 @@ class StudentInfoSections extends StatelessWidget {
                       Chip(
                         label: Text('Average: ${average.toStringAsFixed(1)}%'),
                       ),
+                      const SizedBox(height: 12),
+                      Text(
+                        'Assessment performance trend',
+                        style: theme.textTheme.titleSmall
+                            ?.copyWith(fontWeight: FontWeight.bold),
+                      ),
                       const SizedBox(height: 8),
-                      ...marks.take(10).map((mark) => ListTile(
+                      ...recentMarks.take(6).map((mark) => Padding(
+                            padding: const EdgeInsets.symmetric(vertical: 6),
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Row(
+                                  children: [
+                                    Expanded(
+                                      child: Text(
+                                        mark.assessmentTitle,
+                                        maxLines: 1,
+                                        overflow: TextOverflow.ellipsis,
+                                        style: theme.textTheme.bodyMedium
+                                            ?.copyWith(fontWeight: FontWeight.w600),
+                                      ),
+                                    ),
+                                    const SizedBox(width: 12),
+                                    Text(
+                                      '${mark.percentage.toStringAsFixed(1)}%',
+                                      style: theme.textTheme.labelLarge
+                                          ?.copyWith(fontWeight: FontWeight.bold),
+                                    ),
+                                  ],
+                                ),
+                                const SizedBox(height: 4),
+                                ClipRRect(
+                                  borderRadius: BorderRadius.circular(5),
+                                  child: LinearProgressIndicator(
+                                    value: mark.percentage / 100,
+                                    minHeight: 7,
+                                    backgroundColor:
+                                        theme.colorScheme.surfaceContainerHighest,
+                                  ),
+                                ),
+                                const SizedBox(height: 2),
+                                Text(
+                                  '${mark.assessmentType} • ${_formatMarkDate(mark.date)}',
+                                  style: theme.textTheme.bodySmall,
+                                ),
+                              ],
+                            ),
+                          )),
+                      if (recentMarks.length > 6)
+                        Text(
+                          'Showing the 6 most recent assessments.',
+                          style: theme.textTheme.bodySmall,
+                        ),
+                      const SizedBox(height: 8),
+                      const Divider(),
+                      ...recentMarks.take(10).map((mark) => ListTile(
                             dense: true,
                             contentPadding: EdgeInsets.zero,
                             title: Text(mark.assessmentTitle),
@@ -172,8 +229,8 @@ class StudentInfoSections extends StatelessWidget {
                               ],
                             ),
                           )),
-                      if (marks.length > 10)
-                        Text('Showing the 10 most recent of ${marks.length} results.',
+                      if (recentMarks.length > 10)
+                        Text('Showing the 10 most recent of ${recentMarks.length} results.',
                             style: theme.textTheme.bodySmall),
                     ],
                   );
