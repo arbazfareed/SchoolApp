@@ -69,13 +69,30 @@ void main() {
     expect(find.text('Absent: 2'), findsOneWidget);
     expect(find.text('Late: 1'), findsOneWidget);
     expect(find.text('Excused: 2'), findsOneWidget);
-    await tester.ensureVisible(find.text('Student ID: student-1'));
-    await tester.pumpAndSettle();
-    expect(find.text('Student ID: student-1'), findsOneWidget);
+
+    // The student summary is rendered before the detailed records. Verify it
+    // while it is in the viewport, before scrolling to lazily built record rows.
     expect(find.text('Student attendance summary'), findsOneWidget);
+    expect(find.text('student-1'), findsOneWidget);
     expect(find.text('50.0%'), findsOneWidget);
     expect(find.textContaining('Present: 1 • Late: 0 • Absent: 1 • Excused: 1'), findsOneWidget);
-    await tester.ensureVisible(find.text('Student ID: student-4'));
+
+    // ListView builds off-screen record rows lazily, so scroll until the
+    // matching rows exist instead of calling ensureVisible on an unbuilt row.
+    final reportList = find.byType(Scrollable).last;
+    await tester.scrollUntilVisible(
+      find.text('Student ID: student-1'),
+      250,
+      scrollable: reportList,
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('Student ID: student-1'), findsNWidgets(3));
+
+    await tester.scrollUntilVisible(
+      find.text('Student ID: student-4'),
+      250,
+      scrollable: reportList,
+    );
     await tester.pumpAndSettle();
     expect(find.text('Student ID: student-4'), findsOneWidget);
     expect(requestedCourse, 'math');
