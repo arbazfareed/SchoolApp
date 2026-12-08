@@ -9,7 +9,7 @@ const {
   setTeacherAccountDisabledHandler,
 } = require("./src/teacher_management");
 const { reconcileSchedulesForAssignment } = require("./src/schedule_reconciliation");
-const { getAssignedStudentParentContactHandler } = require("./src/teacher_student_contact");
+const { getAssignedStudentContactPhoneHandler } = require("./src/teacher_student_contact");
 const {
   reconcileInvalidAssignments,
   shouldReconcileCourse,
