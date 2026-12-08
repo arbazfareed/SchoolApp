@@ -58,16 +58,21 @@ void main() {
         record(studentId: 'student-2', dateKey: '2026-12-06', status: AttendanceStatus.absent),
         record(studentId: 'student-3', dateKey: '2026-12-05', status: AttendanceStatus.late),
         record(studentId: 'student-4', dateKey: '2026-12-04', status: AttendanceStatus.excused),
+        record(studentId: 'student-1', dateKey: '2026-12-03', status: AttendanceStatus.absent),
+        record(studentId: 'student-1', dateKey: '2026-12-02', status: AttendanceStatus.excused),
       ];
     }));
     await tester.pumpAndSettle();
 
-    expect(find.text('4 attendance record(s)'), findsOneWidget);
+    expect(find.text('6 attendance record(s)'), findsOneWidget);
     expect(find.text('Present: 1'), findsOneWidget);
-    expect(find.text('Absent: 1'), findsOneWidget);
+    expect(find.text('Absent: 2'), findsOneWidget);
     expect(find.text('Late: 1'), findsOneWidget);
-    expect(find.text('Excused: 1'), findsOneWidget);
+    expect(find.text('Excused: 2'), findsOneWidget);
     expect(find.text('Student ID: student-1'), findsOneWidget);
+    expect(find.text('Student attendance summary'), findsOneWidget);
+    expect(find.text('50.0%'), findsOneWidget);
+    expect(find.textContaining('Present: 1 • Late: 0 • Absent: 1 • Excused: 1'), findsOneWidget);
     await tester.ensureVisible(find.text('Student ID: student-4'));
     await tester.pumpAndSettle();
     expect(find.text('Student ID: student-4'), findsOneWidget);
