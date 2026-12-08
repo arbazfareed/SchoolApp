@@ -98,7 +98,8 @@ class _TeacherTodayScheduleSectionState extends State<TeacherTodayScheduleSectio
                   children: [
                     for (var i = 0; i < periods.length; i++)
                       _periodTile(theme, periods[i], i == nextIndex && minuteNow >= periods[i].startMinute,
-                          i == nextIndex && minuteNow < periods[i].startMinute),
+                          i == nextIndex && minuteNow < periods[i].startMinute,
+                          minuteNow >= periods[i].endMinute),
                   ],
                 ),
               );
@@ -108,8 +109,8 @@ class _TeacherTodayScheduleSectionState extends State<TeacherTodayScheduleSectio
     );
   }
 
-  Widget _periodTile(ThemeData theme, ClassSchedule period, bool inProgress, bool upcoming) {
-    final status = inProgress ? 'In progress' : upcoming ? 'Next' : 'Scheduled';
+  Widget _periodTile(ThemeData theme, ClassSchedule period, bool inProgress, bool upcoming, bool completed) {
+    final status = inProgress ? 'In progress' : upcoming ? 'Next' : completed ? 'Completed' : 'Scheduled';
     return ListTile(
       leading: CircleAvatar(child: Icon(inProgress ? Icons.play_arrow : Icons.schedule_outlined)),
       title: Text(period.courseName.isEmpty ? period.courseId : period.courseName),
