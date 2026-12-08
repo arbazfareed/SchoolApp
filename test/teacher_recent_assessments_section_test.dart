@@ -147,4 +147,50 @@ void main() {
     await tester.pump();
     expect(find.text('Teacher Two Quiz'), findsOneWidget);
   });
+  testWidgets('rebinds the assessment stream when dashboard refreshes',
+      (tester) async {
+    final first = createController();
+    final second = createController();
+    var refreshRevision = 0;
+    var calls = 0;
+
+    await tester.pumpWidget(MaterialApp(
+      theme: AppTheme.lightTheme,
+      home: StatefulBuilder(
+        builder: (context, setParentState) => Scaffold(
+          body: Column(
+            children: [
+              TextButton(
+                key: const Key('refresh-assessments'),
+                onPressed: () => setParentState(() => refreshRevision++),
+                child: const Text('Refresh assessments'),
+              ),
+              RecentAssignmentsSection(
+                teacherId: 'teacher-1',
+                refreshRevision: refreshRevision,
+                assessmentsStreamFactory: (_) =>
+                    ++calls == 1 ? first.stream : second.stream,
+              ),
+            ],
+          ),
+        ),
+      ),
+    ));
+    await tester.pump();
+    expect(calls, 1);
+
+    first.add([assessment('Old Snapshot Quiz')]);
+    await tester.pump();
+    expect(find.text('Old Snapshot Quiz'), findsOneWidget);
+
+    await tester.tap(find.byKey(const Key('refresh-assessments')));
+    await tester.pump();
+    expect(calls, 2);
+    expect(find.text('Old Snapshot Quiz'), findsNothing);
+
+    second.add([assessment('Refreshed Quiz')]);
+    await tester.pump();
+    expect(find.text('Refreshed Quiz'), findsOneWidget);
+  });
+
 }
