@@ -68,6 +68,8 @@ void main() {
     expect(find.text('Late: 1'), findsOneWidget);
     expect(find.text('Excused: 1'), findsOneWidget);
     expect(find.text('Student ID: student-1'), findsOneWidget);
+    await tester.ensureVisible(find.text('Student ID: student-4'));
+    await tester.pumpAndSettle();
     expect(find.text('Student ID: student-4'), findsOneWidget);
     expect(requestedCourse, 'math');
     expect(requestedStart, isNotNull);
