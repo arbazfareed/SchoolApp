@@ -80,7 +80,7 @@ class StudentInfoSections extends StatelessWidget {
           const SizedBox(height: 12),
           _assessmentCard(context),
           const SizedBox(height: 12),
-          _parentContactCard(context),
+          _savedContactCard(context),
         ],
       ),
     );
