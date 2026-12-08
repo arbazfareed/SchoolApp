@@ -1,0 +1,196 @@
+import 'package:flutter/material.dart';
+import 'package:school_system/data/repositories/course_repository.dart';
+import 'package:school_system/presentation/widgets/common/shimmer_loader.dart';
+
+typedef TeacherAssignmentOverviewStreamFactory = Stream<List<Map<String, dynamic>>> Function(
+  String teacherId,
+);
+
+/// Live, teacher-scoped summary of active course/class/section assignments.
+class TeacherAssignmentOverviewSection extends StatefulWidget {
+  const TeacherAssignmentOverviewSection({
+    super.key,
+    required this.teacherId,
+    this.streamFactory,
+  });
+
+  final String? teacherId;
+  final TeacherAssignmentOverviewStreamFactory? streamFactory;
+
+  @override
+  State<TeacherAssignmentOverviewSection> createState() =>
+      _TeacherAssignmentOverviewSectionState();
+}
+
+class _TeacherAssignmentOverviewSectionState
+    extends State<TeacherAssignmentOverviewSection> {
+  Stream<List<Map<String, dynamic>>>? _stream;
+  int _revision = 0;
+
+  @override
+  void initState() {
+    super.initState();
+    _bind();
+  }
+
+  @override
+  void didUpdateWidget(covariant TeacherAssignmentOverviewSection oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.teacherId != widget.teacherId ||
+        oldWidget.streamFactory != widget.streamFactory) {
+      _bind();
+    }
+  }
+
+  void _bind() {
+    _revision++;
+    final teacherId = widget.teacherId?.trim();
+    if (teacherId == null || teacherId.isEmpty) {
+      _stream = null;
+      return;
+    }
+    _stream = widget.streamFactory?.call(teacherId) ??
+        CourseRepository().watchTeacherAssignments(teacherId);
+  }
+
+  void _retry() {
+    setState(_bind);
+  }
+
+  int _uniqueClassSections(List<Map<String, dynamic>> assignments) {
+    final identities = <String>{};
+    for (final assignment in assignments) {
+      final className = (assignment['class'] ?? '').toString().trim();
+      final section = (assignment['section'] ?? '').toString().trim();
+      if (className.isNotEmpty && section.isNotEmpty) {
+        identities.add('$className\u0000$section');
+      }
+    }
+    return identities.length;
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(
+          'Teaching Overview',
+          style: theme.textTheme.titleLarge?.copyWith(
+            fontWeight: FontWeight.bold,
+          ),
+        ),
+        const SizedBox(height: 12),
+        if (_stream == null)
+          _messageCard(theme, 'Teacher account information is not available.')
+        else
+          StreamBuilder<List<Map<String, dynamic>>>(
+            key: ValueKey(_revision),
+            stream: _stream,
+            builder: (context, snapshot) {
+              if (snapshot.hasError) {
+                return _errorCard(theme);
+              }
+              if (snapshot.connectionState == ConnectionState.waiting &&
+                  !snapshot.hasData) {
+                return const ShimmerLoader(
+                  width: double.infinity,
+                  height: 92,
+                  borderRadius: BorderRadius.all(Radius.circular(12)),
+                );
+              }
+              final assignments = snapshot.data ?? const [];
+              if (assignments.isEmpty) {
+                return _messageCard(
+                  theme,
+                  'No active teaching assignments are linked to your account.',
+                );
+              }
+              return Card(
+                child: Padding(
+                  padding: const EdgeInsets.all(16),
+                  child: Row(
+                    children: [
+                      Expanded(
+                        child: _metric(
+                          theme,
+                          assignments.length.toString(),
+                          'Active assignments',
+                          Icons.assignment_ind_outlined,
+                        ),
+                      ),
+                      Container(
+                        width: 1,
+                        height: 54,
+                        color: theme.dividerColor,
+                      ),
+                      Expanded(
+                        child: _metric(
+                          theme,
+                          _uniqueClassSections(assignments).toString(),
+                          'Class sections',
+                          Icons.groups_outlined,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              );
+            },
+          ),
+      ],
+    );
+  }
+
+  Widget _metric(
+    ThemeData theme,
+    String value,
+    String label,
+    IconData icon,
+  ) {
+    return Column(
+      children: [
+        Icon(icon, color: theme.colorScheme.primary),
+        const SizedBox(height: 6),
+        Text(
+          value,
+          style: theme.textTheme.headlineSmall?.copyWith(
+            fontWeight: FontWeight.bold,
+          ),
+        ),
+        const SizedBox(height: 2),
+        Text(label, style: theme.textTheme.bodySmall),
+      ],
+    );
+  }
+
+  Widget _messageCard(ThemeData theme, String message) {
+    return Card(
+      child: Padding(
+        padding: const EdgeInsets.all(16),
+        child: Text(message, style: theme.textTheme.bodyMedium),
+      ),
+    );
+  }
+
+  Widget _errorCard(ThemeData theme) {
+    return Card(
+      child: Padding(
+        padding: const EdgeInsets.all(16),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            const Text('Could not load your teaching overview.'),
+            const SizedBox(height: 8),
+            TextButton.icon(
+              onPressed: _retry,
+              icon: const Icon(Icons.refresh),
+              label: const Text('Retry'),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}

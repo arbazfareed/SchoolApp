@@ -1,0 +1,105 @@
+import 'dart:async';
+
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:school_system/config/theme.dart';
+import 'package:school_system/presentation/screens/Teacher/Dashboard/Widget/teacher_assignment_overview_section.dart';
+
+void main() {
+  final controllers = <StreamController<List<Map<String, dynamic>>>>[];
+
+  StreamController<List<Map<String, dynamic>>> controller() {
+    final value = StreamController<List<Map<String, dynamic>>>.broadcast(sync: true);
+    controllers.add(value);
+    return value;
+  }
+
+  tearDown(() async {
+    for (final value in controllers) {
+      await value.close();
+    }
+    controllers.clear();
+  });
+
+  testWidgets('shows active assignment and unique class-section counts',
+      (tester) async {
+    final source = controller();
+    await tester.pumpWidget(MaterialApp(
+      theme: AppTheme.lightTheme,
+      home: Scaffold(
+        body: TeacherAssignmentOverviewSection(
+          teacherId: 'teacher-1',
+          streamFactory: (_) => source.stream,
+        ),
+      ),
+    ));
+    await tester.pump();
+
+    source.add([
+      {'courseId': 'math', 'class': 'Grade 6', 'section': 'A'},
+      {'courseId': 'science', 'class': 'Grade 6', 'section': 'A'},
+      {'courseId': 'math', 'class': 'Grade 7', 'section': 'B'},
+    ]);
+    await tester.pump();
+
+    expect(find.text('Teaching Overview'), findsOneWidget);
+    expect(find.text('Active assignments'), findsOneWidget);
+    expect(find.text('Class sections'), findsOneWidget);
+    expect(find.text('3'), findsOneWidget);
+    expect(find.text('2'), findsOneWidget);
+  });
+
+  testWidgets('shows an empty state when no active assignments exist',
+      (tester) async {
+    final source = controller();
+    await tester.pumpWidget(MaterialApp(
+      theme: AppTheme.lightTheme,
+      home: Scaffold(
+        body: TeacherAssignmentOverviewSection(
+          teacherId: 'teacher-1',
+          streamFactory: (_) => source.stream,
+        ),
+      ),
+    ));
+    await tester.pump();
+
+    source.add([]);
+    await tester.pump();
+
+    expect(
+      find.text('No active teaching assignments are linked to your account.'),
+      findsOneWidget,
+    );
+  });
+
+  testWidgets('retries after an assignment stream failure', (tester) async {
+    final first = controller();
+    final second = controller();
+    var calls = 0;
+
+    await tester.pumpWidget(MaterialApp(
+      theme: AppTheme.lightTheme,
+      home: Scaffold(
+        body: TeacherAssignmentOverviewSection(
+          teacherId: 'teacher-1',
+          streamFactory: (_) => ++calls == 1 ? first.stream : second.stream,
+        ),
+      ),
+    ));
+    await tester.pump();
+
+    first.addError(StateError('temporary failure'));
+    await tester.pump();
+    expect(find.text('Could not load your teaching overview.'), findsOneWidget);
+
+    await tester.tap(find.text('Retry'));
+    await tester.pump();
+    expect(calls, 2);
+
+    second.add([
+      {'courseId': 'math', 'class': 'Grade 8', 'section': 'A'},
+    ]);
+    await tester.pump();
+    expect(find.text('1'), findsNWidgets(2));
+  });
+}
