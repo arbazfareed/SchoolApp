@@ -10,12 +10,14 @@ class RecentAssignmentsSection extends StatefulWidget {
   final bool isLoading;
   final String? teacherId;
   final TeacherAssessmentsStreamFactory? assessmentsStreamFactory;
+  final int refreshRevision;
 
   const RecentAssignmentsSection({
     super.key,
     this.isLoading = false,
     this.teacherId,
     this.assessmentsStreamFactory,
+    this.refreshRevision = 0,
   });
 
   @override
@@ -37,7 +39,8 @@ class _RecentAssignmentsSectionState extends State<RecentAssignmentsSection> {
   void didUpdateWidget(covariant RecentAssignmentsSection oldWidget) {
     super.didUpdateWidget(oldWidget);
     if (oldWidget.teacherId != widget.teacherId ||
-        oldWidget.assessmentsStreamFactory != widget.assessmentsStreamFactory) {
+        oldWidget.assessmentsStreamFactory != widget.assessmentsStreamFactory ||
+        oldWidget.refreshRevision != widget.refreshRevision) {
       _bindAssessmentsStream();
     }
   }
