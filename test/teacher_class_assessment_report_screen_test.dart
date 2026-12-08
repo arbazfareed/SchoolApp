@@ -107,8 +107,8 @@ void main() {
     expect(find.text('90.0%'), findsOneWidget);
     expect(find.text('70.0%'), findsOneWidget);
     expect(find.text('1 assessment result(s)'), findsNWidgets(3));
-    expect(find.text('Fractions Quiz'), findsOneWidget);
-    expect(find.text('Term Exam'), findsOneWidget);
+    // Assessment cards are below the new per-student summary in a lazy ListView.
+    // Scroll them into the widget tree before asserting their titles.
     expect(requestedCourse, 'math');
     expect(requestedClass, 'Grade 6');
     expect(requestedSection, 'A');
@@ -120,6 +120,20 @@ void main() {
     await tester.scrollUntilVisible(
       find.text('Fractions Quiz'),
       250,
+      scrollable: reportList,
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('Fractions Quiz'), findsOneWidget);
+    await tester.scrollUntilVisible(
+      find.text('Term Exam'),
+      200,
+      scrollable: reportList,
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('Term Exam'), findsOneWidget);
+    await tester.scrollUntilVisible(
+      find.text('Fractions Quiz'),
+      200,
       scrollable: reportList,
     );
     await tester.pumpAndSettle();
