@@ -102,4 +102,53 @@ void main() {
     await tester.pump();
     expect(find.text('1'), findsNWidgets(2));
   });
+  testWidgets('rebinds the assignment stream when dashboard refreshes',
+      (tester) async {
+    final first = controller();
+    final second = controller();
+    var refreshRevision = 0;
+    var calls = 0;
+
+    await tester.pumpWidget(MaterialApp(
+      theme: AppTheme.lightTheme,
+      home: StatefulBuilder(
+        builder: (context, setParentState) => Scaffold(
+          body: Column(
+            children: [
+              TextButton(
+                key: const Key('refresh-overview'),
+                onPressed: () => setParentState(() => refreshRevision++),
+                child: const Text('Refresh overview'),
+              ),
+              TeacherAssignmentOverviewSection(
+                teacherId: 'teacher-1',
+                refreshRevision: refreshRevision,
+                streamFactory: (_) => ++calls == 1 ? first.stream : second.stream,
+              ),
+            ],
+          ),
+        ),
+      ),
+    ));
+    await tester.pump();
+    expect(calls, 1);
+
+    first.add([
+      {'courseId': 'math', 'class': 'Grade 6', 'section': 'A'},
+    ]);
+    await tester.pump();
+    expect(find.text('1'), findsNWidgets(2));
+
+    await tester.tap(find.byKey(const Key('refresh-overview')));
+    await tester.pump();
+    expect(calls, 2);
+
+    second.add([
+      {'courseId': 'math', 'class': 'Grade 7', 'section': 'B'},
+      {'courseId': 'science', 'class': 'Grade 7', 'section': 'B'},
+    ]);
+    await tester.pump();
+    expect(find.text('2'), findsOneWidget);
+  });
+
 }

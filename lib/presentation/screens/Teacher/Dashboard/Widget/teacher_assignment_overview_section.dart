@@ -12,10 +12,12 @@ class TeacherAssignmentOverviewSection extends StatefulWidget {
     super.key,
     required this.teacherId,
     this.streamFactory,
+    this.refreshRevision = 0,
   });
 
   final String? teacherId;
   final TeacherAssignmentOverviewStreamFactory? streamFactory;
+  final int refreshRevision;
 
   @override
   State<TeacherAssignmentOverviewSection> createState() =>
@@ -37,7 +39,8 @@ class _TeacherAssignmentOverviewSectionState
   void didUpdateWidget(covariant TeacherAssignmentOverviewSection oldWidget) {
     super.didUpdateWidget(oldWidget);
     if (oldWidget.teacherId != widget.teacherId ||
-        oldWidget.streamFactory != widget.streamFactory) {
+        oldWidget.streamFactory != widget.streamFactory ||
+        oldWidget.refreshRevision != widget.refreshRevision) {
       _bind();
     }
   }
