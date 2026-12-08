@@ -8,7 +8,7 @@ import 'package:school_system/data/repositories/marks_repository.dart';
 import 'package:school_system/presentation/screens/Teacher/Classes/Widget/student_detail_header.dart';
 import 'package:school_system/presentation/screens/Teacher/Classes/Widget/student_info_sections.dart';
 
-typedef ParentContactLoader = Future<String?> Function(
+typedef ContactPhoneLoader = Future<String?> Function(
   String studentId,
   String courseId,
   String className,
@@ -27,7 +27,7 @@ class StudentDetailScreen extends StatefulWidget {
   final Map<String, dynamic> classData;
   final AttendanceHistoryLoader? attendanceHistoryLoader;
   final Stream<List<MarkRecord>>? assessmentMarksStream;
-  final ParentContactLoader? parentContactLoader;
+  final ContactPhoneLoader? contactPhoneLoader;
 
   const StudentDetailScreen({
     super.key,
@@ -35,7 +35,7 @@ class StudentDetailScreen extends StatefulWidget {
     required this.classData,
     this.attendanceHistoryLoader,
     this.assessmentMarksStream,
-    this.parentContactLoader,
+    this.contactPhoneLoader,
   });
 
   @override
@@ -49,10 +49,10 @@ class _StudentDetailScreenState extends State<StudentDetailScreen> {
   int _requestRevision = 0;
   late Stream<List<MarkRecord>> _assessmentMarksStream;
   int _marksRevision = 0;
-  String? _parentPhone;
-  bool _parentContactLoading = true;
-  String? _parentContactError;
-  int _parentContactRevision = 0;
+  String? _contactPhone;
+  bool _contactPhoneLoading = true;
+  String? _contactPhoneError;
+  int _contactPhoneRevision = 0;
 
   String _studentId(Map<String, dynamic> student) =>
       (student['id'] ?? student['studentId'] ?? '').toString().trim();
@@ -71,7 +71,7 @@ class _StudentDetailScreenState extends State<StudentDetailScreen> {
     super.initState();
     _loadAttendanceHistory();
     _bindAssessmentMarks();
-    _loadParentContact();
+    _loadContactPhone();
   }
 
   @override
@@ -95,8 +95,8 @@ class _StudentDetailScreenState extends State<StudentDetailScreen> {
         _courseId(oldWidget.classData) != _courseId(widget.classData) ||
         _className(oldWidget.classData) != _className(widget.classData) ||
         _section(oldWidget.classData) != _section(widget.classData) ||
-        oldWidget.parentContactLoader != widget.parentContactLoader) {
-      _loadParentContact();
+        oldWidget.contactPhoneLoader != widget.contactPhoneLoader) {
+      _loadContactPhone();
     }
   }
 
@@ -123,14 +123,14 @@ class _StudentDetailScreenState extends State<StudentDetailScreen> {
     }
   }
 
-  Future<String?> _fetchParentPhone(
+  Future<String?> _fetchContactPhone(
     String studentId,
     String courseId,
     String className,
     String section,
   ) async {
     final result = await FirebaseFunctions.instance
-        .httpsCallable('getAssignedStudentParentContact')
+        .httpsCallable('getAssignedStudentContactPhone')
         .call(<String, dynamic>{
       'studentId': studentId,
       'courseId': courseId,
@@ -142,44 +142,44 @@ class _StudentDetailScreenState extends State<StudentDetailScreen> {
     return phone is String && phone.trim().isNotEmpty ? phone.trim() : null;
   }
 
-  Future<void> _loadParentContact() async {
-    final revision = ++_parentContactRevision;
+  Future<void> _loadContactPhone() async {
+    final revision = ++_contactPhoneRevision;
     final studentId = _studentId(widget.studentData);
     final courseId = _courseId(widget.classData);
     final className = _className(widget.classData);
     final section = _section(widget.classData);
     setState(() {
-      _parentPhone = null;
-      _parentContactLoading = true;
-      _parentContactError = null;
+      _contactPhone = null;
+      _contactPhoneLoading = true;
+      _contactPhoneError = null;
     });
     if ([studentId, courseId, className, section].any((value) => value.isEmpty)) {
-      if (!mounted || revision != _parentContactRevision) return;
+      if (!mounted || revision != _contactPhoneRevision) return;
       setState(() {
-        _parentContactLoading = false;
-        _parentContactError = 'Parent contact is unavailable because student or class details are missing.';
+        _contactPhoneLoading = false;
+        _contactPhoneError = 'Parent contact is unavailable because student or class details are missing.';
       });
       return;
     }
     try {
-      final loader = widget.parentContactLoader ?? _fetchParentPhone;
+      final loader = widget.contactPhoneLoader ?? _fetchContactPhone;
       final phone = await loader(studentId, courseId, className, section);
-      if (!mounted || revision != _parentContactRevision) return;
+      if (!mounted || revision != _contactPhoneRevision) return;
       setState(() {
-        _parentPhone = phone;
-        _parentContactLoading = false;
+        _contactPhone = phone;
+        _contactPhoneLoading = false;
       });
     } catch (_) {
-      if (!mounted || revision != _parentContactRevision) return;
+      if (!mounted || revision != _contactPhoneRevision) return;
       setState(() {
-        _parentContactLoading = false;
-        _parentContactError = 'Parent contact could not be loaded. Please retry.';
+        _contactPhoneLoading = false;
+        _contactPhoneError = 'Parent contact could not be loaded. Please retry.';
       });
     }
   }
 
-  Future<void> _openParentContact(String scheme) async {
-    final phone = _parentPhone;
+  Future<void> _openContactPhone(String scheme) async {
+    final phone = _contactPhone;
     if (phone == null || phone.isEmpty) return;
     final uri = Uri(scheme: scheme, path: phone);
     try {
@@ -276,12 +276,12 @@ class _StudentDetailScreenState extends State<StudentDetailScreen> {
                   assessmentMarksStream: _assessmentMarksStream,
                   marksRevision: _marksRevision,
                   onRetryAssessmentMarks: _retryAssessmentMarks,
-                  parentPhone: _parentPhone,
-                  parentContactLoading: _parentContactLoading,
-                  parentContactError: _parentContactError,
-                  onRetryParentContact: _loadParentContact,
-                  onCallParent: () => _openParentContact('tel'),
-                  onMessageParent: () => _openParentContact('sms'),
+                  contactPhone: _contactPhone,
+                  contactPhoneLoading: _contactPhoneLoading,
+                  contactPhoneError: _contactPhoneError,
+                  onRetryContactPhone: _loadContactPhone,
+                  onCallContact: () => _openContactPhone('tel'),
+                  onMessageContact: () => _openContactPhone('sms'),
                 ),
               ),
             ),
