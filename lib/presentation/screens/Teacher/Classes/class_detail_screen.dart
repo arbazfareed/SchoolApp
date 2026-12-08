@@ -2,7 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:school_system/presentation/screens/Teacher/Classes/Widget/class_detail_header.dart';
 import 'package:school_system/presentation/screens/Teacher/Classes/Widget/class_action_cards.dart';
 import 'package:school_system/presentation/screens/Teacher/Classes/student_list_screen.dart';
-import 'package:school_system/presentation/screens/Teacher/Classes/teacher_attendance_screen.dart';
+import 'package:school_system/routes/app_routes.dart';
 import 'package:school_system/presentation/screens/Teacher/Classes/teacher_class_attendance_report_screen.dart';
 import 'package:school_system/presentation/screens/Teacher/Classes/teacher_class_assessment_report_screen.dart';
 import 'package:school_system/presentation/screens/Teacher/Marks/teacher_marks_screen.dart';
@@ -15,11 +15,10 @@ class ClassDetailScreen extends StatelessWidget {
   void _onActionTap(BuildContext context, String type) {
     switch (type) {
       case 'attendance':
-        Navigator.push(
+        Navigator.pushNamed(
           context,
-          MaterialPageRoute(
-            builder: (_) => TeacherAttendanceScreen(classData: classData),
-          ),
+          AppRoutes.teacherAttendance,
+          arguments: classData,
         );
         break;
       case 'attendance_report':

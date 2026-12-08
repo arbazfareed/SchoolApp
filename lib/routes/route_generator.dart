@@ -13,6 +13,7 @@ import 'package:school_system/presentation/screens/Auth/signup_screen.dart';
 import 'package:school_system/presentation/screens/Dashboard/dashboard_screen.dart';
 import 'package:school_system/presentation/screens/Teacher/Announcements/teacher_announcements_screen.dart';
 import 'package:school_system/presentation/screens/Teacher/Timetable/teacher_timetable_screen.dart';
+import 'package:school_system/presentation/screens/Teacher/Classes/teacher_attendance_screen.dart';
 import 'package:school_system/presentation/widgets/common/Setting/settings_screen.dart';
 import 'package:school_system/presentation/widgets/common/auth_wrapper.dart';
 
@@ -139,6 +140,22 @@ class RouteGenerator {
       case AppRoutes.studentTimetable:
         return MaterialPageRoute(builder: (_) => const StudentTimetableScreen());
 
+      case AppRoutes.teacherAttendance:
+        final classData = settings.arguments;
+        if (classData is! Map<String, dynamic> ||
+            (classData['courseId'] ?? '').toString().trim().isEmpty ||
+            (classData['class'] ?? classData['className'] ?? '').toString().trim().isEmpty ||
+            (classData['section'] ?? '').toString().trim().isEmpty) {
+          return _errorRoute(
+            'Valid course, class and section details are required to take attendance.',
+            settings: settings,
+          );
+        }
+        return MaterialPageRoute(
+          settings: settings,
+          builder: (_) => TeacherAttendanceScreen(classData: classData),
+        );
+
       case AppRoutes.teacherTimetable:
         return MaterialPageRoute(builder: (_) => const TeacherTimetableScreen());
 
@@ -215,8 +232,10 @@ class RouteGenerator {
     }
   }
 
-  static MaterialPageRoute _errorRoute(String message) {
+  static MaterialPageRoute _errorRoute(
+    String message, {RouteSettings? settings}) {
     return MaterialPageRoute(
+      settings: settings,
       builder: (context) => Scaffold(
         body: Center(
           child: Column(
