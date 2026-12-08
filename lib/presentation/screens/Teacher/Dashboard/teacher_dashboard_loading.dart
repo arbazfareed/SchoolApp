@@ -20,6 +20,12 @@ class TeacherDashboard extends StatefulWidget {
 
 class _TeacherDashboardState extends State<TeacherDashboard> {
   int _selectedIndex = 0;
+  int _dashboardRefreshRevision = 0;
+
+  Future<void> _refreshDashboard() async {
+    setState(() => _dashboardRefreshRevision++);
+    await context.read<AnnouncementViewModel>().loadRecentAnnouncements();
+  }
 
   void _navigateToSettings(BuildContext context) {
     Navigator.push(
@@ -243,9 +249,7 @@ class _TeacherDashboardState extends State<TeacherDashboard> {
               // Main Content
               Expanded(
                 child: RefreshIndicator(
-                  onRefresh: () => context
-                      .read<AnnouncementViewModel>()
-                      .loadRecentAnnouncements(),
+                  onRefresh: _refreshDashboard,
                   child: SingleChildScrollView(
                     physics: const AlwaysScrollableScrollPhysics(),
                     padding: const EdgeInsets.all(16),
@@ -255,6 +259,7 @@ class _TeacherDashboardState extends State<TeacherDashboard> {
                         // Live counts derived from this teacher's active assignments.
                         TeacherAssignmentOverviewSection(
                           teacherId: authVM.userData?.uid,
+                          refreshRevision: _dashboardRefreshRevision,
                         ),
                         const SizedBox(height: 24),
 
@@ -270,6 +275,7 @@ class _TeacherDashboardState extends State<TeacherDashboard> {
                         // Recent assessment records for this teacher.
                         RecentAssignmentsSection(
                           teacherId: authVM.userData?.uid,
+                          refreshRevision: _dashboardRefreshRevision,
                         ),
                         const SizedBox(height: 24),
 
