@@ -260,6 +260,38 @@ class MarksRepository {
     return controller.stream;
   }
 
+  /// Loads every saved assessment score for one assigned class in an
+  /// inclusive calendar-date range. Equality filters are required so
+  /// Firestore Rules can prove the teacher's active assignment.
+  Future<List<MarkRecord>> classRange({
+    required String courseId,
+    required String className,
+    required String section,
+    required DateTime start,
+    required DateTime end,
+  }) async {
+    if ([courseId, className, section].any((value) => value.trim().isEmpty)) {
+      throw ArgumentError('Course, class and section are required.');
+    }
+    final startAt = DateTime(start.year, start.month, start.day);
+    final endAt = DateTime(end.year, end.month, end.day, 23, 59, 59, 999);
+    if (startAt.isAfter(endAt)) {
+      throw ArgumentError('Start date cannot be after end date.');
+    }
+    final snapshot = await _marks
+        .where('courseId', isEqualTo: courseId.trim())
+        .where('class', isEqualTo: className.trim())
+        .where('section', isEqualTo: section.trim())
+        .where('date', isGreaterThanOrEqualTo: Timestamp.fromDate(startAt))
+        .where('date', isLessThanOrEqualTo: Timestamp.fromDate(endAt))
+        .orderBy('date', descending: true)
+        .get();
+    return snapshot.docs
+        .map((doc) => MarkRecord.tryFromData(id: doc.id, data: doc.data()))
+        .whereType<MarkRecord>()
+        .toList(growable: false);
+  }
+
   Future<void> saveAssessment({
     required String teacherId,
     required String courseId,

@@ -45,6 +45,12 @@ class ClassActionCards extends StatelessWidget {
       icon: Icons.assessment_outlined,
     ),
     _ClassAction(
+      id: 'assessment_report',
+      title: 'Assessment Report',
+      subtitle: 'Review class results across a date range',
+      icon: Icons.bar_chart_outlined,
+    ),
+    _ClassAction(
       id: 'marks',
       title: 'Add/View Marks',
       subtitle: 'Enter and review student grades',

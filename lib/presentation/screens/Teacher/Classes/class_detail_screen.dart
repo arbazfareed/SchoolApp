@@ -4,6 +4,7 @@ import 'package:school_system/presentation/screens/Teacher/Classes/Widget/class_
 import 'package:school_system/presentation/screens/Teacher/Classes/student_list_screen.dart';
 import 'package:school_system/presentation/screens/Teacher/Classes/teacher_attendance_screen.dart';
 import 'package:school_system/presentation/screens/Teacher/Classes/teacher_class_attendance_report_screen.dart';
+import 'package:school_system/presentation/screens/Teacher/Classes/teacher_class_assessment_report_screen.dart';
 import 'package:school_system/presentation/screens/Teacher/Marks/teacher_marks_screen.dart';
 
 class ClassDetailScreen extends StatelessWidget {
@@ -26,6 +27,14 @@ class ClassDetailScreen extends StatelessWidget {
           context,
           MaterialPageRoute(
             builder: (_) => TeacherClassAttendanceReportScreen(classData: classData),
+          ),
+        );
+        break;
+      case 'assessment_report':
+        Navigator.push(
+          context,
+          MaterialPageRoute(
+            builder: (_) => TeacherClassAssessmentReportScreen(classData: classData),
           ),
         );
         break;
