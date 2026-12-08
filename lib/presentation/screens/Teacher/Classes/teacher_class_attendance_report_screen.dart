@@ -144,6 +144,18 @@ class _TeacherClassAttendanceReportScreenState
   int _count(AttendanceStatus status) =>
       _records.where((record) => record.status == status).length;
 
+  List<_StudentAttendanceSummary> get _studentSummaries {
+    final grouped = <String, List<AttendanceRecord>>{};
+    for (final record in _records) {
+      grouped.putIfAbsent(record.studentId, () => <AttendanceRecord>[]).add(record);
+    }
+    final summaries = grouped.entries
+        .map((entry) => _StudentAttendanceSummary(entry.key, entry.value))
+        .toList()
+      ..sort((a, b) => a.studentId.compareTo(b.studentId));
+    return summaries;
+  }
+
   String _dateLabel(DateTime date) =>
       '${date.day.toString().padLeft(2, '0')}/'
       '${date.month.toString().padLeft(2, '0')}/${date.year}';
@@ -279,7 +291,43 @@ class _TeacherClassAttendanceReportScreenState
                                   _summaryChip('Excused', _count(AttendanceStatus.excused), theme),
                                 ],
                               ),
+                              const SizedBox(height: 20),
+                              Text(
+                                'Student attendance summary',
+                                style: theme.textTheme.titleMedium
+                                    ?.copyWith(fontWeight: FontWeight.bold),
+                              ),
+                              const SizedBox(height: 8),
+                              ..._studentSummaries.map((summary) => Card(
+                                    margin: const EdgeInsets.only(bottom: 8),
+                                    child: ListTile(
+                                      title: Text(summary.studentId),
+                                      subtitle: Text(
+                                        'Present: ${summary.present} • Late: ${summary.late} • Absent: ${summary.absent} • Excused: ${summary.excused}',
+                                      ),
+                                      trailing: Column(
+                                        mainAxisAlignment: MainAxisAlignment.center,
+                                        crossAxisAlignment: CrossAxisAlignment.end,
+                                        children: [
+                                          Text(
+                                            summary.eligibleDays == 0
+                                                ? '—'
+                                                : '${summary.attendanceRate.toStringAsFixed(1)}%',
+                                            style: theme.textTheme.titleMedium
+                                                ?.copyWith(fontWeight: FontWeight.bold),
+                                          ),
+                                          const Text('attendance', style: TextStyle(fontSize: 10)),
+                                        ],
+                                      ),
+                                    ),
+                                  )),
                               const SizedBox(height: 16),
+                              Text(
+                                'Attendance records',
+                                style: theme.textTheme.titleMedium
+                                    ?.copyWith(fontWeight: FontWeight.bold),
+                              ),
+                              const SizedBox(height: 8),
                               ..._records.map((record) => Card(
                                     margin: const EdgeInsets.only(bottom: 8),
                                     child: ListTile(
@@ -327,4 +375,23 @@ class _TeacherClassAttendanceReportScreenState
         return Icons.event_busy_outlined;
     }
   }
+
+class _StudentAttendanceSummary {
+  final String studentId;
+  final List<AttendanceRecord> records;
+
+  const _StudentAttendanceSummary(this.studentId, this.records);
+
+  int _count(AttendanceStatus status) =>
+      records.where((record) => record.status == status).length;
+
+  int get present => _count(AttendanceStatus.present);
+  int get late => _count(AttendanceStatus.late);
+  int get absent => _count(AttendanceStatus.absent);
+  int get excused => _count(AttendanceStatus.excused);
+  int get attendedDays => present + late;
+  int get eligibleDays => attendedDays + absent;
+  double get attendanceRate =>
+      eligibleDays == 0 ? 0 : attendedDays * 100 / eligibleDays;
+}
 }
