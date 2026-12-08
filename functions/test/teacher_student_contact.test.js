@@ -61,7 +61,7 @@ const request = {
   },
 };
 
-test("returns only the parent phone for an actively assigned teacher and enrolled student", async () => {
+test("returns only the saved contact phone for an actively assigned teacher and enrolled student", async () => {
   const { handler, reads } = harness();
   assert.deepEqual(await handler(request), { phone: "+92 300 1234567" });
   assert.deepEqual(reads, [
@@ -94,7 +94,7 @@ test("requires the student to be actively enrolled in the exact assigned class",
   assert.equal(reads.includes("students/student-1"), false);
 });
 
-test("returns null when no usable parent phone is stored", async () => {
+test("returns null when no usable contact phone is stored", async () => {
   const { handler } = harness({ student: { additionalData: { phone: " " } } });
   assert.deepEqual(await handler(request), { phone: null });
 });
