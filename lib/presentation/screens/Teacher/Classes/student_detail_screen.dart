@@ -157,7 +157,7 @@ class _StudentDetailScreenState extends State<StudentDetailScreen> {
       if (!mounted || revision != _contactPhoneRevision) return;
       setState(() {
         _contactPhoneLoading = false;
-        _contactPhoneError = 'Parent contact is unavailable because student or class details are missing.';
+        _contactPhoneError = 'Saved contact is unavailable because student or class details are missing.';
       });
       return;
     }
@@ -173,7 +173,7 @@ class _StudentDetailScreenState extends State<StudentDetailScreen> {
       if (!mounted || revision != _contactPhoneRevision) return;
       setState(() {
         _contactPhoneLoading = false;
-        _contactPhoneError = 'Parent contact could not be loaded. Please retry.';
+        _contactPhoneError = 'Saved contact could not be loaded. Please retry.';
       });
     }
   }
