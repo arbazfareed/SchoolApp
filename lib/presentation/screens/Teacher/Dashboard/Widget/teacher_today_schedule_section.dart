@@ -92,13 +92,14 @@ class _TeacherTodayScheduleSectionState extends State<TeacherTodayScheduleSectio
                 ..sort((a, b) => a.startMinute.compareTo(b.startMinute));
               if (periods.isEmpty) return _message(theme, 'No classes are scheduled for today.');
               final minuteNow = now.hour * 60 + now.minute;
-              final nextIndex = periods.indexWhere((p) => minuteNow < p.endMinute);
+              final inProgressIndex = periods.indexWhere((p) => minuteNow >= p.startMinute && minuteNow < p.endMinute);
+              final nextIndex = periods.indexWhere((p) => p.startMinute > minuteNow);
               return Card(
                 child: Column(
                   children: [
                     for (var i = 0; i < periods.length; i++)
-                      _periodTile(theme, periods[i], i == nextIndex && minuteNow >= periods[i].startMinute,
-                          i == nextIndex && minuteNow < periods[i].startMinute,
+                      _periodTile(theme, periods[i], i == inProgressIndex,
+                          i == nextIndex,
                           minuteNow >= periods[i].endMinute),
                   ],
                 ),
