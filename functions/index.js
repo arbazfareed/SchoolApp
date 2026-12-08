@@ -9,6 +9,7 @@ const {
   setTeacherAccountDisabledHandler,
 } = require("./src/teacher_management");
 const { reconcileSchedulesForAssignment } = require("./src/schedule_reconciliation");
+const { getAssignedStudentContactPhoneHandler } = require("./src/teacher_student_contact");
 const {
   reconcileInvalidAssignments,
   shouldReconcileCourse,
@@ -42,6 +43,12 @@ exports.setTeacherAccountDisabled = onCall(
     firestore,
     serverTimestamp: () => FieldValue.serverTimestamp(),
   }),
+);
+
+
+exports.getAssignedStudentContactPhone = onCall(
+  { region: "us-central1" },
+  getAssignedStudentContactPhoneHandler({ firestore }),
 );
 
 

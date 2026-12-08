@@ -12,6 +12,12 @@ class StudentInfoSections extends StatelessWidget {
   final Stream<List<MarkRecord>>? assessmentMarksStream;
   final int marksRevision;
   final VoidCallback onRetryAssessmentMarks;
+  final String? contactPhone;
+  final bool contactPhoneLoading;
+  final String? contactPhoneError;
+  final VoidCallback onRetryContactPhone;
+  final VoidCallback onCallContact;
+  final VoidCallback onMessageContact;
 
   const StudentInfoSections({
     super.key,
@@ -24,6 +30,12 @@ class StudentInfoSections extends StatelessWidget {
     this.assessmentMarksStream,
     this.marksRevision = 0,
     this.onRetryAssessmentMarks = _noOp,
+    this.contactPhone,
+    this.contactPhoneLoading = false,
+    this.contactPhoneError,
+    this.onRetryContactPhone = _noOp,
+    this.onCallContact = _noOp,
+    this.onMessageContact = _noOp,
   });
 
   static void _noOp() {}
@@ -68,24 +80,91 @@ class StudentInfoSections extends StatelessWidget {
           const SizedBox(height: 12),
           _assessmentCard(context),
           const SizedBox(height: 12),
-          Card(
-            child: Padding(
-              padding: const EdgeInsets.all(16),
-              child: Row(
-                crossAxisAlignment: CrossAxisAlignment.start,
+          _savedContactCard(context),
+        ],
+      ),
+    );
+  }
+
+  Widget _savedContactCard(BuildContext context) {
+    final theme = Theme.of(context);
+    return Card(
+      child: Padding(
+        padding: const EdgeInsets.all(16),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              'Saved contact',
+              style: theme.textTheme.titleMedium
+                  ?.copyWith(fontWeight: FontWeight.bold),
+            ),
+            const SizedBox(height: 10),
+            if (contactPhoneLoading)
+              const Center(
+                child: Padding(
+                  padding: EdgeInsets.all(12),
+                  child: CircularProgressIndicator(),
+                ),
+              )
+            else if (contactPhoneError != null)
+              Row(
                 children: [
-                  Icon(Icons.info_outline, color: theme.colorScheme.primary),
-                  const SizedBox(width: 12),
-                  const Expanded(
+                  Expanded(
                     child: Text(
-                      'Parent contact details and messaging are not available in this teacher student profile.',
+                      contactPhoneError!,
+                      style: TextStyle(color: theme.colorScheme.error),
+                    ),
+                  ),
+                  TextButton.icon(
+                    onPressed: onRetryContactPhone,
+                    icon: const Icon(Icons.refresh),
+                    label: const Text('Retry'),
+                  ),
+                ],
+              )
+            else if (contactPhone == null || contactPhone!.trim().isEmpty)
+              const Text('No contact phone number is recorded for this student.')
+            else ...[
+              Row(
+                children: [
+                  Icon(Icons.phone_outlined, color: theme.colorScheme.primary),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: SelectableText(
+                      contactPhone!,
+                      style: theme.textTheme.bodyLarge,
                     ),
                   ),
                 ],
               ),
-            ),
-          ),
-        ],
+              const SizedBox(height: 12),
+              Row(
+                children: [
+                  Expanded(
+                    child: OutlinedButton.icon(
+                      onPressed: onCallContact,
+                      icon: const Icon(Icons.call),
+                      label: const Text('Call contact'),
+                    ),
+                  ),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: FilledButton.icon(
+                      onPressed: onMessageContact,
+                      icon: const Icon(Icons.message),
+                      label: const Text('Message'),
+                    ),
+                  ),
+                ],
+              ),
+              Text(
+                'Call opens the phone dialer. Message opens the SMS composer; it does not send automatically.',
+                style: theme.textTheme.bodySmall,
+              ),
+            ],
+          ],
+        ),
       ),
     );
   }
