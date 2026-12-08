@@ -66,7 +66,7 @@ void main() {
       home: StudentDetailScreen(
         studentData: student,
         classData: classData,
-        parentContactLoader: (_, __, ___, ____) async => '+92 300 1234567',
+        contactPhoneLoader: (_, __, ___, ____) async => '+92 300 1234567',
         assessmentMarksStream: Stream.value([
           mark(title: 'Unit Test', score: 18, maxScore: 20),
           mark(title: 'Quiz 1', score: 8, maxScore: 10,
@@ -110,9 +110,9 @@ void main() {
     expect(find.text('50.0% (1/2)'), findsOneWidget);
     expect(find.text('07/12/2026'), findsOneWidget);
     expect(find.text('06/12/2026'), findsOneWidget);
-    expect(find.text('Parent contact'), findsOneWidget);
+    expect(find.text('Saved contact'), findsOneWidget);
     expect(find.text('+92 300 1234567'), findsOneWidget);
-    expect(find.text('Call parent'), findsOneWidget);
+    expect(find.text('Call contact'), findsOneWidget);
     expect(find.text('Message'), findsOneWidget);
     expect(find.text('Assessment results'), findsOneWidget);
     expect(find.text('Assessment performance trend'), findsOneWidget);
@@ -136,7 +136,7 @@ void main() {
       home: StudentDetailScreen(
         studentData: student,
         classData: classData,
-        parentContactLoader: (_, __, ___, ____) async => null,
+        contactPhoneLoader: (_, __, ___, ____) async => null,
         assessmentMarksStream: Stream.value([
           mark(title: 'Quiz 1', score: 8, maxScore: 10),
         ]),
@@ -160,7 +160,7 @@ void main() {
     expect(find.text('Present: 1'), findsOneWidget);
     expect(find.text('Retry'), findsNothing);
   });
-  testWidgets('parent contact failure can be retried', (tester) async {
+  testWidgets('contact phone load failure can be retried', (tester) async {
     var attempts = 0;
     await tester.pumpWidget(MaterialApp(
       theme: AppTheme.lightTheme,
@@ -169,7 +169,7 @@ void main() {
         classData: classData,
         assessmentMarksStream: Stream.value(const <MarkRecord>[]),
         attendanceHistoryLoader: (_, __, ___, ____) async => const [],
-        parentContactLoader: (_, __, ___, ____) async {
+        contactPhoneLoader: (_, __, ___, ____) async {
           attempts++;
           if (attempts == 1) throw StateError('temporary failure');
           return '+92 300 7654321';
@@ -178,11 +178,11 @@ void main() {
     ));
     await tester.pumpAndSettle();
 
-    expect(find.text('Parent contact could not be loaded. Please retry.'),
+    expect(find.text('Saved contact could not be loaded. Please retry.'),
         findsOneWidget);
     final retry = find.descendant(
       of: find.ancestor(
-        of: find.text('Parent contact'),
+        of: find.text('Saved contact'),
         matching: find.byType(Card),
       ).first,
       matching: find.text('Retry'),
@@ -193,7 +193,7 @@ void main() {
 
     expect(attempts, 2);
     expect(find.text('+92 300 7654321'), findsOneWidget);
-    expect(find.text('Call parent'), findsOneWidget);
+    expect(find.text('Call contact'), findsOneWidget);
   });
 
 }
