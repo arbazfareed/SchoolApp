@@ -35,6 +35,7 @@ void main() {
     required String title,
     required double score,
     required double maxScore,
+    DateTime? date,
   }) =>
       MarkRecord(
         id: title,
@@ -48,9 +49,9 @@ void main() {
         teacherId: 'teacher-1',
         score: score,
         maxScore: maxScore,
-        date: DateTime(2026, 12, 7),
-        createdAt: DateTime(2026, 12, 7),
-        updatedAt: DateTime(2026, 12, 7),
+        date: date ?? DateTime(2026, 12, 7),
+        createdAt: date ?? DateTime(2026, 12, 7),
+        updatedAt: date ?? DateTime(2026, 12, 7),
       );
 
   testWidgets('shows attendance summary and recent records for this class',
@@ -67,7 +68,10 @@ void main() {
         classData: classData,
         assessmentMarksStream: Stream.value([
           mark(title: 'Unit Test', score: 18, maxScore: 20),
-          mark(title: 'Quiz 1', score: 8, maxScore: 10),
+          mark(title: 'Quiz 1', score: 8, maxScore: 10,
+              date: DateTime(2026, 12, 6)),
+          mark(title: 'Midterm', score: 15, maxScore: 20,
+              date: DateTime(2026, 12, 5)),
         ]),
         attendanceHistoryLoader: (studentId, courseId, className, section) async {
           loadedStudent = studentId;
@@ -106,9 +110,17 @@ void main() {
     expect(find.text('07/12/2026'), findsOneWidget);
     expect(find.text('06/12/2026'), findsOneWidget);
     expect(find.text('Assessment results'), findsOneWidget);
-    expect(find.text('Unit Test'), findsOneWidget);
+    expect(find.text('Assessment performance trend'), findsOneWidget);
+    expect(find.text('Unit Test'), findsNWidgets(2));
+    expect(find.text('Midterm'), findsNWidgets(2));
     expect(find.text('18 / 20'), findsOneWidget);
-    expect(find.text('90.0%'), findsOneWidget);
+    expect(find.text('90.0%'), findsNWidgets(2));
+    expect(find.text('75.0%'), findsNWidgets(2));
+    expect(find.text('Average: 81.7%'), findsOneWidget);
+    expect(tester.getTopLeft(find.text('Unit Test').first).dy,
+        lessThan(tester.getTopLeft(find.text('Quiz 1').first).dy));
+    expect(tester.getTopLeft(find.text('Quiz 1').first).dy,
+        lessThan(tester.getTopLeft(find.text('Midterm').first).dy));
   });
 
   testWidgets('attendance history failure can be retried', (tester) async {
