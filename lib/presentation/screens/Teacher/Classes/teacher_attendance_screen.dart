@@ -41,6 +41,8 @@ class _TeacherAttendanceScreenState extends State<TeacherAttendanceScreen> {
   String? _loadError;
   int _loadToken = 0;
   final Map<String, AttendanceStatus> _status = {};
+  final TextEditingController _searchController = TextEditingController();
+  String _searchQuery = '';
   List<Map<String, dynamic>> _students = [];
   List<AttendanceRecord> _existing = [];
 
@@ -111,6 +113,13 @@ class _TeacherAttendanceScreenState extends State<TeacherAttendanceScreen> {
     }
   }
 
+  AttendanceStatus? _existingStatusFor(String studentId) {
+    for (final record in _existing) {
+      if (record.studentId == studentId) return record.status;
+    }
+    return null;
+  }
+
   Future<void> _save() async {
     if (!_canSave) return;
     final uid = FirebaseAuth.instance.currentUser?.uid;
@@ -166,6 +175,12 @@ class _TeacherAttendanceScreenState extends State<TeacherAttendanceScreen> {
   }
 
   @override
+  void dispose() {
+    _searchController.dispose();
+    super.dispose();
+  }
+
+  @override
   void initState() {
     super.initState();
     _bindRosterStream();
@@ -189,6 +204,8 @@ class _TeacherAttendanceScreenState extends State<TeacherAttendanceScreen> {
     _students = [];
     _existing = [];
     _status.clear();
+    _searchController.clear();
+    _searchQuery = '';
     _loadError = null;
     _loadingExisting = true;
     _rosterStream = _createRosterStream();
@@ -251,14 +268,80 @@ class _TeacherAttendanceScreenState extends State<TeacherAttendanceScreen> {
           if (snapshot.connectionState == ConnectionState.waiting) return const Center(child: CircularProgressIndicator());
           _students = snapshot.data ?? [];
           if (_students.isEmpty) return const Center(child: Text('No enrolled students in this class.'));
+          final query = _searchQuery.trim().toLowerCase();
+          final visibleStudents = _students.where((student) {
+            if (query.isEmpty) return true;
+            final name = (student['studentName'] ?? 'Student').toString().toLowerCase();
+            final roll = (student['rollNumber'] ?? '').toString().toLowerCase();
+            return name.contains(query) || roll.contains(query);
+          }).toList();
+          var presentCount = 0;
+          var absentCount = 0;
+          var lateCount = 0;
+          var excusedCount = 0;
+          for (final student in _students) {
+            final id = (student['studentId'] ?? student['id'] ?? '').toString();
+            switch (_status[id] ?? _existingStatusFor(id) ?? AttendanceStatus.present) {
+              case AttendanceStatus.present:
+                presentCount++;
+                break;
+              case AttendanceStatus.absent:
+                absentCount++;
+                break;
+              case AttendanceStatus.late:
+                lateCount++;
+                break;
+              case AttendanceStatus.excused:
+                excusedCount++;
+                break;
+            }
+          }
           return Column(
             children: [
               Padding(
-                padding: const EdgeInsets.all(12),
+                padding: const EdgeInsets.fromLTRB(12, 12, 12, 8),
                 child: Row(children: [
                   Expanded(child: Text('Date: $_dateKey', style: Theme.of(context).textTheme.titleMedium)),
                   Text('${_existing.length} saved'),
                 ]),
+              ),
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 12),
+                child: TextField(
+                  controller: _searchController,
+                  onChanged: (value) => setState(() => _searchQuery = value),
+                  decoration: InputDecoration(
+                    prefixIcon: const Icon(Icons.search),
+                    hintText: 'Search students by name or roll number',
+                    suffixIcon: _searchQuery.isEmpty
+                        ? null
+                        : IconButton(
+                            tooltip: 'Clear search',
+                            icon: const Icon(Icons.clear),
+                            onPressed: () {
+                              _searchController.clear();
+                              setState(() => _searchQuery = '');
+                            },
+                          ),
+                    border: const OutlineInputBorder(),
+                    isDense: true,
+                  ),
+                ),
+              ),
+              SingleChildScrollView(
+                scrollDirection: Axis.horizontal,
+                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                child: Row(
+                  children: [
+                    Chip(label: Text('Present $presentCount')),
+                    const SizedBox(width: 6),
+                    Chip(label: Text('Absent $absentCount')),
+                    const SizedBox(width: 6),
+                    Chip(label: Text('Late $lateCount')),
+                    const SizedBox(width: 6),
+                    Chip(label: Text('Excused $excusedCount')),
+                  ],
+                ),
               ),
               if (_loadingExisting) const LinearProgressIndicator(),
               if (_loadError != null)
@@ -272,10 +355,16 @@ class _TeacherAttendanceScreenState extends State<TeacherAttendanceScreen> {
                   ],
                 ),
               Expanded(
-                child: ListView.builder(
-                  itemCount: _students.length,
+                child: visibleStudents.isEmpty
+                    ? Center(
+                        child: Text(query.isEmpty
+                            ? 'No enrolled students in this class.'
+                            : 'No students match this search.'),
+                      )
+                    : ListView.builder(
+                  itemCount: visibleStudents.length,
                   itemBuilder: (context, index) {
-                    final student = _students[index];
+                    final student = visibleStudents[index];
                     final id = (student['studentId'] ?? student['id'] ?? '').toString();
                     final name = (student['studentName'] ?? 'Student').toString();
                     final roll = (student['rollNumber'] ?? '—').toString();

@@ -98,6 +98,71 @@ void main() {
     await gradeSeven.close();
   });
 
+  testWidgets('search filters visible students while status totals cover full roster',
+      (tester) async {
+    final roster = StreamController<List<Map<String, dynamic>>>.broadcast(
+      sync: true,
+    );
+    Stream<List<Map<String, dynamic>>> factory(
+      String courseId,
+      String className,
+      String section,
+    ) => roster.stream;
+
+    await tester.pumpWidget(app(
+      classData: classA,
+      streamFactory: factory,
+      attendanceLoader: noSavedAttendance,
+    ));
+    roster.add([
+      {
+        'studentId': 'student-1',
+        'studentName': 'Amina Khan',
+        'rollNumber': '06-01',
+      },
+      {
+        'studentId': 'student-2',
+        'studentName': 'Bilal Ahmed',
+        'rollNumber': '06-02',
+      },
+      {
+        'studentId': 'student-3',
+        'studentName': 'Sara Ali',
+        'rollNumber': '06-03',
+      },
+    ]);
+    await tester.pump();
+
+    expect(find.text('Amina Khan'), findsOneWidget);
+    expect(find.text('Bilal Ahmed'), findsOneWidget);
+    expect(find.text('Sara Ali'), findsOneWidget);
+    expect(find.text('Present 3'), findsOneWidget);
+
+    await tester.enterText(
+      find.byType(TextField),
+      '06-02',
+    );
+    await tester.pump();
+
+    expect(find.text('Bilal Ahmed'), findsOneWidget);
+    expect(find.text('Amina Khan'), findsNothing);
+    expect(find.text('Sara Ali'), findsNothing);
+    // The totals describe the complete roster, not just the filtered rows.
+    expect(find.text('Present 3'), findsOneWidget);
+
+    await tester.enterText(find.byType(TextField), 'not-a-student');
+    await tester.pump();
+    expect(find.text('No students match this search.'), findsOneWidget);
+
+    await tester.tap(find.byTooltip('Clear search'));
+    await tester.pump();
+    expect(find.text('Amina Khan'), findsOneWidget);
+    expect(find.text('Bilal Ahmed'), findsOneWidget);
+    expect(find.text('Sara Ali'), findsOneWidget);
+
+    await roster.close();
+  });
+
   testWidgets('roster retry resets the failed snapshot and recovers',
       (tester) async {
     final first = StreamController<List<Map<String, dynamic>>>.broadcast(
