@@ -146,9 +146,13 @@ class RouteGenerator {
             (classData['courseId'] ?? '').toString().trim().isEmpty ||
             (classData['class'] ?? classData['className'] ?? '').toString().trim().isEmpty ||
             (classData['section'] ?? '').toString().trim().isEmpty) {
-          return _errorRoute('Valid course, class and section details are required to take attendance.');
+          return _errorRoute(
+            'Valid course, class and section details are required to take attendance.',
+            settings: settings,
+          );
         }
         return MaterialPageRoute(
+          settings: settings,
           builder: (_) => TeacherAttendanceScreen(classData: classData),
         );
 
@@ -228,8 +232,10 @@ class RouteGenerator {
     }
   }
 
-  static MaterialPageRoute _errorRoute(String message) {
+  static MaterialPageRoute _errorRoute(
+    String message, {RouteSettings? settings}) {
     return MaterialPageRoute(
+      settings: settings,
       builder: (context) => Scaffold(
         body: Center(
           child: Column(
