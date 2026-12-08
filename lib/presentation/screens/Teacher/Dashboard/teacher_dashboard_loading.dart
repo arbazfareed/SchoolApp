@@ -5,6 +5,7 @@ import 'package:school_system/presentation/screens/Teacher/Dashboard/Widget/teac
 import 'package:school_system/presentation/screens/Teacher/Dashboard/Widget/recent_assignments_section.dart';
 import 'package:school_system/presentation/screens/Teacher/Dashboard/Widget/teacher_bottom_navigation.dart';
 import 'package:school_system/presentation/screens/Teacher/Dashboard/Widget/teacher_header.dart';
+import 'package:school_system/presentation/screens/Teacher/Dashboard/Widget/teacher_today_schedule_section.dart';
 import 'package:school_system/presentation/screens/Teacher/Dashboard/Widget/upcoming_classes_section.dart';
 import 'package:school_system/presentation/viewmodels/announcement_viewmodel.dart';
 import 'package:school_system/presentation/viewmodels/auth_viewmodel.dart';
@@ -258,6 +259,13 @@ class _TeacherDashboardState extends State<TeacherDashboard> {
                       children: [
                         // Live counts derived from this teacher's active assignments.
                         TeacherAssignmentOverviewSection(
+                          teacherId: authVM.userData?.uid,
+                          refreshRevision: _dashboardRefreshRevision,
+                        ),
+                        const SizedBox(height: 24),
+
+                        // Today's live periods, scoped to the authenticated teacher.
+                        TeacherTodayScheduleSection(
                           teacherId: authVM.userData?.uid,
                           refreshRevision: _dashboardRefreshRevision,
                         ),
