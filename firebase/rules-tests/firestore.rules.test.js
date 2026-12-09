@@ -75,6 +75,20 @@ test("homework assignments are writable only by their assigned active teacher", 
     title: "Fractions practice - revised",
     updatedAt: new Date("2026-12-09T09:00:00.000Z")
   }));
+  // The owning active teacher may save a published item as a draft and
+  // publish it again without changing its immutable class or ownership.
+  await assertSucceeds(updateDoc(homeworkRef, {
+    isPublished: false,
+    updatedAt: new Date("2026-12-09T09:10:00.000Z")
+  }));
+  await assertSucceeds(updateDoc(homeworkRef, {
+    isPublished: true,
+    updatedAt: new Date("2026-12-09T09:20:00.000Z")
+  }));
+  await assertFails(updateDoc(doc(otherTeacherDb, "homework_assignments/homework-1"), {
+    isPublished: false,
+    updatedAt: new Date("2026-12-09T09:30:00.000Z")
+  }));
   await assertFails(updateDoc(homeworkRef, {
     teacherId: "teacher2",
     updatedAt: new Date("2026-12-09T09:30:00.000Z")
