@@ -192,7 +192,7 @@ void main() {
         teacherId: 'teacher-1',
         assignmentStreamFactory: (_) => assignments.stream,
         homeworkStreamFactory: (_) => homework.stream,
-        updateHomework: (value) async => saved = value,
+        updateHomework: (value) async { saved = value; },
       ),
     ));
     await tester.pump();
