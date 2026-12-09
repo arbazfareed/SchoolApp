@@ -167,4 +167,60 @@ void main() {
     expect(find.text('Enter the homework instructions.'), findsOneWidget);
     expect(createCalls, 0);
   });
+
+  testWidgets('edits an existing homework item without changing its assigned class', (tester) async {
+    final assignments = assignmentController();
+    final homework = homeworkController();
+    final now = DateTime(2026, 12, 9);
+    final existing = HomeworkAssignment(
+      id: 'homework-1',
+      teacherId: 'teacher-1',
+      courseId: 'course-math-7',
+      className: 'Grade 7',
+      section: 'A',
+      title: 'Old title',
+      instructions: 'Old instructions',
+      dueAt: null,
+      isPublished: true,
+      createdAt: now,
+      updatedAt: now,
+    );
+    HomeworkAssignment? saved;
+
+    await tester.pumpWidget(MaterialApp(
+      home: TeacherHomeworkScreen(
+        teacherId: 'teacher-1',
+        assignmentStreamFactory: (_) => assignments.stream,
+        homeworkStreamFactory: (_) => homework.stream,
+        updateHomework: (value) async => saved = value,
+      ),
+    ));
+    await tester.pump();
+    assignments.add([assignedClass]);
+    await tester.pump();
+    homework.add([existing]);
+    await tester.pump();
+
+    await tester.tap(find.byTooltip('Edit homework'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 250));
+
+    await tester.enterText(find.byType(TextFormField).at(0), 'Updated title');
+    await tester.enterText(find.byType(TextFormField).at(1), 'Updated instructions');
+    await tester.tap(find.text('Save changes'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 300));
+
+    expect(saved, isNotNull);
+    expect(saved!.id, 'homework-1');
+    expect(saved!.teacherId, 'teacher-1');
+    expect(saved!.courseId, 'course-math-7');
+    expect(saved!.className, 'Grade 7');
+    expect(saved!.section, 'A');
+    expect(saved!.title, 'Updated title');
+    expect(saved!.instructions, 'Updated instructions');
+    expect(saved!.isPublished, isTrue);
+    expect(find.text('Homework updated successfully.'), findsOneWidget);
+  });
+
 }
