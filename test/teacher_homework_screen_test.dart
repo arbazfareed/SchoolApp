@@ -59,10 +59,7 @@ void main() {
       find.text('No active class assignments are available. Ask an administrator to assign a class first.'),
       findsOneWidget,
     );
-    expect(find.text('Create homework'), findsOneWidget);
-    expect(tester.widget<FloatingActionButton>(
-      find.byType(FloatingActionButton),
-    ).onPressed, isNull);
+    expect(find.text('Create homework'), findsNothing);
   });
 
   testWidgets('publishes homework against the selected active class assignment',
