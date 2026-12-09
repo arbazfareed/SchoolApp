@@ -309,6 +309,37 @@ service cloud.firestore {
         && request.resource.data.updatedAt is timestamp;
       allow delete: if isAdmin();
     }
+    function validHomeworkAssignment(data) {
+      return data.keys().hasOnly(['teacherId','courseId','class','section','title','instructions','dueAt','isPublished','createdAt','updatedAt'])
+        && data.keys().hasAll(['teacherId','courseId','class','section','title','instructions','dueAt','isPublished','createdAt','updatedAt'])
+        && data.teacherId is string && data.teacherId.size()>0 && data.teacherId.size()<=128
+        && data.courseId is string && data.courseId.size()>0 && data.courseId.size()<=128
+        && data.class is string && data.class.size()>0 && data.class.size()<=80
+        && data.section is string && data.section.size()>0 && data.section.size()<=20
+        && data.title is string && data.title.size()>0 && data.title.size()<=160
+        && data.instructions is string && data.instructions.size()>0 && data.instructions.size()<=5000
+        && (data.dueAt == null || data.dueAt is timestamp)
+        && data.isPublished is bool
+        && data.createdAt is timestamp && data.updatedAt is timestamp;
+    }
+    match /homework_assignments/{homeworkId} {
+      allow read: if isAdmin()
+        || (isActiveTeacher() && resource.data.teacherId == request.auth.uid);
+      allow create: if isActiveTeacher()
+        && validHomeworkAssignment(request.resource.data)
+        && request.resource.data.teacherId == request.auth.uid
+        && attendanceAssignment(request.resource.data.courseId, request.resource.data.class, request.resource.data.section);
+      allow update: if isActiveTeacher()
+        && resource.data.teacherId == request.auth.uid
+        && validHomeworkAssignment(request.resource.data)
+        && request.resource.data.teacherId == resource.data.teacherId
+        && request.resource.data.courseId == resource.data.courseId
+        && request.resource.data.class == resource.data.class
+        && request.resource.data.section == resource.data.section
+        && request.resource.data.createdAt == resource.data.createdAt
+        && attendanceAssignment(resource.data.courseId, resource.data.class, resource.data.section);
+      allow delete: if isAdmin();
+    }
     // Unlisted collections are denied.
   }
 }
