@@ -105,7 +105,8 @@ void main() {
 
     expect(find.text('No homework published yet. Create the first task for one of your assigned classes.'), findsOneWidget);
     await tester.tap(find.text('Create homework'));
-    await tester.pumpAndSettle();
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 250));
 
     await tester.enterText(find.byType(TextFormField).at(0), 'Fractions worksheet');
     await tester.enterText(find.byType(TextFormField).at(1), 'Complete questions 1 to 10.');
@@ -156,7 +157,8 @@ void main() {
     await tester.pump();
 
     await tester.tap(find.text('Create homework'));
-    await tester.pumpAndSettle();
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 250));
     await tester.tap(find.text('Publish'));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 300));
