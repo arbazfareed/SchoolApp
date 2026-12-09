@@ -23,7 +23,8 @@ class AppRoutes {
   static const String teacherClassDetail = '/teacher-class-detail';
   static const String teacherStudentList = '/teacher-student-list';
   static const String teacherStudentDetail = '/teacher-student-detail';
-  static const String teacherAssignments = '/teacher-assignments'; // ✅ Added here
+  static const String teacherAssignments = '/teacher-assignments'; // Teacher assessment records
+  static const String teacherHomework = '/teacher-homework';
   static const String teacherAttendance = '/teacher-attendance';
   static const String teacherMarks = '/teacher-marks';
   static const String teacherTimetable = '/teacher-timetable';
