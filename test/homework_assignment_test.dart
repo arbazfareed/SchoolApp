@@ -43,7 +43,7 @@ void main() {
     expect(
       HomeworkAssignment.tryFromFirestore(
         id: 'homework-1',
-        data: {...payload(), 'instructions': 'x' * 5001},
+        data: {...payload(), 'instructions': List.filled(5001, 'x').join()},
       ),
       isNull,
     );
