@@ -29,6 +29,71 @@ async function seedUser(uid, role = "student") {
   });
 }
 
+test("homework assignments are writable only by their assigned active teacher", async () => {
+  await seedAdmin();
+  await seedUser("teacher1", "teacher");
+  await seedUser("teacher2", "teacher");
+  await seedUser("student1", "student");
+
+  const now = new Date("2026-12-09T08:00:00.000Z");
+  const validHomework = {
+    teacherId: "teacher1",
+    courseId: "math",
+    class: "Grade 7",
+    section: "A",
+    title: "Fractions practice",
+    instructions: "Complete questions 1–10.",
+    dueAt: new Date("2026-12-12T08:00:00.000Z"),
+    isPublished: true,
+    createdAt: now,
+    updatedAt: now
+  };
+
+  await testEnv.withSecurityRulesDisabled(async context => {
+    await setDoc(doc(context.firestore(), "course_assignments/math_Grade 7_A"), {
+      teacherId: "teacher1", courseId: "math", class: "Grade 7",
+      section: "A", active: true, createdAt: now
+    });
+  });
+
+  const teacherDb = testEnv.authenticatedContext("teacher1", {
+    email: "teacher1@example.com"
+  }).firestore();
+  const otherTeacherDb = testEnv.authenticatedContext("teacher2", {
+    email: "teacher2@example.com"
+  }).firestore();
+  const studentDb = testEnv.authenticatedContext("student1", {
+    email: "student1@example.com"
+  }).firestore();
+  const adminDb = testEnv.authenticatedContext("admin", {
+    email: "admin@example.com"
+  }).firestore();
+
+  const homeworkRef = doc(teacherDb, "homework_assignments", "homework-1");
+  await assertSucceeds(setDoc(homeworkRef, validHomework));
+  await assertSucceeds(updateDoc(homeworkRef, {
+    title: "Fractions practice - revised",
+    updatedAt: new Date("2026-12-09T09:00:00.000Z")
+  }));
+  await assertFails(updateDoc(homeworkRef, {
+    teacherId: "teacher2",
+    updatedAt: new Date("2026-12-09T09:30:00.000Z")
+  }));
+  await assertFails(setDoc(doc(otherTeacherDb, "homework_assignments", "forged"), {
+    ...validHomework, teacherId: "teacher2"
+  }));
+  await assertFails(setDoc(doc(teacherDb, "homework_assignments", "wrong-class"), {
+    ...validHomework, class: "Grade 8"
+  }));
+  await assertFails(setDoc(doc(teacherDb, "homework_assignments", "oversized"), {
+    ...validHomework, instructions: "x".repeat(5001)
+  }));
+  await assertFails(getDoc(doc(studentDb, "homework_assignments", "homework-1")));
+  await assertSucceeds(getDoc(doc(adminDb, "homework_assignments", "homework-1")));
+  await assertFails(deleteDoc(homeworkRef));
+  await assertSucceeds(deleteDoc(doc(adminDb, "homework_assignments", "homework-1")));
+});
+
 test("unauthenticated users cannot read profiles or student records", async () => {
   await seedUser("student1");
   await testEnv.withSecurityRulesDisabled(async context => {
