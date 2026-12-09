@@ -29,6 +29,7 @@ import 'package:school_system/presentation/screens/Teacher/Classes/student_detai
 
 // ✅ Teacher Assignments - NEW
 import 'package:school_system/presentation/screens/Teacher/Assignments/teacher_assignments_screen.dart';
+import 'package:school_system/presentation/screens/Teacher/Assignments/teacher_homework_screen.dart';
 
 // Admin: Student & Teacher - Updated with Firebase Integration
 import 'package:school_system/presentation/screens/Admin/student_management/admin_student_record_screen.dart';
@@ -126,6 +127,10 @@ class RouteGenerator {
       case AppRoutes.teacherAssignments:
         return MaterialPageRoute(
           builder: (_) => const TeacherAssignmentsScreen(),
+        );
+      case AppRoutes.teacherHomework:
+        return MaterialPageRoute(
+          builder: (_) => const TeacherHomeworkScreen(),
         );
 
     // Student Routes
