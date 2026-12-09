@@ -44,6 +44,7 @@ class _TeacherHomeworkScreenState extends State<TeacherHomeworkScreen> {
   Stream<List<HomeworkAssignment>>? _homework;
   int _revision = 0;
   bool _openingForm = false;
+  List<Map<String, dynamic>> _availableAssignments = const [];
 
   String? _resolveTeacherId() => widget.teacherId ??
       Provider.of<AuthViewModel>(context, listen: false).userData?.uid;
@@ -68,6 +69,7 @@ class _TeacherHomeworkScreenState extends State<TeacherHomeworkScreen> {
   void _bind(String? id) {
     _revision++;
     _teacherId = id;
+    _availableAssignments = const [];
     if (id == null || id.isEmpty) {
       _assignments = null;
       _homework = null;
@@ -182,9 +184,8 @@ class _TeacherHomeworkScreenState extends State<TeacherHomeworkScreen> {
                   setDialogState(() => saving = true);
                   try {
                     final create = widget.createHomework;
-                    final repository = HomeworkRepository();
-                    await (create != null
-                        ? create(
+                    if (create != null) {
+                      await create(
                             teacherId: _teacherId!,
                             courseId: (assignment['courseId'] ?? '').toString(),
                             className: (assignment['class'] ?? assignment['className'] ?? '').toString(),
@@ -193,17 +194,19 @@ class _TeacherHomeworkScreenState extends State<TeacherHomeworkScreen> {
                             instructions: instructions.text.trim(),
                             dueAt: dueAt,
                             isPublished: true,
-                          )
-                        : repository.create(
-                            teacherId: _teacherId!,
-                            courseId: (assignment['courseId'] ?? '').toString(),
-                            className: (assignment['class'] ?? assignment['className'] ?? '').toString(),
-                            section: (assignment['section'] ?? '').toString(),
-                            title: title.text.trim(),
-                            instructions: instructions.text.trim(),
-                            dueAt: dueAt,
-                            isPublished: true,
-                          ));
+                          );
+                    } else {
+                      await HomeworkRepository().create(
+                        teacherId: _teacherId!,
+                        courseId: (assignment['courseId'] ?? '').toString(),
+                        className: (assignment['class'] ?? assignment['className'] ?? '').toString(),
+                        section: (assignment['section'] ?? '').toString(),
+                        title: title.text.trim(),
+                        instructions: instructions.text.trim(),
+                        dueAt: dueAt,
+                        isPublished: true,
+                      );
+                    }
                     if (dialogContext.mounted) Navigator.pop(dialogContext);
                     if (mounted) {
                       ScaffoldMessenger.of(context).showSnackBar(
@@ -259,6 +262,7 @@ class _TeacherHomeworkScreenState extends State<TeacherHomeworkScreen> {
                   (item['class'] ?? item['className'] ?? '').toString().isNotEmpty &&
                   (item['section'] ?? '').toString().isNotEmpty)
               .toList();
+          _availableAssignments = assignments;
           return StreamBuilder<List<HomeworkAssignment>>(
             key: ValueKey('homework-$_revision'),
             stream: _homework,
@@ -310,16 +314,12 @@ class _TeacherHomeworkScreenState extends State<TeacherHomeworkScreen> {
           );
         },
       ),
-      floatingActionButton: StreamBuilder<List<Map<String, dynamic>>>(
-        key: ValueKey('create-$_revision'),
-        stream: _assignments,
-        builder: (context, snapshot) => FloatingActionButton.extended(
-          onPressed: snapshot.hasData && snapshot.data!.isNotEmpty
-              ? () => _showCreateDialog(snapshot.data!)
-              : null,
-          icon: const Icon(Icons.add),
-          label: const Text('Create homework'),
-        ),
+      floatingActionButton: FloatingActionButton.extended(
+        onPressed: _availableAssignments.isNotEmpty
+            ? () => _showCreateDialog(_availableAssignments)
+            : null,
+        icon: const Icon(Icons.add),
+        label: const Text('Create homework'),
       ),
     );
   }
