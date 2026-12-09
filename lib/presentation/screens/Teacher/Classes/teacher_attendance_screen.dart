@@ -199,6 +199,9 @@ class _TeacherAttendanceScreenState extends State<TeacherAttendanceScreen> {
   @override
   void dispose() {
     _searchController.dispose();
+    for (final controller in _noteControllers.values) {
+      controller.dispose();
+    }
     super.dispose();
   }
 
@@ -253,14 +256,6 @@ class _TeacherAttendanceScreenState extends State<TeacherAttendanceScreen> {
         studentId,
         () => TextEditingController(),
       );
-
-  @override
-  void dispose() {
-    for (final controller in _noteControllers.values) {
-      controller.dispose();
-    }
-    super.dispose();
-  }
 
   void _retryRoster() {
     setState(_bindRosterStream);
