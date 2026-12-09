@@ -16,17 +16,24 @@ typedef TeacherAttendanceLoader = Future<List<AttendanceRecord>> Function(
   String section,
   String dateKey,
 );
+typedef TeacherAttendanceSaver = Future<void> Function(
+  List<AttendanceRecord> records,
+);
 
 class TeacherAttendanceScreen extends StatefulWidget {
   final Map<String, dynamic> classData;
   final TeacherAttendanceRosterStreamFactory? rosterStreamFactory;
   final TeacherAttendanceLoader? existingAttendanceLoader;
+  final TeacherAttendanceSaver? attendanceSaver;
+  final String? teacherId;
 
   const TeacherAttendanceScreen({
     super.key,
     required this.classData,
     this.rosterStreamFactory,
     this.existingAttendanceLoader,
+    this.attendanceSaver,
+    this.teacherId,
   });
 
   @override
@@ -41,6 +48,7 @@ class _TeacherAttendanceScreenState extends State<TeacherAttendanceScreen> {
   String? _loadError;
   int _loadToken = 0;
   final Map<String, AttendanceStatus> _status = {};
+  final Map<String, TextEditingController> _noteControllers = {};
   final TextEditingController _searchController = TextEditingController();
   String _searchQuery = '';
   List<Map<String, dynamic>> _students = [];
@@ -81,8 +89,14 @@ class _TeacherAttendanceScreenState extends State<TeacherAttendanceScreen> {
       if (!mounted || token != _loadToken || requestedDate != _dateKey) return;
       _existing = records;
       _status.clear();
+      for (final controller in _noteControllers.values) {
+        controller.dispose();
+      }
+      _noteControllers.clear();
       for (final record in records) {
         _status[record.studentId] = record.status;
+        _noteControllers[record.studentId] =
+            TextEditingController(text: record.note ?? '');
       }
     } catch (_) {
       if (mounted && token == _loadToken) {
@@ -122,7 +136,7 @@ class _TeacherAttendanceScreenState extends State<TeacherAttendanceScreen> {
 
   Future<void> _save() async {
     if (!_canSave) return;
-    final uid = FirebaseAuth.instance.currentUser?.uid;
+    final uid = widget.teacherId ?? FirebaseAuth.instance.currentUser?.uid;
     if (uid == null) {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(content: Text('Please sign in again.')),
@@ -152,9 +166,17 @@ class _TeacherAttendanceScreenState extends State<TeacherAttendanceScreen> {
           markedBy: uid,
           createdAt: prior?.createdAt ?? now,
           updatedAt: now,
+          note: _noteControllers[id]?.text.trim().isEmpty == true
+              ? null
+              : _noteControllers[id]?.text.trim(),
         ));
       }
-      await AttendanceRepository().saveAll(records);
+      final saver = widget.attendanceSaver;
+      if (saver != null) {
+        await saver(records);
+      } else {
+        await AttendanceRepository().saveAll(records);
+      }
       saved = records.length;
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
@@ -177,6 +199,9 @@ class _TeacherAttendanceScreenState extends State<TeacherAttendanceScreen> {
   @override
   void dispose() {
     _searchController.dispose();
+    for (final controller in _noteControllers.values) {
+      controller.dispose();
+    }
     super.dispose();
   }
 
@@ -200,6 +225,10 @@ class _TeacherAttendanceScreenState extends State<TeacherAttendanceScreen> {
 
   void _bindRosterStream() {
     _rosterRevision++;
+    for (final controller in _noteControllers.values) {
+      controller.dispose();
+    }
+    _noteControllers.clear();
     _loadToken++;
     _students = [];
     _existing = [];
@@ -221,6 +250,12 @@ class _TeacherAttendanceScreenState extends State<TeacherAttendanceScreen> {
       _loadExisting();
     }
   }
+
+  TextEditingController _noteControllerFor(String studentId) =>
+      _noteControllers.putIfAbsent(
+        studentId,
+        () => TextEditingController(),
+      );
 
   void _retryRoster() {
     setState(_bindRosterStream);
@@ -376,6 +411,19 @@ class _TeacherAttendanceScreenState extends State<TeacherAttendanceScreen> {
                         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                           Text(name, style: const TextStyle(fontWeight: FontWeight.w600)),
                           Text('Roll No. $roll'),
+                          const SizedBox(height: 8),
+                          TextField(
+                            controller: _noteControllerFor(id),
+                            maxLength: 500,
+                            maxLines: 2,
+                            minLines: 1,
+                            decoration: const InputDecoration(
+                              labelText: 'Reason / note (optional)',
+                              hintText: 'Add context for this attendance record',
+                              border: OutlineInputBorder(),
+                              isDense: true,
+                            ),
+                          ),
                           Wrap(
                             spacing: 6,
                             children: AttendanceStatus.values.map((status) => ChoiceChip(
