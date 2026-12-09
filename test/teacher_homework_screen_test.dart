@@ -99,6 +99,7 @@ void main() {
     ));
     await tester.pump();
     assignments.add([assignedClass]);
+    await tester.pump();
     homework.add(const []);
     await tester.pump();
 
@@ -109,7 +110,8 @@ void main() {
     await tester.enterText(find.byType(TextFormField).at(0), 'Fractions worksheet');
     await tester.enterText(find.byType(TextFormField).at(1), 'Complete questions 1 to 10.');
     await tester.tap(find.text('Publish'));
-    await tester.pumpAndSettle();
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 300));
 
     expect(saved, hasLength(1));
     expect(saved.single['teacherId'], 'teacher-1');
@@ -156,7 +158,8 @@ void main() {
     await tester.tap(find.text('Create homework'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Publish'));
-    await tester.pumpAndSettle();
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 300));
 
     expect(find.text('Enter a homework title.'), findsOneWidget);
     expect(find.text('Enter the homework instructions.'), findsOneWidget);
