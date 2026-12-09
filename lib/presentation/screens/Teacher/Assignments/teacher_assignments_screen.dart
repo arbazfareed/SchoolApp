@@ -83,7 +83,17 @@ class _TeacherAssignmentsScreenState extends State<TeacherAssignmentsScreen> {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     return Scaffold(
-      appBar: AppBar(title: const Text('My Assessments'), centerTitle: true),
+      appBar: AppBar(
+        title: const Text('My Assessments'),
+        centerTitle: true,
+        actions: [
+          IconButton(
+            tooltip: 'Homework',
+            icon: const Icon(Icons.menu_book_outlined),
+            onPressed: () => Navigator.pushNamed(context, AppRoutes.teacherHomework),
+          ),
+        ],
+      ),
       body: Column(
         children: [
           Padding(
