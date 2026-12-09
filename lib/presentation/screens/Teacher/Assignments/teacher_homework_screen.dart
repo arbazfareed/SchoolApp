@@ -44,7 +44,6 @@ class _TeacherHomeworkScreenState extends State<TeacherHomeworkScreen> {
   Stream<List<HomeworkAssignment>>? _homework;
   int _revision = 0;
   bool _openingForm = false;
-  List<Map<String, dynamic>> _availableAssignments = const [];
 
   String? _resolveTeacherId() => widget.teacherId ??
       Provider.of<AuthViewModel>(context, listen: false).userData?.uid;
@@ -69,7 +68,6 @@ class _TeacherHomeworkScreenState extends State<TeacherHomeworkScreen> {
   void _bind(String? id) {
     _revision++;
     _teacherId = id;
-    _availableAssignments = const [];
     if (id == null || id.isEmpty) {
       _assignments = null;
       _homework = null;
@@ -262,8 +260,24 @@ class _TeacherHomeworkScreenState extends State<TeacherHomeworkScreen> {
                   (item['class'] ?? item['className'] ?? '').toString().isNotEmpty &&
                   (item['section'] ?? '').toString().isNotEmpty)
               .toList();
-          _availableAssignments = assignments;
-          return StreamBuilder<List<HomeworkAssignment>>(
+          return Column(
+            children: [
+              if (assignments.isNotEmpty)
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(16, 12, 16, 4),
+                  child: Align(
+                    alignment: Alignment.centerRight,
+                    child: FilledButton.icon(
+                      onPressed: () => _showCreateDialog(assignments),
+                      icon: const Icon(Icons.add),
+                      label: const Text('Create homework'),
+                    ),
+                  ),
+                ),
+              Expanded(
+                child: assignments.isEmpty
+                    ? _state('No active class assignments are available. Ask an administrator to assign a class first.')
+                    : StreamBuilder<List<HomeworkAssignment>>(
             key: ValueKey('homework-$_revision'),
             stream: _homework,
             builder: (context, homeworkSnapshot) {
@@ -275,11 +289,7 @@ class _TeacherHomeworkScreenState extends State<TeacherHomeworkScreen> {
               }
               final homework = homeworkSnapshot.data!;
               if (homework.isEmpty) {
-                return _state(
-                  assignments.isEmpty
-                      ? 'No active class assignments are available. Ask an administrator to assign a class first.'
-                      : 'No homework published yet. Create the first task for one of your assigned classes.',
-                );
+                return _state('No homework published yet. Create the first task for one of your assigned classes.');
               }
               return RefreshIndicator(
                 onRefresh: () async => _retry(),
@@ -311,15 +321,11 @@ class _TeacherHomeworkScreenState extends State<TeacherHomeworkScreen> {
                 ),
               );
             },
+          ),
+              ),
+            ],
           );
         },
-      ),
-      floatingActionButton: FloatingActionButton.extended(
-        onPressed: _availableAssignments.isNotEmpty
-            ? () => _showCreateDialog(_availableAssignments)
-            : null,
-        icon: const Icon(Icons.add),
-        label: const Text('Create homework'),
       ),
     );
   }
