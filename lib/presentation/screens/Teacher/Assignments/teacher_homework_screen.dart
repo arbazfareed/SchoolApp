@@ -285,8 +285,8 @@ class _TeacherHomeworkScreenState extends State<TeacherHomeworkScreen> {
                     : Text(existing == null ? 'Publish' : 'Save changes'),
               ),
             ],
-          ),
-          ),
+          );
+          },
         ),
       );
     } finally {
