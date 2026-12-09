@@ -1,0 +1,170 @@
+import 'dart:async';
+
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:school_system/data/models/homework_assignment.dart';
+import 'package:school_system/presentation/screens/Teacher/Assignments/teacher_homework_screen.dart';
+
+void main() {
+  final assignmentControllers = <StreamController<List<Map<String, dynamic>>>>[];
+  final homeworkControllers = <StreamController<List<HomeworkAssignment>>>[];
+
+  StreamController<List<Map<String, dynamic>>> assignmentController() {
+    final value = StreamController<List<Map<String, dynamic>>>.broadcast(sync: true);
+    assignmentControllers.add(value);
+    return value;
+  }
+
+  StreamController<List<HomeworkAssignment>> homeworkController() {
+    final value = StreamController<List<HomeworkAssignment>>.broadcast(sync: true);
+    homeworkControllers.add(value);
+    return value;
+  }
+
+  final assignedClass = {
+    'courseId': 'course-math-7',
+    'class': 'Grade 7',
+    'section': 'A',
+  };
+
+  tearDown(() async {
+    for (final controller in assignmentControllers) {
+      await controller.close();
+    }
+    for (final controller in homeworkControllers) {
+      await controller.close();
+    }
+    assignmentControllers.clear();
+    homeworkControllers.clear();
+  });
+
+  testWidgets('shows a helpful empty state when teacher has no active assignments',
+      (tester) async {
+    final assignments = assignmentController();
+    final homework = homeworkController();
+
+    await tester.pumpWidget(MaterialApp(
+      home: TeacherHomeworkScreen(
+        teacherId: 'teacher-1',
+        assignmentStreamFactory: (_) => assignments.stream,
+        homeworkStreamFactory: (_) => homework.stream,
+      ),
+    ));
+    await tester.pump();
+    assignments.add(const []);
+    homework.add(const []);
+    await tester.pump();
+
+    expect(
+      find.text('No active class assignments are available. Ask an administrator to assign a class first.'),
+      findsOneWidget,
+    );
+    expect(find.text('Create homework'), findsNothing);
+  });
+
+  testWidgets('publishes homework against the selected active class assignment',
+      (tester) async {
+    final assignments = assignmentController();
+    final homework = homeworkController();
+    final saved = <Map<String, Object?>>[];
+
+    await tester.pumpWidget(MaterialApp(
+      home: TeacherHomeworkScreen(
+        teacherId: 'teacher-1',
+        assignmentStreamFactory: (_) => assignments.stream,
+        homeworkStreamFactory: (_) => homework.stream,
+        createHomework: ({
+          required teacherId,
+          required courseId,
+          required className,
+          required section,
+          required title,
+          required instructions,
+          dueAt,
+          isPublished = true,
+        }) async {
+          saved.add({
+            'teacherId': teacherId,
+            'courseId': courseId,
+            'className': className,
+            'section': section,
+            'title': title,
+            'instructions': instructions,
+            'dueAt': dueAt,
+            'isPublished': isPublished,
+          });
+          return 'homework-1';
+        },
+      ),
+    ));
+    await tester.pump();
+    assignments.add([assignedClass]);
+    await tester.pump();
+    homework.add(const []);
+    await tester.pump();
+
+    expect(find.text('No homework published yet. Create the first task for one of your assigned classes.'), findsOneWidget);
+    await tester.tap(find.text('Create homework'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 250));
+
+    await tester.enterText(find.byType(TextFormField).at(0), 'Fractions worksheet');
+    await tester.enterText(find.byType(TextFormField).at(1), 'Complete questions 1 to 10.');
+    await tester.tap(find.text('Publish'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 300));
+
+    expect(saved, hasLength(1));
+    expect(saved.single['teacherId'], 'teacher-1');
+    expect(saved.single['courseId'], 'course-math-7');
+    expect(saved.single['className'], 'Grade 7');
+    expect(saved.single['section'], 'A');
+    expect(saved.single['title'], 'Fractions worksheet');
+    expect(saved.single['instructions'], 'Complete questions 1 to 10.');
+    expect(saved.single['isPublished'], isTrue);
+    expect(find.text('Homework published successfully.'), findsOneWidget);
+  });
+
+  testWidgets('requires both a title and instructions before publishing',
+      (tester) async {
+    final assignments = assignmentController();
+    final homework = homeworkController();
+    var createCalls = 0;
+
+    await tester.pumpWidget(MaterialApp(
+      home: TeacherHomeworkScreen(
+        teacherId: 'teacher-1',
+        assignmentStreamFactory: (_) => assignments.stream,
+        homeworkStreamFactory: (_) => homework.stream,
+        createHomework: ({
+          required teacherId,
+          required courseId,
+          required className,
+          required section,
+          required title,
+          required instructions,
+          dueAt,
+          isPublished = true,
+        }) async {
+          createCalls++;
+          return 'unused';
+        },
+      ),
+    ));
+    await tester.pump();
+    assignments.add([assignedClass]);
+    homework.add(const []);
+    await tester.pump();
+
+    await tester.tap(find.text('Create homework'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 250));
+    await tester.tap(find.text('Publish'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 300));
+
+    expect(find.text('Enter a homework title.'), findsOneWidget);
+    expect(find.text('Enter the homework instructions.'), findsOneWidget);
+    expect(createCalls, 0);
+  });
+}
