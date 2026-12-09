@@ -138,12 +138,22 @@ void main() {
     await tester.pump();
 
     expect(find.text('Amina Khan'), findsOneWidget);
-    expect(find.text('Bilal Ahmed'), findsOneWidget);
-    expect(find.text('Sara Ali'), findsOneWidget);
     expect(find.text('Present 3'), findsOneWidget);
+    await tester.scrollUntilVisible(
+      find.text('Bilal Ahmed'),
+      300,
+      scrollable: find.byType(Scrollable).last,
+    );
+    expect(find.text('Bilal Ahmed'), findsOneWidget);
+    await tester.scrollUntilVisible(
+      find.text('Sara Ali'),
+      300,
+      scrollable: find.byType(Scrollable).last,
+    );
+    expect(find.text('Sara Ali'), findsOneWidget);
 
     await tester.enterText(
-      find.byType(TextField),
+      find.byType(TextField).first,
       '06-02',
     );
     await tester.pump();
@@ -154,14 +164,24 @@ void main() {
     // The totals describe the complete roster, not just the filtered rows.
     expect(find.text('Present 3'), findsOneWidget);
 
-    await tester.enterText(find.byType(TextField), 'not-a-student');
+    await tester.enterText(find.byType(TextField).first, 'not-a-student');
     await tester.pump();
     expect(find.text('No students match this search.'), findsOneWidget);
 
     await tester.tap(find.byTooltip('Clear search'));
     await tester.pump();
     expect(find.text('Amina Khan'), findsOneWidget);
+    await tester.scrollUntilVisible(
+      find.text('Bilal Ahmed'),
+      300,
+      scrollable: find.byType(Scrollable).last,
+    );
     expect(find.text('Bilal Ahmed'), findsOneWidget);
+    await tester.scrollUntilVisible(
+      find.text('Sara Ali'),
+      300,
+      scrollable: find.byType(Scrollable).last,
+    );
     expect(find.text('Sara Ali'), findsOneWidget);
 
     await roster.close();
