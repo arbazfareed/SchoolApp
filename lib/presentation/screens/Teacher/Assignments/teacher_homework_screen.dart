@@ -86,8 +86,8 @@ class _TeacherHomeworkScreenState extends State<TeacherHomeworkScreen> {
   ) async {
     if (_openingForm || assignments.isEmpty || _teacherId == null) return;
     _openingForm = true;
-    final title = TextEditingController();
-    final instructions = TextEditingController();
+    var titleValue = '';
+    var instructionsValue = '';
     final formKey = GlobalKey<FormState>();
     var selected = _assignmentKey(assignments.first);
     DateTime? dueAt;
@@ -124,7 +124,8 @@ class _TeacherHomeworkScreenState extends State<TeacherHomeworkScreen> {
                       ),
                       const SizedBox(height: 12),
                       TextFormField(
-                        controller: title,
+                        initialValue: titleValue,
+                        onChanged: (value) => titleValue = value,
                         maxLength: 160,
                         decoration: const InputDecoration(labelText: 'Homework title'),
                         validator: (value) => (value ?? '').trim().isEmpty
@@ -132,7 +133,8 @@ class _TeacherHomeworkScreenState extends State<TeacherHomeworkScreen> {
                             : null,
                       ),
                       TextFormField(
-                        controller: instructions,
+                        initialValue: instructionsValue,
+                        onChanged: (value) => instructionsValue = value,
                         maxLength: 5000,
                         minLines: 3,
                         maxLines: 6,
@@ -188,8 +190,8 @@ class _TeacherHomeworkScreenState extends State<TeacherHomeworkScreen> {
                             courseId: (assignment['courseId'] ?? '').toString(),
                             className: (assignment['class'] ?? assignment['className'] ?? '').toString(),
                             section: (assignment['section'] ?? '').toString(),
-                            title: title.text.trim(),
-                            instructions: instructions.text.trim(),
+                            title: titleValue.trim(),
+                            instructions: instructionsValue.trim(),
                             dueAt: dueAt,
                             isPublished: true,
                           );
@@ -199,8 +201,8 @@ class _TeacherHomeworkScreenState extends State<TeacherHomeworkScreen> {
                         courseId: (assignment['courseId'] ?? '').toString(),
                         className: (assignment['class'] ?? assignment['className'] ?? '').toString(),
                         section: (assignment['section'] ?? '').toString(),
-                        title: title.text.trim(),
-                        instructions: instructions.text.trim(),
+                        title: titleValue.trim(),
+                        instructions: instructionsValue.trim(),
                         dueAt: dueAt,
                         isPublished: true,
                       );
@@ -229,8 +231,6 @@ class _TeacherHomeworkScreenState extends State<TeacherHomeworkScreen> {
         ),
       );
     } finally {
-      title.dispose();
-      instructions.dispose();
       _openingForm = false;
     }
   }
