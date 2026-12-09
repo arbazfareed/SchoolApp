@@ -19,6 +19,7 @@ typedef TeacherHomeworkCreator = Future<String> Function({
   DateTime? dueAt,
   bool isPublished,
 });
+typedef TeacherHomeworkUpdater = Future<void> Function(HomeworkAssignment assignment);
 
 class TeacherHomeworkScreen extends StatefulWidget {
   const TeacherHomeworkScreen({
@@ -27,12 +28,14 @@ class TeacherHomeworkScreen extends StatefulWidget {
     this.assignmentStreamFactory,
     this.homeworkStreamFactory,
     this.createHomework,
+    this.updateHomework,
   });
 
   final String? teacherId;
   final TeacherHomeworkAssignmentStreamFactory? assignmentStreamFactory;
   final TeacherHomeworkStreamFactory? homeworkStreamFactory;
   final TeacherHomeworkCreator? createHomework;
+  final TeacherHomeworkUpdater? updateHomework;
 
   @override
   State<TeacherHomeworkScreen> createState() => _TeacherHomeworkScreenState();
@@ -81,23 +84,26 @@ class _TeacherHomeworkScreenState extends State<TeacherHomeworkScreen> {
 
   void _retry() => setState(() => _bind(_teacherId));
 
-  Future<void> _showCreateDialog(
-    List<Map<String, dynamic>> assignments,
-  ) async {
+  Future<void> _showHomeworkDialog(
+    List<Map<String, dynamic>> assignments, {
+    HomeworkAssignment? existing,
+  }) async {
     if (_openingForm || assignments.isEmpty || _teacherId == null) return;
     _openingForm = true;
-    var titleValue = '';
-    var instructionsValue = '';
+    var titleValue = existing?.title ?? '';
+    var instructionsValue = existing?.instructions ?? '';
     final formKey = GlobalKey<FormState>();
-    var selected = _assignmentKey(assignments.first);
-    DateTime? dueAt;
+    var selected = existing == null
+        ? _assignmentKey(assignments.first)
+        : '${existing.courseId}|${existing.className}|${existing.section}';
+    DateTime? dueAt = existing?.dueAt;
     var saving = false;
     try {
       await showDialog<void>(
         context: context,
         builder: (dialogContext) => StatefulBuilder(
           builder: (context, setDialogState) => AlertDialog(
-            title: const Text('Create homework'),
+            title: Text(existing == null ? 'Create homework' : 'Edit homework'),
             content: SizedBox(
               width: 440,
               child: SingleChildScrollView(
@@ -107,7 +113,8 @@ class _TeacherHomeworkScreenState extends State<TeacherHomeworkScreen> {
                     mainAxisSize: MainAxisSize.min,
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
-                      DropdownButtonFormField<String>(
+                      if (existing == null)
+                        DropdownButtonFormField<String>(
                         value: selected,
                         isExpanded: true,
                         decoration: const InputDecoration(labelText: 'Assigned class and section'),
@@ -118,7 +125,7 @@ class _TeacherHomeworkScreenState extends State<TeacherHomeworkScreen> {
                             child: Text('${item['class'] ?? item['className'] ?? 'Class'} • ${item['section'] ?? ''}'),
                           );
                         }).toList(),
-                        onChanged: saving ? null : (value) {
+                        onChanged: saving || existing != null ? null : (value) {
                           if (value != null) setDialogState(() => selected = value);
                         },
                       ),
@@ -178,53 +185,75 @@ class _TeacherHomeworkScreenState extends State<TeacherHomeworkScreen> {
               FilledButton(
                 onPressed: saving ? null : () async {
                   if (!formKey.currentState!.validate()) return;
-                  final assignment = assignments.firstWhere(
-                    (item) => _assignmentKey(item) == selected,
-                  );
                   setDialogState(() => saving = true);
                   try {
-                    final create = widget.createHomework;
-                    if (create != null) {
-                      await create(
-                            teacherId: _teacherId!,
-                            courseId: (assignment['courseId'] ?? '').toString(),
-                            className: (assignment['class'] ?? assignment['className'] ?? '').toString(),
-                            section: (assignment['section'] ?? '').toString(),
-                            title: titleValue.trim(),
-                            instructions: instructionsValue.trim(),
-                            dueAt: dueAt,
-                            isPublished: true,
-                          );
-                    } else {
-                      await HomeworkRepository().create(
-                        teacherId: _teacherId!,
-                        courseId: (assignment['courseId'] ?? '').toString(),
-                        className: (assignment['class'] ?? assignment['className'] ?? '').toString(),
-                        section: (assignment['section'] ?? '').toString(),
+                    if (existing != null) {
+                      final updated = HomeworkAssignment(
+                        id: existing.id,
+                        teacherId: existing.teacherId,
+                        courseId: existing.courseId,
+                        className: existing.className,
+                        section: existing.section,
                         title: titleValue.trim(),
                         instructions: instructionsValue.trim(),
                         dueAt: dueAt,
-                        isPublished: true,
+                        isPublished: existing.isPublished,
+                        createdAt: existing.createdAt,
+                        updatedAt: DateTime.now(),
                       );
+                      final update = widget.updateHomework;
+                      if (update != null) {
+                        await update(updated);
+                      } else {
+                        await HomeworkRepository().update(updated);
+                      }
+                    } else {
+                      final assignment = assignments.firstWhere(
+                        (item) => _assignmentKey(item) == selected,
+                      );
+                      final create = widget.createHomework;
+                      if (create != null) {
+                        await create(
+                          teacherId: _teacherId!,
+                          courseId: (assignment['courseId'] ?? '').toString(),
+                          className: (assignment['class'] ?? assignment['className'] ?? '').toString(),
+                          section: (assignment['section'] ?? '').toString(),
+                          title: titleValue.trim(),
+                          instructions: instructionsValue.trim(),
+                          dueAt: dueAt,
+                          isPublished: true,
+                        );
+                      } else {
+                        await HomeworkRepository().create(
+                          teacherId: _teacherId!,
+                          courseId: (assignment['courseId'] ?? '').toString(),
+                          className: (assignment['class'] ?? assignment['className'] ?? '').toString(),
+                          section: (assignment['section'] ?? '').toString(),
+                          title: titleValue.trim(),
+                          instructions: instructionsValue.trim(),
+                          dueAt: dueAt,
+                          isPublished: true,
+                        );
+                      }
                     }
                     if (dialogContext.mounted) Navigator.pop(dialogContext);
                     if (mounted) {
                       ScaffoldMessenger.of(context).showSnackBar(
-                        const SnackBar(content: Text('Homework published successfully.')),
+                        SnackBar(content: Text(existing == null ? 'Homework published successfully.' : 'Homework updated successfully.')),
                       );
                     }
                   } catch (_) {
                     setDialogState(() => saving = false);
                     if (mounted) {
                       ScaffoldMessenger.of(context).showSnackBar(
-                        const SnackBar(content: Text('Could not publish homework. Check your assignment and try again.')),
+                        SnackBar(content: Text(existing == null ? 'Could not publish homework. Check your assignment and try again.' : 'Could not update homework. Please try again.')),
                       );
                     }
                   }
                 },
                 child: saving
                     ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2))
-                    : const Text('Publish'),
+                    : Text(existing == null ? 'Publish' : 'Save changes'),
               ),
             ],
           ),
@@ -268,7 +297,7 @@ class _TeacherHomeworkScreenState extends State<TeacherHomeworkScreen> {
                   child: Align(
                     alignment: Alignment.centerRight,
                     child: FilledButton.icon(
-                      onPressed: () => _showCreateDialog(assignments),
+                      onPressed: () => _showHomeworkDialog(assignments),
                       icon: const Icon(Icons.add),
                       label: const Text('Create homework'),
                     ),
@@ -315,6 +344,11 @@ class _TeacherHomeworkScreenState extends State<TeacherHomeworkScreen> {
                           ),
                         ),
                         isThreeLine: true,
+                        trailing: IconButton(
+                          tooltip: 'Edit homework',
+                          icon: const Icon(Icons.edit_outlined),
+                          onPressed: () => _showHomeworkDialog(assignments, existing: item),
+                        ),
                       ),
                     );
                   },
