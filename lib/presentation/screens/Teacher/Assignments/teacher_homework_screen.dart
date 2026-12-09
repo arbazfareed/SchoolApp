@@ -113,7 +113,8 @@ class _TeacherHomeworkScreenState extends State<TeacherHomeworkScreen> {
                     mainAxisSize: MainAxisSize.min,
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
-                      DropdownButtonFormField<String>(
+                      if (existing == null)
+                        DropdownButtonFormField<String>(
                         value: selected,
                         isExpanded: true,
                         decoration: const InputDecoration(labelText: 'Assigned class and section'),
@@ -184,9 +185,6 @@ class _TeacherHomeworkScreenState extends State<TeacherHomeworkScreen> {
               FilledButton(
                 onPressed: saving ? null : () async {
                   if (!formKey.currentState!.validate()) return;
-                  final assignment = assignments.firstWhere(
-                    (item) => _assignmentKey(item) == selected,
-                  );
                   setDialogState(() => saving = true);
                   try {
                     if (existing != null) {
@@ -210,6 +208,9 @@ class _TeacherHomeworkScreenState extends State<TeacherHomeworkScreen> {
                         await HomeworkRepository().update(updated);
                       }
                     } else {
+                      final assignment = assignments.firstWhere(
+                        (item) => _assignmentKey(item) == selected,
+                      );
                       final create = widget.createHomework;
                       if (create != null) {
                         await create(
