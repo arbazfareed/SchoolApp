@@ -239,6 +239,7 @@ void main() {
     ));
     await tester.pump();
     assignments.add([assignedClass]);
+    await tester.pump();
     homework.add([existing]);
     await tester.pump();
 
