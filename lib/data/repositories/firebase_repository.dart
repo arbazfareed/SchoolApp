@@ -106,6 +106,15 @@ class FirebaseRepository implements AuthRepository {
     }
   }
 
+  /// Send password reset email through Firebase Authentication.
+  Future<void> sendPasswordResetEmail(String email) async {
+    try {
+      await _auth.sendPasswordResetEmail(email: email.trim());
+    } on FirebaseAuthException catch (e) {
+      throw Exception(_getAuthErrorMessage(e.code));
+    }
+  }
+
   /// Sign out user
   Future<void> signOutUser() async {
     _clearCache();
