@@ -441,6 +441,8 @@ class _StudentHomeworkScreenState extends State<StudentHomeworkScreen> {
             ],
           );
         },
+      );
+        },
       ),
     );
   }
