@@ -26,12 +26,17 @@ class _StudentAnnouncementsScreenState
     _load();
   }
 
-  Future<List<AnnouncementModel>> _fetchAnnouncements() {
-    return widget.loadAnnouncements?.call() ??
-        AnnouncementRepository().getRecentAnnouncements(
-          limit: 50,
-          audience: 'students',
-        );
+  Future<List<AnnouncementModel>> _fetchAnnouncements({
+    bool forceRefresh = false,
+  }) {
+    if (widget.loadAnnouncements != null) {
+      return widget.loadAnnouncements!.call();
+    }
+    return AnnouncementRepository().getRecentAnnouncements(
+      limit: 50,
+      audience: 'students',
+      forceRefresh: forceRefresh,
+    );
   }
 
   void _load() {
@@ -39,8 +44,10 @@ class _StudentAnnouncementsScreenState
   }
 
   Future<void> _refresh() async {
-    final next = _fetchAnnouncements();
-    setState(() => _announcements = next);
+    final next = _fetchAnnouncements(forceRefresh: true);
+    setState(() {
+      _announcements = next;
+    });
     try {
       await next;
     } catch (_) {
@@ -63,7 +70,9 @@ class _StudentAnnouncementsScreenState
               title: 'Announcements could not be loaded',
               message: 'Check your connection and try again.',
               action: OutlinedButton.icon(
-                onPressed: () => setState(_load),
+                onPressed: () => setState(() {
+                  _announcements = _fetchAnnouncements(forceRefresh: true);
+                }),
                 icon: const Icon(Icons.refresh),
                 label: const Text('Retry'),
               ),

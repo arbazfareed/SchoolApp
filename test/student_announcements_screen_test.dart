@@ -53,6 +53,38 @@ void main() {
     expect(find.textContaining('will appear here'), findsOneWidget);
   });
 
+  testWidgets('pull-to-refresh reloads announcements', (tester) async {
+    var loads = 0;
+    await tester.pumpWidget(
+      MaterialApp(
+        home: StudentAnnouncementsScreen(
+          loadAnnouncements: () async {
+            loads++;
+            return [
+              announcement(
+                title: loads == 1 ? 'Original notice' : 'Updated notice',
+                urgent: false,
+              ),
+            ];
+          },
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(loads, 1);
+    expect(find.text('Original notice'), findsOneWidget);
+
+    await tester.drag(find.byType(ListView), const Offset(0, 500));
+    await tester.pump();
+    await tester.pump(const Duration(seconds: 1));
+    await tester.pumpAndSettle();
+
+    expect(loads, 2);
+    expect(find.text('Updated notice'), findsOneWidget);
+    expect(find.text('Original notice'), findsNothing);
+  });
+
   testWidgets('shows an error and retries a failed announcement load',
       (tester) async {
     var attempts = 0;

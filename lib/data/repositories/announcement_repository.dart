@@ -45,6 +45,7 @@ class AnnouncementRepository {
   Future<List<AnnouncementModel>> getRecentAnnouncements({
     int limit = 5,
     String audience = 'teachers',
+    bool forceRefresh = false,
   }) async {
     final safeLimit = limit.clamp(1, 50).toInt();
     final normalizedAudience = audience.toLowerCase().trim();
@@ -52,7 +53,9 @@ class AnnouncementRepository {
       throw ArgumentError.value(audience, 'audience', 'Must be teachers, students, or parents.');
     }
     final cacheKey = '$normalizedAudience:$safeLimit';
-    if (_recentCache.containsKey(cacheKey) && _isFresh(_recentCacheUpdated[cacheKey])) {
+    if (!forceRefresh &&
+        _recentCache.containsKey(cacheKey) &&
+        _isFresh(_recentCacheUpdated[cacheKey])) {
       return _recentCache[cacheKey]!;
     }
     try {
