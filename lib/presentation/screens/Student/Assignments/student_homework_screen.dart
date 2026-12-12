@@ -60,7 +60,7 @@ class _StudentHomeworkScreenState extends State<StudentHomeworkScreen> {
       );
       return;
     }
-    final controller = TextEditingController();
+    var response = '';
     try {
       final previous = widget.loadSubmissionResponse != null
           ? await widget.loadSubmissionResponse!(assignment.id)
@@ -68,20 +68,16 @@ class _StudentHomeworkScreenState extends State<StudentHomeworkScreen> {
               authUid: uid,
               homeworkId: assignment.id,
             ))?.response;
-      controller.text = previous ?? '';
+      response = previous ?? '';
     } catch (error) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(content: Text('Unable to load your saved response: $error')),
         );
       }
-      controller.dispose();
       return;
     }
-    if (!mounted) {
-      controller.dispose();
-      return;
-    }
+    if (!mounted) return;
     var saving = false;
     await showDialog<void>(
       context: context,
@@ -95,9 +91,12 @@ class _StudentHomeworkScreenState extends State<StudentHomeworkScreen> {
               children: [
                 const Text('Enter your written answer (up to 5,000 characters).'),
                 const SizedBox(height: 12),
-                TextField(
-                  controller: controller,
-                  onChanged: (_) => setDialogState(() {}),
+                TextFormField(
+                  initialValue: response,
+                  onChanged: (value) {
+                    response = value;
+                    setDialogState(() {});
+                  },
                   minLines: 5,
                   maxLines: 9,
                   maxLength: 5000,
@@ -117,18 +116,18 @@ class _StudentHomeworkScreenState extends State<StudentHomeworkScreen> {
               child: const Text('Cancel'),
             ),
             FilledButton(
-              onPressed: saving || controller.text.trim().isEmpty
+              onPressed: saving || response.trim().isEmpty
                   ? null
                   : () async {
                       setDialogState(() => saving = true);
                       try {
                         if (widget.submitResponse != null) {
-                          await widget.submitResponse!(assignment.id, controller.text);
+                          await widget.submitResponse!(assignment.id, response);
                         } else {
                           await HomeworkRepository().submitStudentResponse(
                             authUid: uid,
                             homeworkId: assignment.id,
-                            response: controller.text,
+                            response: response,
                           );
                         }
                         if (dialogContext.mounted) Navigator.pop(dialogContext);
@@ -156,7 +155,6 @@ class _StudentHomeworkScreenState extends State<StudentHomeworkScreen> {
         ),
       ),
     );
-    controller.dispose();
   }
 
   DateTime get _today {
