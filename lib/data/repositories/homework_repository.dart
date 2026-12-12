@@ -133,11 +133,22 @@ class HomeworkRepository {
     required String homeworkId,
   }) async {
     final studentId = await _linkedStudentId(authUid);
+    final studentSnapshot = await _db.collection('students').doc(studentId).get();
+    final studentData = studentSnapshot.data();
+    final className = studentData?['class'];
+    final section = studentData?['section'];
+    if (!studentSnapshot.exists ||
+        className is! String || className.trim().isEmpty ||
+        section is! String || section.trim().isEmpty) {
+      throw StateError('Your class and section could not be found.');
+    }
     final snapshots = await _db
         .collection('homework_submissions')
         .where('studentId', isEqualTo: studentId)
         .where('authUid', isEqualTo: authUid.trim())
         .where('homeworkId', isEqualTo: homeworkId)
+        .where('class', isEqualTo: className)
+        .where('section', isEqualTo: section)
         .limit(1)
         .get();
     if (snapshots.docs.isEmpty) return null;
