@@ -1152,6 +1152,7 @@ test("students can submit and edit only their own published homework response", 
   await assertSucceeds(getDocs(query(
     collection(studentDb, "homework_submissions"),
     where("studentId", "==", "school-student-1"),
+    where("authUid", "==", "student1"),
     where("homeworkId", "==", "homework-1")
   )));
   await assertSucceeds(updateDoc(submissionRef, {
