@@ -6,7 +6,7 @@ void main() {
   final submittedAt = DateTime(2026, 12, 12, 9);
 
   test('serializes and parses a valid homework submission', () {
-    const submission = HomeworkSubmission(
+    final submission = HomeworkSubmission(
       id: 'homework-1_student-1',
       homeworkId: 'homework-1',
       studentId: 'student-1',
@@ -38,7 +38,7 @@ void main() {
       'class': 'Grade 7',
       'section': 'A',
       'courseId': 'math',
-      'response': 'x' * 5001,
+      'response': List.filled(5001, 'x').join(),
       'submittedAt': Timestamp.fromDate(submittedAt),
       'updatedAt': Timestamp.fromDate(submittedAt),
     };
