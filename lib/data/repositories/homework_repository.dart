@@ -133,12 +133,17 @@ class HomeworkRepository {
     required String homeworkId,
   }) async {
     final studentId = await _linkedStudentId(authUid);
-    final ref = _db.collection('homework_submissions').doc('${homeworkId}_${studentId}');
-    final snapshot = await ref.get();
-    if (!snapshot.exists) return null;
+    final snapshots = await _db
+        .collection('homework_submissions')
+        .where('studentId', isEqualTo: studentId)
+        .where('homeworkId', isEqualTo: homeworkId)
+        .limit(1)
+        .get();
+    if (snapshots.docs.isEmpty) return null;
+    final snapshot = snapshots.docs.first;
     return HomeworkSubmission.tryFromFirestore(
       id: snapshot.id,
-      data: snapshot.data()!,
+      data: snapshot.data(),
     );
   }
 
@@ -175,7 +180,10 @@ class HomeworkRepository {
     final now = DateTime.now();
     final submissionId = '${homeworkId}_${studentId}';
     final ref = _db.collection('homework_submissions').doc(submissionId);
-    final existing = await ref.get();
+    final existing = await getStudentSubmission(
+      authUid: authUid,
+      homeworkId: homeworkId,
+    );
     final submission = HomeworkSubmission(
       id: submissionId,
       homeworkId: homeworkId,
@@ -185,10 +193,7 @@ class HomeworkRepository {
       section: homework.section,
       courseId: homework.courseId,
       response: normalizedResponse,
-      submittedAt: existing.exists
-          ? (HomeworkSubmission.tryFromFirestore(
-                  id: existing.id, data: existing.data()!)?.submittedAt ?? now)
-          : now,
+      submittedAt: existing?.submittedAt ?? now,
       updatedAt: now,
     );
     if (!submission.isValid) throw ArgumentError('The homework response is invalid.');
