@@ -11,6 +11,8 @@ class StudentHomeworkScreen extends StatefulWidget {
     this.authUid,
     this.assignments,
     this.clock,
+    this.loadSubmissionResponse,
+    this.submitResponse,
   });
 
   final String? authUid;
