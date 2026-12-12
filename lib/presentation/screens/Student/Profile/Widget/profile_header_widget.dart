@@ -1,16 +1,17 @@
-// lib/presentation/screens/Student/Profile/Widget/profile_header_widget.dart
 import 'package:flutter/material.dart';
 
 class ProfileHeaderWidget extends StatelessWidget {
   final String title;
   final VoidCallback? onBackPressed;
   final VoidCallback? onNotificationPressed;
+  final bool showNotificationAction;
 
   const ProfileHeaderWidget({
     super.key,
     required this.title,
     this.onBackPressed,
     this.onNotificationPressed,
+    this.showNotificationAction = true,
   });
 
   @override
@@ -53,13 +54,16 @@ class ProfileHeaderWidget extends StatelessWidget {
                 color: colorScheme.onBackground,
               ),
             ),
-            IconButton(
-              icon: Icon(
-                Icons.notifications_outlined,
-                color: colorScheme.onBackground,
-              ),
-              onPressed: onNotificationPressed,
-            ),
+            if (showNotificationAction)
+              IconButton(
+                icon: Icon(
+                  Icons.notifications_outlined,
+                  color: colorScheme.onBackground,
+                ),
+                onPressed: onNotificationPressed,
+              )
+            else
+              const SizedBox(width: 48),
           ],
         ),
       ),
