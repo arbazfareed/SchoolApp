@@ -1149,6 +1149,11 @@ test("students can submit and edit only their own published homework response", 
 
   await assertSucceeds(setDoc(submissionRef, payload));
   await assertSucceeds(getDoc(submissionRef));
+  await assertSucceeds(getDocs(query(
+    collection(studentDb, "homework_submissions"),
+    where("studentId", "==", "school-student-1"),
+    where("homeworkId", "==", "homework-1")
+  )));
   await assertSucceeds(updateDoc(submissionRef, {
     response: "The corrected answer is 3/4.",
     updatedAt: new Date("2026-12-12T09:00:00.000Z")
