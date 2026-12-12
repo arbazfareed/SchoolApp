@@ -1,12 +1,21 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
+import 'package:provider/provider.dart';
 import 'package:school_system/data/models/attendance_record.dart';
 import 'package:school_system/data/repositories/attendance_repository.dart';
 import 'package:school_system/data/utils/student_attendance_history.dart';
 import 'package:school_system/presentation/viewmodels/auth_viewmodel.dart';
 
 class StudentAttendanceScreen extends StatefulWidget {
-  const StudentAttendanceScreen({super.key});
+  const StudentAttendanceScreen({
+    super.key,
+    this.authUid,
+    this.loadAttendance,
+  });
+
+  /// Optional seams allow deterministic screen tests without Firebase.
+  final String? authUid;
+  final Future<List<AttendanceRecord>> Function(String authUid)? loadAttendance;
   @override
   State<StudentAttendanceScreen> createState() => _StudentAttendanceScreenState();
 }
@@ -15,7 +24,6 @@ class _StudentAttendanceScreenState extends State<StudentAttendanceScreen>
     with SingleTickerProviderStateMixin {
   late final TabController _tabs;
   late Future<List<AttendanceRecord>> _future;
-  final AttendanceRepository _repository = AttendanceRepository();
   String? _uid;
 
   @override
@@ -38,34 +46,56 @@ class _StudentAttendanceScreenState extends State<StudentAttendanceScreen>
   }
 
   Future<List<AttendanceRecord>> _loadAttendance(String authUid) async {
-    final studentId = await _repository.studentIdForAuthUid(authUid);
+    final loader = widget.loadAttendance;
+    if (loader != null) return loader(authUid);
+    final repository = AttendanceRepository();
+    final studentId = await repository.studentIdForAuthUid(authUid);
     if (studentId == null) {
       throw StateError(
         'Your school student record is not linked to this login. Please contact the school administrator.',
       );
     }
-    return _repository.studentHistory(studentId);
+    return repository.studentHistory(studentId);
+  }
+
+  Future<void> _refresh(String uid) async {
+    final next = _loadAttendance(uid);
+    setState(() {
+      _future = next;
+    });
+    try {
+      await next;
+    } catch (_) {
+      // FutureBuilder displays the error and keeps Retry available.
+    }
   }
 
   @override
   Widget build(BuildContext context) {
+    final uid = widget.authUid ?? context.watch<AuthViewModel>().userData?.uid;
+    if (uid == null || uid.trim().isEmpty) {
+      return const Scaffold(body: Center(child: CircularProgressIndicator()));
+    }
+    _load(uid);
     final theme = Theme.of(context);
-    return Consumer<AuthViewModel>(
-      builder: (context, auth, _) {
-        final user = auth.userData;
-        if (user == null) {
-          return const Scaffold(body: Center(child: CircularProgressIndicator()));
-        }
-        _load(user.uid);
-        return Scaffold(
-          appBar: AppBar(title: const Text('Attendance')),
-          body: FutureBuilder<List<AttendanceRecord>>(
-            future: _future,
-            builder: (context, snapshot) {
+    return Scaffold(
+      appBar: AppBar(
+        title: const Text('Attendance'),
+        actions: [
+          IconButton(
+            tooltip: 'Refresh attendance',
+            onPressed: () => _refresh(uid),
+            icon: const Icon(Icons.refresh),
+          ),
+        ],
+      ),
+      body: FutureBuilder<List<AttendanceRecord>>(
+        future: _future,
+        builder: (context, snapshot) {
               if (snapshot.connectionState == ConnectionState.waiting) {
                 return const Center(child: CircularProgressIndicator());
               }
-              if (snapshot.hasError) return _error(user.uid, snapshot.error);
+              if (snapshot.hasError) return _error(uid, snapshot.error);
               final records = snapshot.data ?? [];
               if (records.isEmpty) return _empty(theme);
               records.sort((a, b) => b.dateKey.compareTo(a.dateKey));
@@ -123,10 +153,8 @@ class _StudentAttendanceScreenState extends State<StudentAttendanceScreen>
                   ),
                 ],
               );
-            },
-          ),
-        );
-      },
+        },
+      ),
     );
   }
 
@@ -358,9 +386,11 @@ class _StudentAttendanceScreenState extends State<StudentAttendanceScreen>
               ),
               const SizedBox(height: 12),
               ElevatedButton(
-                onPressed: () => setState(
-                  () => _future = _loadAttendance(uid),
-                ),
+                onPressed: () {
+                  setState(() {
+                    _future = _loadAttendance(uid);
+                  });
+                },
                 child: const Text('Retry'),
               ),
             ],
