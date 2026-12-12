@@ -322,9 +322,18 @@ service cloud.firestore {
         && data.isPublished is bool
         && data.createdAt is timestamp && data.updatedAt is timestamp;
     }
+    function studentOwnsHomework(data) {
+      let linkPath = /databases/$(database)/documents/student_auth_links/$(request.auth.uid);
+      return isStudent() && exists(linkPath)
+        && exists(/databases/$(database)/documents/students/$(get(linkPath).data.studentId))
+        && data.isPublished == true
+        && data.class == get(/databases/$(database)/documents/students/$(get(linkPath).data.studentId)).data.class
+        && data.section == get(/databases/$(database)/documents/students/$(get(linkPath).data.studentId)).data.section;
+    }
     match /homework_assignments/{homeworkId} {
       allow read: if isAdmin()
-        || (isActiveTeacher() && resource.data.teacherId == request.auth.uid);
+        || (isActiveTeacher() && resource.data.teacherId == request.auth.uid)
+        || studentOwnsHomework(resource.data);
       allow create: if isActiveTeacher()
         && validHomeworkAssignment(request.resource.data)
         && request.resource.data.teacherId == request.auth.uid
