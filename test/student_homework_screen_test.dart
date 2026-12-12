@@ -151,4 +151,39 @@ void main() {
     expect(find.text('Unable to load your homework.'), findsOneWidget);
     expect(find.text('Retry'), findsOneWidget);
   });
+
+  testWidgets("loads and submits a student's written homework response",
+      (tester) async {
+    String? submitted;
+    await tester.pumpWidget(MaterialApp(
+      home: StudentHomeworkScreen(
+        authUid: 'student-auth-1',
+        assignments: Stream.value([
+          homework(
+            id: 'homework-1',
+            title: 'Fractions practice',
+            dueAt: DateTime(2026, 12, 20),
+          ),
+        ]),
+        loadSubmissionResponse: (_) async => 'My saved answer',
+        submitResponse: (_, response) async {
+          submitted = response;
+        },
+      ),
+    ));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('Submit / edit response'));
+    await tester.pumpAndSettle();
+    expect(find.text('Submit: Fractions practice'), findsOneWidget);
+    expect(find.text('My saved answer'), findsOneWidget);
+
+    await tester.enterText(find.byType(TextField), 'The answer is 3/4.');
+    await tester.pump();
+    await tester.tap(find.text('Submit response'));
+    await tester.pumpAndSettle();
+
+    expect(submitted, 'The answer is 3/4.');
+    expect(find.text('Homework response submitted.'), findsOneWidget);
+  });
 }

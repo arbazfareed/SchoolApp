@@ -349,6 +349,63 @@ service cloud.firestore {
         && attendanceAssignment(resource.data.courseId, resource.data.class, resource.data.section);
       allow delete: if isAdmin();
     }
+
+    function linkedStudentOwnsSubmission(data) {
+      let linkPath = /databases/$(database)/documents/student_auth_links/$(request.auth.uid);
+      let studentPath = /databases/$(database)/documents/students/$(data.studentId);
+      return isStudent()
+        && data.authUid == request.auth.uid
+        && exists(linkPath)
+        && get(linkPath).data.studentId == data.studentId
+        && exists(studentPath)
+        && get(studentPath).data.class == data.class
+        && get(studentPath).data.section == data.section;
+    }
+    function validHomeworkSubmission(data, homeworkId) {
+      let homeworkPath = /databases/$(database)/documents/homework_assignments/$(homeworkId);
+      return data.keys().hasOnly(['homeworkId','studentId','authUid','class','section','courseId','response','submittedAt','updatedAt'])
+        && data.keys().hasAll(['homeworkId','studentId','authUid','class','section','courseId','response','submittedAt','updatedAt'])
+        && data.homeworkId == homeworkId
+        && data.studentId is string && data.studentId.size() > 0 && data.studentId.size() <= 128
+        && data.authUid is string && data.authUid.size() > 0 && data.authUid.size() <= 128
+        && data.class is string && data.class.size() > 0 && data.class.size() <= 80
+        && data.section is string && data.section.size() > 0 && data.section.size() <= 20
+        && data.courseId is string && data.courseId.size() > 0 && data.courseId.size() <= 128
+        && data.response is string && data.response.size() > 0 && data.response.size() <= 5000
+        && data.submittedAt is timestamp && data.updatedAt is timestamp
+        && exists(homeworkPath)
+        && get(homeworkPath).data.isPublished == true
+        && get(homeworkPath).data.class == data.class
+        && get(homeworkPath).data.section == data.section
+        && get(homeworkPath).data.courseId == data.courseId;
+    }
+    function assignedTeacherOwnsSubmission(data) {
+      let homeworkPath = /databases/$(database)/documents/homework_assignments/$(data.homeworkId);
+      return isActiveTeacher()
+        && exists(homeworkPath)
+        && get(homeworkPath).data.teacherId == request.auth.uid
+        && attendanceAssignment(get(homeworkPath).data.courseId, get(homeworkPath).data.class, get(homeworkPath).data.section);
+    }
+    match /homework_submissions/{submissionId} {
+      allow read: if isAdmin()
+        || linkedStudentOwnsSubmission(resource.data)
+        || assignedTeacherOwnsSubmission(resource.data);
+      allow create: if validHomeworkSubmission(request.resource.data, request.resource.data.homeworkId)
+        && submissionId == request.resource.data.homeworkId + '_' + request.resource.data.studentId
+        && linkedStudentOwnsSubmission(request.resource.data);
+      allow update: if validHomeworkSubmission(request.resource.data, resource.data.homeworkId)
+        && submissionId == resource.data.homeworkId + '_' + resource.data.studentId
+        && linkedStudentOwnsSubmission(resource.data)
+        && linkedStudentOwnsSubmission(request.resource.data)
+        && request.resource.data.homeworkId == resource.data.homeworkId
+        && request.resource.data.studentId == resource.data.studentId
+        && request.resource.data.authUid == resource.data.authUid
+        && request.resource.data.class == resource.data.class
+        && request.resource.data.section == resource.data.section
+        && request.resource.data.courseId == resource.data.courseId
+        && request.resource.data.submittedAt == resource.data.submittedAt;
+      allow delete: if isAdmin();
+    }
     // Unlisted collections are denied.
   }
 }

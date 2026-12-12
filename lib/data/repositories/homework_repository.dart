@@ -1,6 +1,7 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
 
 import '../models/homework_assignment.dart';
+import '../models/homework_submission.dart';
 
 /// Firestore access for teacher-authored homework assignments.
 ///
@@ -113,6 +114,102 @@ class HomeworkRepository {
           });
           return assignments;
         });
+  }
+
+  Future<String> _linkedStudentId(String authUid) async {
+    final uid = authUid.trim();
+    if (uid.isEmpty) throw ArgumentError('Student account ID is required.');
+    final link = await _db.collection('student_auth_links').doc(uid).get();
+    final studentId = link.data()?['studentId'];
+    if (!link.exists || studentId is! String || studentId.trim().isEmpty) {
+      throw StateError('Your school student record is not linked to this login.');
+    }
+    return studentId.trim();
+  }
+
+  /// Reads only this student's response for the selected homework.
+  Future<HomeworkSubmission?> getStudentSubmission({
+    required String authUid,
+    required String homeworkId,
+  }) async {
+    final studentId = await _linkedStudentId(authUid);
+    final studentSnapshot = await _db.collection('students').doc(studentId).get();
+    final studentData = studentSnapshot.data();
+    final className = studentData?['class'];
+    final section = studentData?['section'];
+    if (!studentSnapshot.exists ||
+        className is! String || className.trim().isEmpty ||
+        section is! String || section.trim().isEmpty) {
+      throw StateError('Your class and section could not be found.');
+    }
+    final snapshots = await _db
+        .collection('homework_submissions')
+        .where('studentId', isEqualTo: studentId)
+        .where('authUid', isEqualTo: authUid.trim())
+        .where('homeworkId', isEqualTo: homeworkId)
+        .where('class', isEqualTo: className)
+        .where('section', isEqualTo: section)
+        .limit(1)
+        .get();
+    if (snapshots.docs.isEmpty) return null;
+    final snapshot = snapshots.docs.first;
+    return HomeworkSubmission.tryFromFirestore(
+      id: snapshot.id,
+      data: snapshot.data(),
+    );
+  }
+
+  /// Saves a text response under a deterministic per-student/per-homework ID.
+  /// Firestore Rules independently verify the linked identity and class scope.
+  Future<void> submitStudentResponse({
+    required String authUid,
+    required String homeworkId,
+    required String response,
+  }) async {
+    final normalizedResponse = response.trim();
+    if (normalizedResponse.isEmpty || normalizedResponse.length > 5000) {
+      throw ArgumentError('Enter a response of 1 to 5,000 characters.');
+    }
+    final studentId = await _linkedStudentId(authUid);
+    final homeworkSnapshot = await _assignments.doc(homeworkId).get();
+    final homework = homeworkSnapshot.exists
+        ? HomeworkAssignment.tryFromFirestore(
+            id: homeworkSnapshot.id,
+            data: homeworkSnapshot.data()!,
+          )
+        : null;
+    if (homework == null || !homework.isPublished) {
+      throw StateError('This homework is no longer available for submission.');
+    }
+    final studentSnapshot = await _db.collection('students').doc(studentId).get();
+    final studentData = studentSnapshot.data();
+    if (!studentSnapshot.exists ||
+        studentData?['class'] != homework.className ||
+        studentData?['section'] != homework.section) {
+      throw StateError('This homework is not assigned to your linked class and section.');
+    }
+
+    final now = DateTime.now();
+    final submissionId = '${homeworkId}_${studentId}';
+    final ref = _db.collection('homework_submissions').doc(submissionId);
+    final existing = await getStudentSubmission(
+      authUid: authUid,
+      homeworkId: homeworkId,
+    );
+    final submission = HomeworkSubmission(
+      id: submissionId,
+      homeworkId: homeworkId,
+      studentId: studentId,
+      authUid: authUid.trim(),
+      className: homework.className,
+      section: homework.section,
+      courseId: homework.courseId,
+      response: normalizedResponse,
+      submittedAt: existing?.submittedAt ?? now,
+      updatedAt: now,
+    );
+    if (!submission.isValid) throw ArgumentError('The homework response is invalid.');
+    await ref.set(submission.toFirestore());
   }
 
   Future<void> update(HomeworkAssignment assignment) async {
