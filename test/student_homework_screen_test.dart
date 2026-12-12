@@ -152,7 +152,7 @@ void main() {
     expect(find.text('Retry'), findsOneWidget);
   });
 
-  testWidgets('loads and submits a student's written homework response',
+  testWidgets("loads and submits a student's written homework response",
       (tester) async {
     String? submitted;
     await tester.pumpWidget(MaterialApp(
