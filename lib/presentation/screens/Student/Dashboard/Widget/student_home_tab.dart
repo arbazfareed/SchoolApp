@@ -7,6 +7,7 @@ import 'package:school_system/presentation/widgets/common/shimmer_loader.dart';
 import 'package:school_system/presentation/screens/Student/Marks/student_marks_screen.dart';
 import 'package:school_system/presentation/screens/Student/Attendance/student_attendance_screen.dart';
 import 'package:school_system/presentation/screens/Student/Timetable/student_timetable_screen.dart';
+import 'package:school_system/presentation/screens/Student/Assignments/student_homework_screen.dart';
 
 class StudentHomeTab extends StatelessWidget {
   final Function(ThemeMode)? onThemeChanged;
@@ -115,6 +116,26 @@ class StudentHomeTab extends StatelessWidget {
                               context,
                               MaterialPageRoute(
                                 builder: (_) => const StudentTimetableScreen(),
+                              ),
+                            );
+                          },
+                        ),
+                      ),
+                      const SizedBox(height: 24),
+
+                      Card(
+                        child: ListTile(
+                          leading: const CircleAvatar(
+                            child: Icon(Icons.menu_book_outlined),
+                          ),
+                          title: const Text('My Homework'),
+                          subtitle: const Text('View homework published for your class and section'),
+                          trailing: const Icon(Icons.chevron_right),
+                          onTap: () {
+                            Navigator.push(
+                              context,
+                              MaterialPageRoute(
+                                builder: (_) => StudentHomeworkScreen(authUid: user.uid),
                               ),
                             );
                           },
