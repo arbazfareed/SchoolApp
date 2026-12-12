@@ -96,6 +96,7 @@ class _StudentHomeworkScreenState extends State<StudentHomeworkScreen> {
                 const SizedBox(height: 12),
                 TextField(
                   controller: controller,
+                  onChanged: (_) => setDialogState(() {}),
                   minLines: 5,
                   maxLines: 9,
                   maxLength: 5000,
