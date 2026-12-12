@@ -16,6 +16,8 @@ class StudentHomeworkScreen extends StatefulWidget {
   final String? authUid;
   final Stream<List<HomeworkAssignment>>? assignments;
   final DateTime Function()? clock;
+  final Future<String?> Function(String homeworkId)? loadSubmissionResponse;
+  final Future<void> Function(String homeworkId, String response)? submitResponse;
 
   @override
   State<StudentHomeworkScreen> createState() => _StudentHomeworkScreenState();
@@ -47,6 +49,113 @@ class _StudentHomeworkScreenState extends State<StudentHomeworkScreen> {
   }
 
   void _retry() => setState(_bindAssignments);
+
+  Future<void> _openSubmission(HomeworkAssignment assignment) async {
+    final uid = widget.authUid ?? FirebaseAuth.instance.currentUser?.uid;
+    if (uid == null || uid.trim().isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('A signed-in student account is required.')),
+      );
+      return;
+    }
+    final repository = HomeworkRepository();
+    final controller = TextEditingController();
+    try {
+      final previous = widget.loadSubmissionResponse != null
+          ? await widget.loadSubmissionResponse!(assignment.id)
+          : (await repository.getStudentSubmission(
+              authUid: uid,
+              homeworkId: assignment.id,
+            ))?.response;
+      controller.text = previous ?? '';
+    } catch (error) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Unable to load your saved response: $error')),
+        );
+      }
+      controller.dispose();
+      return;
+    }
+    if (!mounted) {
+      controller.dispose();
+      return;
+    }
+    var saving = false;
+    await showDialog<void>(
+      context: context,
+      builder: (dialogContext) => StatefulBuilder(
+        builder: (context, setDialogState) => AlertDialog(
+          title: Text('Submit: ${assignment.title}'),
+          content: SingleChildScrollView(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                const Text('Enter your written answer (up to 5,000 characters).'),
+                const SizedBox(height: 12),
+                TextField(
+                  controller: controller,
+                  minLines: 5,
+                  maxLines: 9,
+                  maxLength: 5000,
+                  enabled: !saving,
+                  decoration: const InputDecoration(
+                    labelText: 'Your response',
+                    border: OutlineInputBorder(),
+                    alignLabelWithHint: true,
+                  ),
+                ),
+              ],
+            ),
+          ),
+          actions: [
+            TextButton(
+              onPressed: saving ? null : () => Navigator.pop(dialogContext),
+              child: const Text('Cancel'),
+            ),
+            FilledButton(
+              onPressed: saving || controller.text.trim().isEmpty
+                  ? null
+                  : () async {
+                      setDialogState(() => saving = true);
+                      try {
+                        if (widget.submitResponse != null) {
+                          await widget.submitResponse!(assignment.id, controller.text);
+                        } else {
+                          await repository.submitStudentResponse(
+                            authUid: uid,
+                            homeworkId: assignment.id,
+                            response: controller.text,
+                          );
+                        }
+                        if (dialogContext.mounted) Navigator.pop(dialogContext);
+                        if (mounted) {
+                          ScaffoldMessenger.of(this.context).showSnackBar(
+                            const SnackBar(content: Text('Homework response submitted.')),
+                          );
+                        }
+                      } catch (error) {
+                        setDialogState(() => saving = false);
+                        ScaffoldMessenger.of(dialogContext).showSnackBar(
+                          SnackBar(content: Text('Submission failed: $error')),
+                        );
+                      }
+                    },
+              child: saving
+                  ? const SizedBox(
+                      width: 18,
+                      height: 18,
+                      child: CircularProgressIndicator(strokeWidth: 2),
+                    )
+                  : const Text('Submit response'),
+            ),
+          ],
+        ),
+      ),
+    );
+    controller.dispose();
+  }
 
   DateTime get _today {
     final value = (widget.clock ?? DateTime.now)();
@@ -255,6 +364,15 @@ class _StudentHomeworkScreenState extends State<StudentHomeworkScreen> {
                                             : null,
                                       ),
                                     ],
+                                  ),
+                                  const SizedBox(height: 8),
+                                  Align(
+                                    alignment: Alignment.centerRight,
+                                    child: OutlinedButton.icon(
+                                      onPressed: () => _openSubmission(assignment),
+                                      icon: const Icon(Icons.edit_note),
+                                      label: const Text('Submit / edit response'),
+                                    ),
                                   ),
                                 ],
                               ),
