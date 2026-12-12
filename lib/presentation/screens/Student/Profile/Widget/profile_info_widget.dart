@@ -1,17 +1,10 @@
-// lib/presentation/screens/Student/Profile/Widget/profile_info_widget.dart
 import 'package:flutter/material.dart';
+import 'package:school_system/data/models/user_data_model.dart';
 
 class ProfileInfoWidget extends StatelessWidget {
-  final dynamic user;
-  final String? className;
-  final String? section;
+  final UserDataModel user;
 
-  const ProfileInfoWidget({
-    super.key,
-    required this.user,
-    this.className = 'Class 10',
-    this.section = 'Section A',
-  });
+  const ProfileInfoWidget({super.key, required this.user});
 
   @override
   Widget build(BuildContext context) {
@@ -20,60 +13,24 @@ class ProfileInfoWidget extends StatelessWidget {
 
     return Column(
       children: [
-        // Profile Picture
-        Stack(
-          children: [
-            CircleAvatar(
-              radius: 60,
-              backgroundColor: colorScheme.primary.withOpacity(0.2),
-              child: Text(
-                user.fullName.isNotEmpty ? user.fullName[0].toUpperCase() : 'U',
-                style: TextStyle(
-                  fontSize: 48,
-                  fontWeight: FontWeight.bold,
-                  color: colorScheme.primary,
-                ),
-              ),
+        CircleAvatar(
+          radius: 60,
+          backgroundColor: colorScheme.primary.withOpacity(0.2),
+          child: Text(
+            user.initials,
+            style: TextStyle(
+              fontSize: 40,
+              fontWeight: FontWeight.bold,
+              color: colorScheme.primary,
             ),
-            Positioned(
-              bottom: 0,
-              right: 0,
-              child: Container(
-                padding: const EdgeInsets.all(8),
-                decoration: BoxDecoration(
-                  color: colorScheme.primary,
-                  shape: BoxShape.circle,
-                  border: Border.all(
-                    color: theme.scaffoldBackgroundColor,
-                    width: 2,
-                  ),
-                ),
-                child: const Icon(
-                  Icons.camera_alt,
-                  color: Colors.white,
-                  size: 16,
-                ),
-              ),
-            ),
-          ],
-        ),
-        const SizedBox(height: 16),
-
-        // User Info
-        Text(
-          user.fullName,
-          style: TextStyle(
-            fontSize: 24,
-            fontWeight: FontWeight.bold,
-            color: colorScheme.onBackground,
           ),
         ),
-        const SizedBox(height: 4),
+        const SizedBox(height: 16),
         Text(
-          '$className, $section',
-          style: TextStyle(
-            fontSize: 16,
-            color: colorScheme.onBackground.withOpacity(0.7),
+          user.fullName,
+          textAlign: TextAlign.center,
+          style: theme.textTheme.headlineSmall?.copyWith(
+            fontWeight: FontWeight.bold,
           ),
         ),
         const SizedBox(height: 8),
@@ -84,7 +41,7 @@ class ProfileInfoWidget extends StatelessWidget {
             borderRadius: BorderRadius.circular(20),
           ),
           child: Text(
-            'STUDENT',
+            user.role.toUpperCase(),
             style: TextStyle(
               fontSize: 12,
               fontWeight: FontWeight.bold,
