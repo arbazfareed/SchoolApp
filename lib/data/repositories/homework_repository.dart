@@ -136,6 +136,7 @@ class HomeworkRepository {
     final snapshots = await _db
         .collection('homework_submissions')
         .where('studentId', isEqualTo: studentId)
+        .where('authUid', isEqualTo: authUid.trim())
         .where('homeworkId', isEqualTo: homeworkId)
         .limit(1)
         .get();
