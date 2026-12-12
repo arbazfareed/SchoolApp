@@ -60,12 +60,11 @@ class _StudentHomeworkScreenState extends State<StudentHomeworkScreen> {
       );
       return;
     }
-    HomeworkRepository? repository;
     final controller = TextEditingController();
     try {
       final previous = widget.loadSubmissionResponse != null
           ? await widget.loadSubmissionResponse!(assignment.id)
-          : (await (repository = HomeworkRepository()).getStudentSubmission(
+          : (await HomeworkRepository().getStudentSubmission(
               authUid: uid,
               homeworkId: assignment.id,
             ))?.response;
@@ -126,8 +125,7 @@ class _StudentHomeworkScreenState extends State<StudentHomeworkScreen> {
                         if (widget.submitResponse != null) {
                           await widget.submitResponse!(assignment.id, controller.text);
                         } else {
-                          repository ??= HomeworkRepository();
-                          await repository!.submitStudentResponse(
+                          await HomeworkRepository().submitStudentResponse(
                             authUid: uid,
                             homeworkId: assignment.id,
                             response: controller.text,
