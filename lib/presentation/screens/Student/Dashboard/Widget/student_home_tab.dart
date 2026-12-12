@@ -7,6 +7,7 @@ import 'package:school_system/presentation/screens/Student/Marks/student_marks_s
 import 'package:school_system/presentation/screens/Student/Attendance/student_attendance_screen.dart';
 import 'package:school_system/presentation/screens/Student/Timetable/student_timetable_screen.dart';
 import 'package:school_system/presentation/screens/Student/Assignments/student_homework_screen.dart';
+import 'package:school_system/presentation/screens/Student/Announcements/student_announcements_screen.dart';
 
 class StudentHomeTab extends StatelessWidget {
   final Function(ThemeMode)? onThemeChanged;
@@ -102,6 +103,12 @@ class StudentHomeTab extends StatelessWidget {
                           context,
                           MaterialPageRoute(
                             builder: (_) => StudentHomeworkScreen(authUid: user.uid),
+                          ),
+                        ),
+                        onAnnouncementsTap: () => Navigator.push(
+                          context,
+                          MaterialPageRoute(
+                            builder: (_) => const StudentAnnouncementsScreen(),
                           ),
                         ),
                       ),
@@ -230,12 +237,14 @@ class StudentDashboardFeatureLinks extends StatelessWidget {
     required this.onMarksTap,
     required this.onTimetableTap,
     required this.onHomeworkTap,
+    required this.onAnnouncementsTap,
   });
 
   final VoidCallback onAttendanceTap;
   final VoidCallback onMarksTap;
   final VoidCallback onTimetableTap;
   final VoidCallback onHomeworkTap;
+  final VoidCallback onAnnouncementsTap;
 
   @override
   Widget build(BuildContext context) {
@@ -268,6 +277,13 @@ class StudentDashboardFeatureLinks extends StatelessWidget {
           title: 'My Homework',
           subtitle: 'View and submit homework published for your class',
           onTap: onHomeworkTap,
+        ),
+        _featureTile(
+          context,
+          icon: Icons.campaign_outlined,
+          title: 'School Announcements',
+          subtitle: 'Read important notices for students and the whole school',
+          onTap: onAnnouncementsTap,
         ),
       ],
     );
