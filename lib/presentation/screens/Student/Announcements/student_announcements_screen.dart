@@ -45,7 +45,9 @@ class _StudentAnnouncementsScreenState
 
   Future<void> _refresh() async {
     final next = _fetchAnnouncements(forceRefresh: true);
-    setState(() => _announcements = next);
+    setState(() {
+      _announcements = next;
+    });
     try {
       await next;
     } catch (_) {
