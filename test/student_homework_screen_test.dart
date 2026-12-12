@@ -211,7 +211,7 @@ void main() {
     expect(find.text('Checking submission status…'), findsOneWidget);
 
     submissions.add(const []);
-    await tester.pump();
+    await tester.pumpAndSettle();
     expect(find.text('Not submitted'), findsOneWidget);
 
     submissions.add([
@@ -228,7 +228,7 @@ void main() {
         updatedAt: DateTime(2026, 12, 12, 9),
       ),
     ]);
-    await tester.pump();
+    await tester.pumpAndSettle();
 
     expect(find.text('Submitted 12/12/2026'), findsOneWidget);
     expect(find.text('Not submitted'), findsNothing);
