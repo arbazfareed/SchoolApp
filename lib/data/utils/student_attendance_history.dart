@@ -48,3 +48,20 @@ List<AttendanceRecord> studentAbsenceHistory(
       .toList(growable: false);
   return absences.toList()..sort((a, b) => b.dateKey.compareTo(a.dateKey));
 }
+
+/// Returns every month represented by attendance records, newest first.
+/// Invalid date keys are ignored rather than creating misleading groups.
+List<DateTime> studentAttendanceRecordedMonths(
+  Iterable<AttendanceRecord> records,
+) {
+  final monthsByKey = <String, DateTime>{};
+  for (final record in records) {
+    final date = DateTime.tryParse(record.dateKey);
+    if (date == null) continue;
+    final month = DateTime(date.year, date.month);
+    final key = '${month.year}-${month.month.toString().padLeft(2, '0')}';
+    monthsByKey[key] = month;
+  }
+  return monthsByKey.values.toList()
+    ..sort((a, b) => b.compareTo(a));
+}
