@@ -13,6 +13,7 @@ void main() {
             onMarksTap: () {},
             onTimetableTap: () {},
             onHomeworkTap: () {},
+            onAnnouncementsTap: () {},
           ),
         ),
       ),
@@ -22,6 +23,7 @@ void main() {
     expect(find.text('Marks & Performance'), findsOneWidget);
     expect(find.text('My Weekly Timetable'), findsOneWidget);
     expect(find.text('My Homework'), findsOneWidget);
+    expect(find.text('School Announcements'), findsOneWidget);
 
     expect(find.text('95%'), findsNothing);
     expect(find.text('A-'), findsNothing);
@@ -39,6 +41,7 @@ void main() {
     var marksTaps = 0;
     var timetableTaps = 0;
     var homeworkTaps = 0;
+    var announcementsTaps = 0;
 
     await tester.pumpWidget(
       MaterialApp(
@@ -48,6 +51,7 @@ void main() {
             onMarksTap: () => marksTaps++,
             onTimetableTap: () => timetableTaps++,
             onHomeworkTap: () => homeworkTaps++,
+            onAnnouncementsTap: () => announcementsTaps++,
           ),
         ),
       ),
@@ -57,10 +61,12 @@ void main() {
     await tester.tap(find.text('Marks & Performance'));
     await tester.tap(find.text('My Weekly Timetable'));
     await tester.tap(find.text('My Homework'));
+    await tester.tap(find.text('School Announcements'));
 
     expect(attendanceTaps, 1);
     expect(marksTaps, 1);
     expect(timetableTaps, 1);
     expect(homeworkTaps, 1);
+    expect(announcementsTaps, 1);
   });
 }
