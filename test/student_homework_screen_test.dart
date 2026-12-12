@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:school_system/data/models/homework_assignment.dart';
+import 'package:school_system/data/models/homework_submission.dart';
 import 'package:school_system/presentation/screens/Student/Assignments/student_homework_screen.dart';
 
 void main() {
@@ -186,4 +187,51 @@ void main() {
     expect(submitted, 'The answer is 3/4.');
     expect(find.text('Homework response submitted.'), findsOneWidget);
   });
+  testWidgets('shows live submitted and not-submitted status for each task',
+      (tester) async {
+    final submissions = StreamController<List<HomeworkSubmission>>.broadcast();
+    addTearDown(submissions.close);
+
+    await tester.pumpWidget(MaterialApp(
+      home: StudentHomeworkScreen(
+        authUid: 'student-auth-1',
+        assignments: Stream.value([
+          homework(
+            id: 'homework-1',
+            title: 'Fractions practice',
+            dueAt: DateTime(2026, 12, 20),
+          ),
+        ]),
+        submissions: submissions.stream,
+      ),
+    ));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Checking submission status…'), findsOneWidget);
+
+    submissions.add(const []);
+    await tester.pump();
+    expect(find.text('Not submitted'), findsOneWidget);
+
+    submissions.add([
+      HomeworkSubmission(
+        id: 'homework-1_student-1',
+        homeworkId: 'homework-1',
+        studentId: 'student-1',
+        authUid: 'student-auth-1',
+        className: 'Grade 7',
+        section: 'A',
+        courseId: 'math',
+        response: 'My answer',
+        submittedAt: DateTime(2026, 12, 12, 9),
+        updatedAt: DateTime(2026, 12, 12, 9),
+      ),
+    ]);
+    await tester.pump();
+
+    expect(find.text('Submitted 12/12/2026'), findsOneWidget);
+    expect(find.text('Not submitted'), findsNothing);
+    expect(find.text('Submit / edit response'), findsOneWidget);
+  });
+
 }
