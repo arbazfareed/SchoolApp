@@ -70,6 +70,51 @@ class HomeworkRepository {
         });
   }
 
+  /// Streams only published homework for the class and section linked to
+  /// the signed-in student's Auth UID. Firestore Rules independently enforce
+  /// the same placement and publication constraints.
+  Stream<List<HomeworkAssignment>> watchPublishedForStudent(String authUid) async* {
+    final normalizedUid = authUid.trim();
+    if (normalizedUid.isEmpty) {
+      throw ArgumentError('Student account ID is required.');
+    }
+    final link = await _db.collection('student_auth_links').doc(normalizedUid).get();
+    final studentId = link.data()?['studentId'];
+    if (!link.exists || studentId is! String || studentId.trim().isEmpty) {
+      throw StateError('Your school student record is not linked to this login.');
+    }
+    final student = await _db.collection('students').doc(studentId).get();
+    final data = student.data();
+    final className = data?['class'];
+    final section = data?['section'];
+    if (!student.exists || className is! String || className.trim().isEmpty ||
+        section is! String || section.trim().isEmpty) {
+      throw StateError('Your class and section could not be found. Contact the school administrator.');
+    }
+    yield* _assignments
+        .where('class', isEqualTo: className)
+        .where('section', isEqualTo: section)
+        .where('isPublished', isEqualTo: true)
+        .snapshots()
+        .map((snapshot) {
+          final assignments = snapshot.docs
+              .map((doc) => HomeworkAssignment.tryFromFirestore(
+                    id: doc.id,
+                    data: doc.data(),
+                  ))
+              .whereType<HomeworkAssignment>()
+              .where((assignment) => assignment.isPublished)
+              .toList();
+          assignments.sort((a, b) {
+            final aDue = a.dueAt ?? DateTime(9999);
+            final bDue = b.dueAt ?? DateTime(9999);
+            final dueOrder = aDue.compareTo(bDue);
+            return dueOrder != 0 ? dueOrder : b.createdAt.compareTo(a.createdAt);
+          });
+          return assignments;
+        });
+  }
+
   Future<void> update(HomeworkAssignment assignment) async {
     if (!assignment.isValid) {
       throw ArgumentError('Homework assignment is invalid.');
