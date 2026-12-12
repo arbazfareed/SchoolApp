@@ -41,7 +41,11 @@ class _StudentAnnouncementsScreenState
   Future<void> _refresh() async {
     final next = _fetchAnnouncements();
     setState(() => _announcements = next);
-    await next;
+    try {
+      await next;
+    } catch (_) {
+      // FutureBuilder renders the load error; keep pull-to-refresh non-throwing.
+    }
   }
 
   @override
