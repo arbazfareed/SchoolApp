@@ -35,7 +35,7 @@ void main() {
     expect(find.text('School closed tomorrow'), findsOneWidget);
     expect(find.text('The school will remain closed tomorrow.'), findsOneWidget);
     expect(find.text('URGENT'), findsOneWidget);
-    expect(find.text('School Administration'), findsOneWidget);
+    expect(find.text('Posted by School Administration'), findsOneWidget);
   });
 
   testWidgets('shows a truthful empty state when there are no announcements',
