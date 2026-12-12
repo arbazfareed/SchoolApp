@@ -1087,3 +1087,94 @@ test("teacher-published marks are readable by the linked student and isolated fr
     where("studentId", "==", "school-student-42")
   )));
 });
+
+
+test("students can submit and edit only their own published homework response", async () => {
+  await seedUser("student1", "student");
+  await seedUser("student2", "student");
+  await seedUser("teacher1", "teacher");
+  const now = new Date("2026-12-12T08:00:00.000Z");
+
+  await testEnv.withSecurityRulesDisabled(async context => {
+    const db = context.firestore();
+    await setDoc(doc(db, "student_auth_links/student1"), {
+      studentId: "school-student-1", linkedAt: now, linkedBy: "admin"
+    });
+    await setDoc(doc(db, "student_auth_links/student2"), {
+      studentId: "school-student-2", linkedAt: now, linkedBy: "admin"
+    });
+    await setDoc(doc(db, "students/school-student-1"), validStudentPayload({
+      class: "Grade 7", section: "A"
+    }));
+    await setDoc(doc(db, "students/school-student-2"), validStudentPayload({
+      class: "Grade 8", section: "B"
+    }));
+    await setDoc(doc(db, "course_assignments/math_Grade 7_A"), {
+      teacherId: "teacher1", courseId: "math", class: "Grade 7",
+      section: "A", active: true, createdAt: now
+    });
+    await setDoc(doc(db, "homework_assignments/homework-1"), {
+      teacherId: "teacher1", courseId: "math", class: "Grade 7",
+      section: "A", title: "Fractions", instructions: "Show your work.",
+      dueAt: null, isPublished: true, createdAt: now, updatedAt: now
+    });
+    await setDoc(doc(db, "homework_assignments/draft-1"), {
+      teacherId: "teacher1", courseId: "math", class: "Grade 7",
+      section: "A", title: "Draft", instructions: "Not published.",
+      dueAt: null, isPublished: false, createdAt: now, updatedAt: now
+    });
+  });
+
+  const studentDb = testEnv.authenticatedContext("student1", {
+    email: "student1@example.com"
+  }).firestore();
+  const otherStudentDb = testEnv.authenticatedContext("student2", {
+    email: "student2@example.com"
+  }).firestore();
+  const teacherDb = testEnv.authenticatedContext("teacher1", {
+    email: "teacher1@example.com"
+  }).firestore();
+  const submissionRef = doc(studentDb, "homework_submissions/homework-1_school-student-1");
+  const payload = {
+    homeworkId: "homework-1",
+    studentId: "school-student-1",
+    authUid: "student1",
+    class: "Grade 7",
+    section: "A",
+    courseId: "math",
+    response: "The answer is 3/4.",
+    submittedAt: now,
+    updatedAt: now
+  };
+
+  await assertSucceeds(setDoc(submissionRef, payload));
+  await assertSucceeds(getDoc(submissionRef));
+  await assertSucceeds(updateDoc(submissionRef, {
+    response: "The corrected answer is 3/4.",
+    updatedAt: new Date("2026-12-12T09:00:00.000Z")
+  }));
+  await assertFails(getDoc(doc(otherStudentDb,
+    "homework_submissions/homework-1_school-student-1")));
+  await assertSucceeds(getDoc(doc(teacherDb,
+    "homework_submissions/homework-1_school-student-1")));
+  await assertFails(setDoc(doc(studentDb,
+    "homework_submissions/draft-1_school-student-1"), {
+      ...payload, homeworkId: "draft-1"
+    }));
+  await assertFails(setDoc(doc(otherStudentDb,
+    "homework_submissions/homework-1_school-student-2"), {
+      ...payload,
+      studentId: "school-student-2",
+      authUid: "student1",
+      class: "Grade 8",
+      section: "B"
+    }));
+  await assertFails(updateDoc(submissionRef, {
+    studentId: "school-student-2",
+    updatedAt: new Date("2026-12-12T10:00:00.000Z")
+  }));
+  await assertFails(setDoc(doc(studentDb,
+    "homework_submissions/homework-1_school-student-1-too-long"), {
+      ...payload, response: "x".repeat(5001)
+    }));
+});
