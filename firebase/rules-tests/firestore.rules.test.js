@@ -34,6 +34,18 @@ test("homework assignments are writable only by their assigned active teacher", 
   await seedUser("teacher1", "teacher");
   await seedUser("teacher2", "teacher");
   await seedUser("student1", "student");
+  await testEnv.withSecurityRulesDisabled(async context => {
+    const db = context.firestore();
+    await setDoc(doc(db, "student_auth_links/student1"), {
+      studentId: "school-student-1", linkedAt: new Date(), linkedBy: "admin"
+    });
+    await setDoc(doc(db, "students/school-student-1"), validStudentPayload({
+      class: "Grade 7", section: "A"
+    }));
+    await setDoc(doc(db, "students/school-student-2"), validStudentPayload({
+      class: "Grade 8", section: "B"
+    }));
+  });
 
   const now = new Date("2026-12-09T08:00:00.000Z");
   const validHomework = {
@@ -102,7 +114,24 @@ test("homework assignments are writable only by their assigned active teacher", 
   await assertFails(setDoc(doc(teacherDb, "homework_assignments", "oversized"), {
     ...validHomework, instructions: "x".repeat(5001)
   }));
-  await assertFails(getDoc(doc(studentDb, "homework_assignments", "homework-1")));
+  await assertSucceeds(getDoc(doc(studentDb, "homework_assignments", "homework-1")));
+  await testEnv.withSecurityRulesDisabled(async context => {
+    const db = context.firestore();
+    await setDoc(doc(db, "homework_assignments/draft-homework"), {
+      ...validHomework, isPublished: false
+    });
+    await setDoc(doc(db, "homework_assignments/other-class-homework"), {
+      ...validHomework, class: "Grade 8", section: "B"
+    });
+  });
+  await assertFails(getDoc(doc(studentDb, "homework_assignments", "draft-homework")));
+  await assertFails(getDoc(doc(studentDb, "homework_assignments", "other-class-homework")));
+  await assertSucceeds(getDocs(query(
+    collection(studentDb, "homework_assignments"),
+    where("class", "==", "Grade 7"),
+    where("section", "==", "A"),
+    where("isPublished", "==", true)
+  )));
   await assertSucceeds(getDoc(doc(adminDb, "homework_assignments", "homework-1")));
   await assertFails(deleteDoc(homeworkRef));
   await assertSucceeds(deleteDoc(doc(adminDb, "homework_assignments", "homework-1")));
