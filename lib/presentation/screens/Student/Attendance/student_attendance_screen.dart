@@ -261,9 +261,9 @@ class _StudentAttendanceScreenState extends State<StudentAttendanceScreen>
       );
 
   Widget _monthly(List<AttendanceRecord> records, ThemeData theme) {
-    final now = DateTime.now();
-    final months =
-        List.generate(6, (i) => DateTime(now.year, now.month - i, 1)).reversed;
+    // Show every month with saved attendance, not an arbitrary six-month
+    // window that silently hides older school history.
+    final months = studentAttendanceRecordedMonths(records);
     return ListView(
       padding: const EdgeInsets.all(16),
       children: months.map((m) {
