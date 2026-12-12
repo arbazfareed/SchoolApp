@@ -1157,6 +1157,19 @@ test("students can submit and edit only their own published homework response", 
     where("class", "==", "Grade 7"),
     where("section", "==", "A")
   )));
+  // The student status listener intentionally queries all of this student's
+  // submissions without one homeworkId filter; ownership remains provable
+  // from the student, Auth UID, class and section equality constraints.
+  const ownSubmissionStatuses = await assertSucceeds(getDocs(query(
+    collection(studentDb, "homework_submissions"),
+    where("studentId", "==", "school-student-1"),
+    where("authUid", "==", "student1"),
+    where("class", "==", "Grade 7"),
+    where("section", "==", "A")
+  )));
+  expect(ownSubmissionStatuses.docs.map(snapshot => snapshot.id)).toEqual([
+    "homework-1_school-student-1"
+  ]);
   await assertSucceeds(updateDoc(submissionRef, {
     response: "The corrected answer is 3/4.",
     updatedAt: new Date("2026-12-12T09:00:00.000Z")
