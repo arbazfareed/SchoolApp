@@ -107,6 +107,7 @@ void main() {
       );
     });
   });
+
   group('studentAttendanceRecordedMonths', () {
     test('includes all recorded months, newest first, across year boundaries', () {
       final months = studentAttendanceRecordedMonths([
@@ -116,16 +117,22 @@ void main() {
         record('2026-01-09', AttendanceStatus.excused),
         record('2025-11-02', AttendanceStatus.present),
       ]);
-      expect(months.map((month) => '${month.year}-${month.month.toString().padLeft(2, '0')}'),
-          ['2026-12', '2026-01', '2025-11', '2025-03']);
+      expect(
+        months.map((month) => '${month.year}-${month.month.toString().padLeft(2, '0')}'),
+        ['2026-12', '2026-01', '2025-11', '2025-03'],
+      );
     });
 
     test('ignores invalid dates and returns empty when no dates are valid', () {
-      expect(studentAttendanceRecordedMonths([
-        record('not-a-date', AttendanceStatus.present),
-        record('2026-13-01', AttendanceStatus.absent),
-      ]), isEmpty);
+      expect(
+        studentAttendanceRecordedMonths([
+          record('not-a-date', AttendanceStatus.present),
+          record('2026-13-01', AttendanceStatus.absent),
+          record('2026-02-30', AttendanceStatus.present),
+          record('2026-01-01T12:00:00', AttendanceStatus.present),
+        ]),
+        isEmpty,
+      );
     });
   });
-
 }
