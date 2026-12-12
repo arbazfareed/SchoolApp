@@ -97,12 +97,93 @@ class _TeacherHomeworkScreenState extends State<TeacherHomeworkScreen> {
         ? _assignmentKey(assignments.first)
         : '${existing.courseId}|${existing.className}|${existing.section}';
     DateTime? dueAt = existing?.dueAt;
+    var isPublished = existing?.isPublished ?? true;
     var saving = false;
     try {
       await showDialog<void>(
         context: context,
         builder: (dialogContext) => StatefulBuilder(
-          builder: (context, setDialogState) => AlertDialog(
+          builder: (context, setDialogState) {
+            Future<void> saveHomework({required bool publish}) async {
+              if (!formKey.currentState!.validate()) return;
+              setDialogState(() => saving = true);
+              try {
+                if (existing != null) {
+                  final updated = HomeworkAssignment(
+                    id: existing.id,
+                    teacherId: existing.teacherId,
+                    courseId: existing.courseId,
+                    className: existing.className,
+                    section: existing.section,
+                    title: titleValue.trim(),
+                    instructions: instructionsValue.trim(),
+                    dueAt: dueAt,
+                    isPublished: isPublished,
+                    createdAt: existing.createdAt,
+                    updatedAt: DateTime.now(),
+                  );
+                  final update = widget.updateHomework;
+                  if (update != null) {
+                    await update(updated);
+                  } else {
+                    await HomeworkRepository().update(updated);
+                  }
+                } else {
+                  final assignment = assignments.firstWhere(
+                    (item) => _assignmentKey(item) == selected,
+                  );
+                  final create = widget.createHomework;
+                  if (create != null) {
+                    await create(
+                      teacherId: _teacherId!,
+                      courseId: (assignment['courseId'] ?? '').toString(),
+                      className: (assignment['class'] ?? assignment['className'] ?? '').toString(),
+                      section: (assignment['section'] ?? '').toString(),
+                      title: titleValue.trim(),
+                      instructions: instructionsValue.trim(),
+                      dueAt: dueAt,
+                      isPublished: publish,
+                    );
+                  } else {
+                    await HomeworkRepository().create(
+                      teacherId: _teacherId!,
+                      courseId: (assignment['courseId'] ?? '').toString(),
+                      className: (assignment['class'] ?? assignment['className'] ?? '').toString(),
+                      section: (assignment['section'] ?? '').toString(),
+                      title: titleValue.trim(),
+                      instructions: instructionsValue.trim(),
+                      dueAt: dueAt,
+                      isPublished: publish,
+                    );
+                  }
+                }
+                if (dialogContext.mounted) Navigator.pop(dialogContext);
+                if (mounted) {
+                  final message = existing == null
+                      ? (publish ? 'Homework published successfully.' : 'Draft saved successfully.')
+                      : (existing.isPublished != isPublished
+                          ? (isPublished ? 'Homework published successfully.' : 'Homework moved to drafts.')
+                          : 'Homework updated successfully.');
+                  ScaffoldMessenger.of(context).showSnackBar(
+                    SnackBar(content: Text(message)),
+                  );
+                }
+              } catch (_) {
+                if (dialogContext.mounted) {
+                  setDialogState(() => saving = false);
+                }
+                if (mounted) {
+                  final message = existing == null
+                      ? (publish ? 'Could not publish homework. Check your assignment and try again.' : 'Could not save draft. Check your assignment and try again.')
+                      : 'Could not update homework. Please try again.';
+                  ScaffoldMessenger.of(context).showSnackBar(
+                    SnackBar(content: Text(message)),
+                  );
+                }
+              }
+            }
+
+            return AlertDialog(
             title: Text(existing == null ? 'Create homework' : 'Edit homework'),
             content: SizedBox(
               width: 440,
@@ -153,6 +234,16 @@ class _TeacherHomeworkScreenState extends State<TeacherHomeworkScreen> {
                             ? 'Enter the homework instructions.'
                             : null,
                       ),
+                      if (existing != null)
+                        SwitchListTile(
+                          contentPadding: EdgeInsets.zero,
+                          title: const Text('Published'),
+                          subtitle: const Text('Turn off to keep this homework as a draft.'),
+                          value: isPublished,
+                          onChanged: saving
+                              ? null
+                              : (value) => setDialogState(() => isPublished = value),
+                        ),
                       const SizedBox(height: 8),
                       OutlinedButton.icon(
                         onPressed: saving ? null : () async {
@@ -182,81 +273,20 @@ class _TeacherHomeworkScreenState extends State<TeacherHomeworkScreen> {
                 onPressed: saving ? null : () => Navigator.pop(dialogContext),
                 child: const Text('Cancel'),
               ),
+              if (existing == null)
+                TextButton(
+                  onPressed: saving ? null : () => saveHomework(publish: false),
+                  child: const Text('Save draft'),
+                ),
               FilledButton(
-                onPressed: saving ? null : () async {
-                  if (!formKey.currentState!.validate()) return;
-                  setDialogState(() => saving = true);
-                  try {
-                    if (existing != null) {
-                      final updated = HomeworkAssignment(
-                        id: existing.id,
-                        teacherId: existing.teacherId,
-                        courseId: existing.courseId,
-                        className: existing.className,
-                        section: existing.section,
-                        title: titleValue.trim(),
-                        instructions: instructionsValue.trim(),
-                        dueAt: dueAt,
-                        isPublished: existing.isPublished,
-                        createdAt: existing.createdAt,
-                        updatedAt: DateTime.now(),
-                      );
-                      final update = widget.updateHomework;
-                      if (update != null) {
-                        await update(updated);
-                      } else {
-                        await HomeworkRepository().update(updated);
-                      }
-                    } else {
-                      final assignment = assignments.firstWhere(
-                        (item) => _assignmentKey(item) == selected,
-                      );
-                      final create = widget.createHomework;
-                      if (create != null) {
-                        await create(
-                          teacherId: _teacherId!,
-                          courseId: (assignment['courseId'] ?? '').toString(),
-                          className: (assignment['class'] ?? assignment['className'] ?? '').toString(),
-                          section: (assignment['section'] ?? '').toString(),
-                          title: titleValue.trim(),
-                          instructions: instructionsValue.trim(),
-                          dueAt: dueAt,
-                          isPublished: true,
-                        );
-                      } else {
-                        await HomeworkRepository().create(
-                          teacherId: _teacherId!,
-                          courseId: (assignment['courseId'] ?? '').toString(),
-                          className: (assignment['class'] ?? assignment['className'] ?? '').toString(),
-                          section: (assignment['section'] ?? '').toString(),
-                          title: titleValue.trim(),
-                          instructions: instructionsValue.trim(),
-                          dueAt: dueAt,
-                          isPublished: true,
-                        );
-                      }
-                    }
-                    if (dialogContext.mounted) Navigator.pop(dialogContext);
-                    if (mounted) {
-                      ScaffoldMessenger.of(context).showSnackBar(
-                        SnackBar(content: Text(existing == null ? 'Homework published successfully.' : 'Homework updated successfully.')),
-                      );
-                    }
-                  } catch (_) {
-                    setDialogState(() => saving = false);
-                    if (mounted) {
-                      ScaffoldMessenger.of(context).showSnackBar(
-                        SnackBar(content: Text(existing == null ? 'Could not publish homework. Check your assignment and try again.' : 'Could not update homework. Please try again.')),
-                      );
-                    }
-                  }
-                },
+                onPressed: saving ? null : () => saveHomework(publish: true),
                 child: saving
                     ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2))
                     : Text(existing == null ? 'Publish' : 'Save changes'),
               ),
             ],
-          ),
+          );
+          },
         ),
       );
     } finally {

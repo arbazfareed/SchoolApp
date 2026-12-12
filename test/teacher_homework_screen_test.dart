@@ -125,6 +125,49 @@ void main() {
     expect(find.text('Homework published successfully.'), findsOneWidget);
   });
 
+  testWidgets('saves a new homework item as a draft', (tester) async {
+    final assignments = assignmentController();
+    final homework = homeworkController();
+    final saved = <bool>[];
+
+    await tester.pumpWidget(MaterialApp(
+      home: TeacherHomeworkScreen(
+        teacherId: 'teacher-1',
+        assignmentStreamFactory: (_) => assignments.stream,
+        homeworkStreamFactory: (_) => homework.stream,
+        createHomework: ({
+          required teacherId,
+          required courseId,
+          required className,
+          required section,
+          required title,
+          required instructions,
+          dueAt,
+          isPublished = true,
+        }) async {
+          saved.add(isPublished);
+          return 'draft-1';
+        },
+      ),
+    ));
+    await tester.pump();
+    assignments.add([assignedClass]);
+    homework.add(const []);
+    await tester.pump();
+
+    await tester.tap(find.text('Create homework'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 250));
+    await tester.enterText(find.byType(TextFormField).at(0), 'Reading task');
+    await tester.enterText(find.byType(TextFormField).at(1), 'Read pages 10 to 15.');
+    await tester.tap(find.text('Save draft'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 300));
+
+    expect(saved, [false]);
+    expect(find.text('Draft saved successfully.'), findsOneWidget);
+  });
+
   testWidgets('requires both a title and instructions before publishing',
       (tester) async {
     final assignments = assignmentController();
@@ -166,6 +209,57 @@ void main() {
     expect(find.text('Enter a homework title.'), findsOneWidget);
     expect(find.text('Enter the homework instructions.'), findsOneWidget);
     expect(createCalls, 0);
+  });
+
+  testWidgets('allows a teacher to move published homework back to drafts', (tester) async {
+    final assignments = assignmentController();
+    final homework = homeworkController();
+    final now = DateTime(2026, 12, 9);
+    final existing = HomeworkAssignment(
+      id: 'homework-published',
+      teacherId: 'teacher-1',
+      courseId: 'course-math-7',
+      className: 'Grade 7',
+      section: 'A',
+      title: 'Published task',
+      instructions: 'Complete the worksheet.',
+      isPublished: true,
+      createdAt: now,
+      updatedAt: now,
+    );
+    HomeworkAssignment? saved;
+
+    await tester.pumpWidget(MaterialApp(
+      home: TeacherHomeworkScreen(
+        teacherId: 'teacher-1',
+        assignmentStreamFactory: (_) => assignments.stream,
+        homeworkStreamFactory: (_) => homework.stream,
+        updateHomework: (value) async { saved = value; },
+      ),
+    ));
+    await tester.pump();
+    assignments.add([assignedClass]);
+    await tester.pump();
+    homework.add([existing]);
+    await tester.pump();
+
+    await tester.tap(find.byTooltip('Edit homework'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 250));
+    await tester.tap(find.byType(SwitchListTile));
+    await tester.pump();
+    await tester.tap(find.text('Save changes'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 300));
+
+    expect(saved, isNotNull);
+    expect(saved!.id, 'homework-published');
+    expect(saved!.teacherId, 'teacher-1');
+    expect(saved!.courseId, 'course-math-7');
+    expect(saved!.className, 'Grade 7');
+    expect(saved!.section, 'A');
+    expect(saved!.isPublished, isFalse);
+    expect(find.text('Homework moved to drafts.'), findsOneWidget);
   });
 
   testWidgets('edits an existing homework item without changing its assigned class', (tester) async {
