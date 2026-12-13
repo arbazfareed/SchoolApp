@@ -13,7 +13,6 @@ class StudentTimetableScreen extends StatefulWidget {
   final String? authUid;
   final Stream<List<ClassSchedule>>? schedules;
   final Stream<List<ClassSchedule>> Function()? watchSchedules;
-  final Stream<List<ClassSchedule>> Function()? watchSchedules;
 
   @override
   State<StudentTimetableScreen> createState() => _StudentTimetableScreenState();
