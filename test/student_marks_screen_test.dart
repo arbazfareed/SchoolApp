@@ -135,4 +135,62 @@ void main() {
     expect(find.text('No marks published yet.'), findsNothing);
     expect(find.text('Overall score'), findsNothing);
   });
+
+  testWidgets('refresh button reconnects to the student marks stream',
+      (tester) async {
+    final controllers = <StreamController<StudentMarksResult>>[];
+    var watchCalls = 0;
+    final source = StudentMarksDataSource(
+      resolveStudentId: (_) async => 'student-1',
+      watchMarks: (_) {
+        watchCalls++;
+        final controller = StreamController<StudentMarksResult>.broadcast();
+        controllers.add(controller);
+        return controller.stream;
+      },
+    );
+    addTearDown(() async {
+      for (final controller in controllers) {
+        await controller.close();
+      }
+    });
+
+    await tester.pumpWidget(
+      MaterialApp(
+        home: StudentMarksScreen(
+          authUidProvider: () => 'auth-student-1',
+          dataSource: source,
+        ),
+      ),
+    );
+    await tester.pump();
+    await tester.pump();
+    await tester.pump();
+    expect(watchCalls, 1);
+
+    controllers.first.add(StudentMarksResult(
+      records: [
+        _mark(
+          createdAt: DateTime(2026, 12, 1, 9),
+          updatedAt: DateTime(2026, 12, 1, 9),
+        ),
+      ],
+      invalidRecordCount: 0,
+    ));
+    await tester.pump();
+    expect(find.text('Algebra Test'), findsOneWidget);
+
+    await tester.tap(find.byTooltip('Refresh marks'));
+    await tester.pump();
+    expect(watchCalls, 2);
+    expect(find.byType(CircularProgressIndicator), findsOneWidget);
+
+    controllers.last.add(const StudentMarksResult(
+      records: [],
+      invalidRecordCount: 0,
+    ));
+    await tester.pump();
+    expect(find.text('No marks published yet.'), findsOneWidget);
+  });
+
 }
