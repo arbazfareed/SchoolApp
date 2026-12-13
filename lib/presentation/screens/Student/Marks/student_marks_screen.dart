@@ -20,6 +20,7 @@ class StudentMarksScreen extends StatefulWidget {
 
 class _StudentMarksScreenState extends State<StudentMarksScreen> {
   late final StudentMarksDataSource _dataSource;
+  String? _resolvedStudentId;
 
   @override
   void initState() {
@@ -36,13 +37,28 @@ class _StudentMarksScreenState extends State<StudentMarksScreen> {
     }
   }
 
+  void _refreshMarks() {
+    final studentId = _resolvedStudentId;
+    if (studentId == null) return;
+    setState(() => _dataSource.retryMarks(studentId));
+  }
+
   @override
   Widget build(BuildContext context) {
     final uid = widget.authUidProvider != null
         ? widget.authUidProvider!()
         : context.watch<AuthViewModel>().userData?.uid;
     return Scaffold(
-      appBar: AppBar(title: const Text('Marks & Performance')),
+      appBar: AppBar(
+        title: const Text('Marks & Performance'),
+        actions: [
+          IconButton(
+            tooltip: 'Refresh marks',
+            onPressed: _resolvedStudentId == null ? null : _refreshMarks,
+            icon: const Icon(Icons.refresh),
+          ),
+        ],
+      ),
       body: uid == null
           ? const Center(child: CircularProgressIndicator())
           : FutureBuilder<String?>(
@@ -61,6 +77,7 @@ class _StudentMarksScreenState extends State<StudentMarksScreen> {
                   return const Center(child: CircularProgressIndicator());
                 }
                 final studentId = identitySnapshot.data;
+                _resolvedStudentId = studentId;
                 if (studentId == null) {
                   return const Center(
                     child: Padding(
