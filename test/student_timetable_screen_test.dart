@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:school_system/data/models/class_schedule.dart';
@@ -58,4 +60,45 @@ void main() {
     expect(find.text('Unable to load your timetable.'), findsOneWidget);
     expect(find.text('Retry'), findsOneWidget);
   });
+
+  testWidgets('refresh reconnects to the student timetable stream',
+      (tester) async {
+    final controllers = <StreamController<List<ClassSchedule>>>[];
+    var watchCalls = 0;
+    Stream<List<ClassSchedule>> watchSchedules() {
+      watchCalls++;
+      final controller = StreamController<List<ClassSchedule>>.broadcast();
+      controllers.add(controller);
+      return controller.stream;
+    }
+
+    addTearDown(() async {
+      for (final controller in controllers) {
+        await controller.close();
+      }
+    });
+
+    await tester.pumpWidget(MaterialApp(
+      home: StudentTimetableScreen(
+        authUid: 'student-auth-uid',
+        watchSchedules: watchSchedules,
+      ),
+    ));
+    await tester.pump();
+    expect(watchCalls, 1);
+
+    controllers.first.add([schedule()]);
+    await tester.pumpAndSettle();
+    expect(find.text('My Weekly Timetable'), findsOneWidget);
+
+    await tester.tap(find.byTooltip('Refresh timetable'));
+    await tester.pump();
+    expect(watchCalls, 2);
+
+    controllers.last.add([]);
+    await tester.pumpAndSettle();
+    expect(find.text('No timetable periods found for your class yet.'),
+        findsOneWidget);
+  });
+
 }
