@@ -235,4 +235,45 @@ void main() {
     expect(find.text('Submit / edit response'), findsOneWidget);
   });
 
+
+  testWidgets('refresh reconnects homework and submission streams',
+      (tester) async {
+    var assignmentSubscriptions = 0;
+    var submissionSubscriptions = 0;
+
+    await tester.pumpWidget(MaterialApp(
+      home: StudentHomeworkScreen(
+        authUid: 'student-auth-1',
+        watchAssignments: () {
+          assignmentSubscriptions++;
+          return Stream.value([
+            homework(
+              id: 'homework-1',
+              title: 'Fractions practice',
+              dueAt: DateTime(2026, 12, 20),
+            ),
+          ]);
+        },
+        watchSubmissions: () {
+          submissionSubscriptions++;
+          return Stream.value(const <HomeworkSubmission>[]);
+        },
+      ),
+    ));
+    await tester.pumpAndSettle();
+
+    expect(assignmentSubscriptions, 1);
+    expect(submissionSubscriptions, 1);
+    expect(find.text('Not submitted'), findsOneWidget);
+
+    await tester.tap(find.byTooltip('Refresh homework'));
+    await tester.pumpAndSettle();
+
+    expect(assignmentSubscriptions, 2);
+    expect(submissionSubscriptions, 2);
+    expect(find.text('Fractions practice'), findsOneWidget);
+    expect(find.text('Not submitted'), findsOneWidget);
+  });
+
+
 }
