@@ -183,7 +183,8 @@ void main() {
     await tester.tap(find.byTooltip('Refresh marks'));
     await tester.pump();
     expect(watchCalls, 2);
-    expect(find.byType(CircularProgressIndicator), findsOneWidget);
+    // StreamBuilder keeps the last snapshot visible until the new listener emits.
+    expect(find.text('Algebra Test'), findsOneWidget);
 
     controllers.last.add(const StudentMarksResult(
       records: [],
