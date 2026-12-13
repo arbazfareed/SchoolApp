@@ -1,6 +1,7 @@
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 import 'package:school_system/data/models/homework_assignment.dart';
+import 'package:school_system/data/models/homework_submission.dart';
 import 'package:school_system/data/repositories/homework_repository.dart';
 
 enum _HomeworkFilter { all, upcoming, overdue, undated }
@@ -10,6 +11,7 @@ class StudentHomeworkScreen extends StatefulWidget {
     super.key,
     this.authUid,
     this.assignments,
+    this.submissions,
     this.clock,
     this.loadSubmissionResponse,
     this.submitResponse,
@@ -17,6 +19,7 @@ class StudentHomeworkScreen extends StatefulWidget {
 
   final String? authUid;
   final Stream<List<HomeworkAssignment>>? assignments;
+  final Stream<List<HomeworkSubmission>>? submissions;
   final DateTime Function()? clock;
   final Future<String?> Function(String homeworkId)? loadSubmissionResponse;
   final Future<void> Function(String homeworkId, String response)? submitResponse;
@@ -27,12 +30,17 @@ class StudentHomeworkScreen extends StatefulWidget {
 
 class _StudentHomeworkScreenState extends State<StudentHomeworkScreen> {
   late Stream<List<HomeworkAssignment>> _assignments;
+  late Stream<List<HomeworkSubmission>> _submissions;
+  HomeworkRepository? _repository;
+  HomeworkRepository get _homeworkRepository =>
+      _repository ??= HomeworkRepository();
   _HomeworkFilter _filter = _HomeworkFilter.all;
 
   @override
   void initState() {
     super.initState();
     _bindAssignments();
+    _bindSubmissions();
   }
 
   void _bindAssignments() {
@@ -47,10 +55,34 @@ class _StudentHomeworkScreenState extends State<StudentHomeworkScreen> {
       );
       return;
     }
-    _assignments = HomeworkRepository().watchPublishedForStudent(uid);
+    _assignments = _homeworkRepository.watchPublishedForStudent(uid);
   }
 
-  void _retry() => setState(_bindAssignments);
+  void _bindSubmissions() {
+    if (widget.submissions != null) {
+      _submissions = widget.submissions!;
+      return;
+    }
+    // Keep injected-assignment widget tests independent of Firebase unless
+    // they explicitly provide a submission stream too.
+    if (widget.assignments != null) {
+      _submissions = Stream.value(const <HomeworkSubmission>[]);
+      return;
+    }
+    final uid = widget.authUid ?? FirebaseAuth.instance.currentUser?.uid;
+    if (uid == null || uid.trim().isEmpty) {
+      _submissions = Stream.error(
+        StateError('A signed-in student account is required to view submissions.'),
+      );
+      return;
+    }
+    _submissions = _homeworkRepository.watchStudentSubmissions(uid);
+  }
+
+  void _retry() => setState(() {
+        _bindAssignments();
+        _bindSubmissions();
+      });
 
   Future<void> _openSubmission(HomeworkAssignment assignment) async {
     final uid = widget.authUid ?? FirebaseAuth.instance.currentUser?.uid;
@@ -211,7 +243,14 @@ class _StudentHomeworkScreenState extends State<StudentHomeworkScreen> {
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(title: const Text('My Homework')),
-      body: StreamBuilder<List<HomeworkAssignment>>(
+      body: StreamBuilder<List<HomeworkSubmission>>(
+        stream: _submissions,
+        builder: (context, submissionSnapshot) {
+          final submissionsByHomeworkId = {
+            for (final submission in submissionSnapshot.data ?? const <HomeworkSubmission>[])
+              submission.homeworkId: submission,
+          };
+          return StreamBuilder<List<HomeworkAssignment>>(
         stream: _assignments,
         builder: (context, snapshot) {
           if (snapshot.hasError) {
@@ -318,6 +357,14 @@ class _StudentHomeworkScreenState extends State<StudentHomeworkScreen> {
                         itemBuilder: (context, index) {
                           final assignment = visibleAssignments[index];
                           final overdue = _isOverdue(assignment);
+                          final submission = submissionsByHomeworkId[assignment.id];
+                          final submissionStatus = submissionSnapshot.hasError
+                              ? 'Submission status unavailable'
+                              : !submissionSnapshot.hasData
+                                  ? 'Checking submission status…'
+                                  : submission == null
+                                      ? 'Not submitted'
+                                      : 'Submitted ${_formatSubmissionDate(submission.submittedAt)}';
                           return Card(
                             child: Padding(
                               padding: const EdgeInsets.all(16),
@@ -366,6 +413,16 @@ class _StudentHomeworkScreenState extends State<StudentHomeworkScreen> {
                                     ],
                                   ),
                                   const SizedBox(height: 8),
+                                  Text(
+                                    submissionStatus,
+                                    style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                                      color: submission == null
+                                          ? Theme.of(context).colorScheme.onSurfaceVariant
+                                          : Theme.of(context).colorScheme.primary,
+                                      fontWeight: submission == null ? FontWeight.normal : FontWeight.w600,
+                                    ),
+                                  ),
+                                  const SizedBox(height: 8),
                                   Align(
                                     alignment: Alignment.centerRight,
                                     child: OutlinedButton.icon(
@@ -384,8 +441,16 @@ class _StudentHomeworkScreenState extends State<StudentHomeworkScreen> {
             ],
           );
         },
+      );
+        },
       ),
     );
+  }
+
+  String _formatSubmissionDate(DateTime date) {
+    final local = date.toLocal();
+    return '${local.day.toString().padLeft(2, '0')}/'
+        '${local.month.toString().padLeft(2, '0')}/${local.year}';
   }
 
   Widget _filterChip(_HomeworkFilter filter, String label, int count) {

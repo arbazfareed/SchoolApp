@@ -127,6 +127,43 @@ class HomeworkRepository {
     return studentId.trim();
   }
 
+  /// Streams only this student's saved responses for the linked class and section.
+  /// The equality filters let Firestore Rules prove the student-owned scope,
+  /// while one listener avoids a separate read for every homework card.
+  Stream<List<HomeworkSubmission>> watchStudentSubmissions(String authUid) async* {
+    final normalizedUid = authUid.trim();
+    if (normalizedUid.isEmpty) {
+      throw ArgumentError('Student account ID is required.');
+    }
+    final studentId = await _linkedStudentId(normalizedUid);
+    final studentSnapshot = await _db.collection('students').doc(studentId).get();
+    final studentData = studentSnapshot.data();
+    final className = studentData?['class'];
+    final section = studentData?['section'];
+    if (!studentSnapshot.exists ||
+        className is! String || className.trim().isEmpty ||
+        section is! String || section.trim().isEmpty) {
+      throw StateError('Your class and section could not be found.');
+    }
+    yield* _db.collection('homework_submissions')
+        .where('studentId', isEqualTo: studentId)
+        .where('authUid', isEqualTo: normalizedUid)
+        .where('class', isEqualTo: className)
+        .where('section', isEqualTo: section)
+        .snapshots()
+        .map((snapshot) {
+          final submissions = snapshot.docs
+              .map((doc) => HomeworkSubmission.tryFromFirestore(
+                    id: doc.id,
+                    data: doc.data(),
+                  ))
+              .whereType<HomeworkSubmission>()
+              .toList();
+          submissions.sort((a, b) => b.updatedAt.compareTo(a.updatedAt));
+          return submissions;
+        });
+  }
+
   /// Reads only this student's response for the selected homework.
   Future<HomeworkSubmission?> getStudentSubmission({
     required String authUid,
