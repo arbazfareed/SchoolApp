@@ -4,9 +4,16 @@ import 'package:school_system/data/models/class_schedule.dart';
 import 'package:school_system/data/repositories/class_schedule_repository.dart';
 
 class StudentTimetableScreen extends StatefulWidget {
-  const StudentTimetableScreen({\n    super.key,\n    this.authUid,\n    this.schedules,\n    this.watchSchedules,\n  });
+  const StudentTimetableScreen({
+    super.key,
+    this.authUid,
+    this.schedules,
+    this.watchSchedules,
+  });
   final String? authUid;
-  final Stream<List<ClassSchedule>>? schedules;\n  final Stream<List<ClassSchedule>> Function()? watchSchedules;
+  final Stream<List<ClassSchedule>>? schedules;
+  final Stream<List<ClassSchedule>> Function()? watchSchedules;
+  final Stream<List<ClassSchedule>> Function()? watchSchedules;
 
   @override
   State<StudentTimetableScreen> createState() => _StudentTimetableScreenState();
@@ -28,6 +35,10 @@ class _StudentTimetableScreenState extends State<StudentTimetableScreen> {
   }
 
   void _bindScheduleStream() {
+    if (widget.watchSchedules != null) {
+      _scheduleStream = widget.watchSchedules!();
+      return;
+    }
     if (widget.schedules != null) {
       _scheduleStream = widget.schedules!;
       return;
@@ -47,7 +58,18 @@ class _StudentTimetableScreenState extends State<StudentTimetableScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(\n        title: const Text('My Weekly Timetable'),\n        actions: [\n          IconButton(\n            tooltip: 'Refresh timetable',\n            onPressed: widget.schedules != null && widget.watchSchedules == null\n                ? null\n                : _retry,\n            icon: const Icon(Icons.refresh),\n          ),\n        ],\n      ),
+      appBar: AppBar(
+        title: const Text('My Weekly Timetable'),
+        actions: [
+          IconButton(
+            tooltip: 'Refresh timetable',
+            onPressed: widget.schedules != null && widget.watchSchedules == null
+                ? null
+                : _retry,
+            icon: const Icon(Icons.refresh),
+          ),
+        ],
+      ),
       body: StreamBuilder<List<ClassSchedule>>(
         stream: _scheduleStream,
         builder: (context, snapshot) {
