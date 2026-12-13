@@ -46,6 +46,9 @@ void main() {
     ));
     await tester.pumpAndSettle();
 
+    final today = <String>['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'][DateTime.now().weekday - 1];
+    await tester.scrollUntilVisible(find.text(today), 400);
+    await tester.pumpAndSettle();
     expect(find.text('Mathematics'), findsOneWidget);
 
     await tester.pumpWidget(MaterialApp(
@@ -54,6 +57,8 @@ void main() {
         schedules: Stream.value([schedule(courseName: 'Science')]),
       ),
     ));
+    await tester.pumpAndSettle();
+    await tester.scrollUntilVisible(find.text(today), 400);
     await tester.pumpAndSettle();
 
     expect(find.text('Science'), findsOneWidget);
