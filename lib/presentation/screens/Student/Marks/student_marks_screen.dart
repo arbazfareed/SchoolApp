@@ -54,7 +54,7 @@ class _StudentMarksScreenState extends State<StudentMarksScreen> {
         actions: [
           IconButton(
             tooltip: 'Refresh marks',
-            onPressed: _resolvedStudentId == null ? null : _refreshMarks,
+            onPressed: _refreshMarks,
             icon: const Icon(Icons.refresh),
           ),
         ],
