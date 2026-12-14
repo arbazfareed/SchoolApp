@@ -12,6 +12,8 @@ class StudentHomeworkScreen extends StatefulWidget {
     this.authUid,
     this.assignments,
     this.submissions,
+    this.watchAssignments,
+    this.watchSubmissions,
     this.clock,
     this.loadSubmissionResponse,
     this.submitResponse,
@@ -20,6 +22,8 @@ class StudentHomeworkScreen extends StatefulWidget {
   final String? authUid;
   final Stream<List<HomeworkAssignment>>? assignments;
   final Stream<List<HomeworkSubmission>>? submissions;
+  final Stream<List<HomeworkAssignment>> Function()? watchAssignments;
+  final Stream<List<HomeworkSubmission>> Function()? watchSubmissions;
   final DateTime Function()? clock;
   final Future<String?> Function(String homeworkId)? loadSubmissionResponse;
   final Future<void> Function(String homeworkId, String response)? submitResponse;
@@ -44,6 +48,10 @@ class _StudentHomeworkScreenState extends State<StudentHomeworkScreen> {
   }
 
   void _bindAssignments() {
+    if (widget.watchAssignments != null) {
+      _assignments = widget.watchAssignments!();
+      return;
+    }
     if (widget.assignments != null) {
       _assignments = widget.assignments!;
       return;
@@ -59,6 +67,10 @@ class _StudentHomeworkScreenState extends State<StudentHomeworkScreen> {
   }
 
   void _bindSubmissions() {
+    if (widget.watchSubmissions != null) {
+      _submissions = widget.watchSubmissions!();
+      return;
+    }
     if (widget.submissions != null) {
       _submissions = widget.submissions!;
       return;
@@ -79,10 +91,23 @@ class _StudentHomeworkScreenState extends State<StudentHomeworkScreen> {
     _submissions = _homeworkRepository.watchStudentSubmissions(uid);
   }
 
-  void _retry() => setState(() {
+  bool get _canRefresh =>
+      widget.watchAssignments != null ||
+      widget.watchSubmissions != null ||
+      widget.assignments == null;
+
+  void _retry() {
+    if (!_canRefresh) return;
+    setState(() {
+      if (widget.watchAssignments != null || widget.assignments == null) {
         _bindAssignments();
+      }
+      if (widget.watchSubmissions != null ||
+          (widget.assignments == null && widget.submissions == null)) {
         _bindSubmissions();
-      });
+      }
+    });
+  }
 
   Future<void> _openSubmission(HomeworkAssignment assignment) async {
     final uid = widget.authUid ?? FirebaseAuth.instance.currentUser?.uid;
@@ -242,7 +267,16 @@ class _StudentHomeworkScreenState extends State<StudentHomeworkScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: const Text('My Homework')),
+      appBar: AppBar(
+        title: const Text('My Homework'),
+        actions: [
+          IconButton(
+            tooltip: 'Refresh homework',
+            onPressed: _canRefresh ? _retry : null,
+            icon: const Icon(Icons.refresh),
+          ),
+        ],
+      ),
       body: StreamBuilder<List<HomeworkSubmission>>(
         stream: _submissions,
         builder: (context, submissionSnapshot) {
