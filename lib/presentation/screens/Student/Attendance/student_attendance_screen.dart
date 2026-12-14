@@ -1,6 +1,5 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
-import 'package:provider/provider.dart';
 import 'package:school_system/data/models/attendance_record.dart';
 import 'package:school_system/data/repositories/attendance_repository.dart';
 import 'package:school_system/data/utils/student_attendance_history.dart';
@@ -332,9 +331,16 @@ class _StudentAttendanceScreenState extends State<StudentAttendanceScreen>
                       color: _attendanceStatusColor(theme, record.status),
                     ),
                     title: Text(record.dateKey),
-                    subtitle: Text(
-                      '${record.courseId} • ${record.className}/${record.section}'
-                      '${record.note == null || record.note!.trim().isEmpty ? '' : '\\n${record.note}'}',
+                    subtitle: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Text(
+                          '${record.courseId} • ${record.className}/${record.section}',
+                        ),
+                        if (record.note != null && record.note!.trim().isNotEmpty)
+                          Text(record.note!.trim()),
+                      ],
                     ),
                     trailing: Text(_attendanceStatusLabel(record.status)),
                   )),
