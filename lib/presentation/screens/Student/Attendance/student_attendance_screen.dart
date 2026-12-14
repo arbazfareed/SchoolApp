@@ -298,7 +298,8 @@ class _StudentAttendanceScreenState extends State<StudentAttendanceScreen>
         final group = records.where((r) {
           final d = DateTime.tryParse(r.dateKey);
           return d != null && d.year == m.year && d.month == m.month;
-        }).toList();
+        }).toList()
+          ..sort((a, b) => b.dateKey.compareTo(a.dateKey));
         final eligible =
             group.where((r) => r.status != AttendanceStatus.excused).toList();
         final attended = eligible
@@ -309,34 +310,63 @@ class _StudentAttendanceScreenState extends State<StudentAttendanceScreen>
         final pct = eligible.isEmpty ? null : attended / eligible.length;
         return Card(
           margin: const EdgeInsets.only(bottom: 12),
-          child: Padding(
-            padding: const EdgeInsets.all(16),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                  children: [
-                    Text('${_month(m.month)} ${m.year}',
-                        style: theme.textTheme.titleMedium),
-                    Text(pct == null ? 'N/A' : '${(pct * 100).round()}%'),
-                  ],
-                ),
-                const SizedBox(height: 8),
-                LinearProgressIndicator(value: pct),
-                const SizedBox(height: 8),
-                Text(pct == null
-                    ? 'No records'
-                    : '$attended of ${eligible.length} non-excused records attended'),
-                if (group.isNotEmpty)
-                  Text('${group.length} total records, including excused'),
-              ],
-            ),
+          child: ExpansionTile(
+            key: PageStorageKey<String>('attendance-${m.year}-${m.month}'),
+            initiallyExpanded: true,
+            title: Text('${_month(m.month)} ${m.year}',
+                style: theme.textTheme.titleMedium),
+            subtitle: Text(pct == null
+                ? 'N/A • No eligible records'
+                : '${(pct * 100).round()}% • $attended of ${eligible.length} non-excused records'),
+            children: [
+              Padding(
+                padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
+                child: LinearProgressIndicator(value: pct),
+              ),
+              if (group.isEmpty)
+                const ListTile(title: Text('No daily records in this month.')),
+              ...group.map((record) => ListTile(
+                    dense: true,
+                    leading: Icon(
+                      _attendanceStatusIcon(record.status),
+                      color: _attendanceStatusColor(theme, record.status),
+                    ),
+                    title: Text(record.dateKey),
+                    subtitle: Text(
+                      '${record.courseId} • ${record.className}/${record.section}'
+                      '${record.note == null || record.note!.trim().isEmpty ? '' : '\\n${record.note}'}',
+                    ),
+                    trailing: Text(_attendanceStatusLabel(record.status)),
+                  )),
+            ],
           ),
         );
       }).toList(),
     );
   }
+
+
+  String _attendanceStatusLabel(AttendanceStatus status) => switch (status) {
+        AttendanceStatus.present => 'Present',
+        AttendanceStatus.absent => 'Absent',
+        AttendanceStatus.late => 'Late',
+        AttendanceStatus.excused => 'Excused',
+      };
+
+  IconData _attendanceStatusIcon(AttendanceStatus status) => switch (status) {
+        AttendanceStatus.present => Icons.check_circle_outline,
+        AttendanceStatus.absent => Icons.cancel_outlined,
+        AttendanceStatus.late => Icons.schedule,
+        AttendanceStatus.excused => Icons.event_busy_outlined,
+      };
+
+  Color _attendanceStatusColor(ThemeData theme, AttendanceStatus status) =>
+      switch (status) {
+        AttendanceStatus.present => Colors.green,
+        AttendanceStatus.absent => theme.colorScheme.error,
+        AttendanceStatus.late => theme.colorScheme.tertiary,
+        AttendanceStatus.excused => theme.colorScheme.secondary,
+      };
 
   Widget _tile(AttendanceRecord r) => Card(
         child: ListTile(
