@@ -121,12 +121,13 @@ void main() {
 
     expect(find.text('December 2026'), findsOneWidget);
     expect(find.text('2026-12-12'), findsOneWidget);
-    expect(find.text('Present'), findsOneWidget);
+    // Each status is shown once in the filter chip and once in its daily row.
+    expect(find.text('Present'), findsNWidgets(2));
     expect(find.text('2026-12-11'), findsOneWidget);
-    expect(find.text('Late'), findsOneWidget);
+    expect(find.text('Late'), findsNWidgets(2));
     expect(find.text('Arrived after assembly'), findsOneWidget);
     expect(find.text('2026-12-10'), findsOneWidget);
-    expect(find.text('Excused'), findsOneWidget);
+    expect(find.text('Excused'), findsNWidgets(2));
     expect(find.textContaining('math • Grade 5/A'), findsOneWidget);
   });
 
@@ -167,7 +168,8 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('2026-12-11'), findsOneWidget);
-    expect(find.text('Late'), findsOneWidget);
+    // "Late" remains visible in the selected filter chip and daily row.
+    expect(find.text('Late'), findsNWidgets(2));
     expect(find.text('2026-12-12'), findsNothing);
     expect(find.text('2026-12-10'), findsNothing);
     expect(find.text('2026-12-09'), findsNothing);
@@ -179,5 +181,4 @@ void main() {
     expect(find.text('2026-12-10'), findsOneWidget);
     expect(find.text('2026-12-09'), findsOneWidget);
   });
-
 }
