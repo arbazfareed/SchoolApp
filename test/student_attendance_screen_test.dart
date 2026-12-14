@@ -69,4 +69,66 @@ void main() {
     expect(attempts, 2);
     expect(find.text('100%'), findsOneWidget);
   });
+
+  testWidgets('monthly history expands to show each dated attendance record',
+      (tester) async {
+    AttendanceRecord record({
+      required String dateKey,
+      required String courseId,
+      required AttendanceStatus status,
+      String? note,
+    }) =>
+        AttendanceRecord(
+          studentId: 'student-1',
+          courseId: courseId,
+          className: 'Grade 5',
+          section: 'A',
+          dateKey: dateKey,
+          status: status,
+          markedBy: 'teacher-1',
+          createdAt: DateTime(2026, 12, 10),
+          updatedAt: DateTime(2026, 12, 10),
+          note: note,
+        );
+
+    await tester.pumpWidget(MaterialApp(
+      home: StudentAttendanceScreen(
+        authUid: 'auth-student-1',
+        loadAttendance: (_) async => [
+          record(
+            dateKey: '2026-12-12',
+            courseId: 'math',
+            status: AttendanceStatus.present,
+          ),
+          record(
+            dateKey: '2026-12-11',
+            courseId: 'science',
+            status: AttendanceStatus.late,
+            note: 'Arrived after assembly',
+          ),
+          record(
+            dateKey: '2026-12-10',
+            courseId: 'english',
+            status: AttendanceStatus.excused,
+          ),
+        ],
+      ),
+    ));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('Monthly'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('December 2026'), findsOneWidget);
+    expect(find.text('2026-12-12'), findsOneWidget);
+    expect(find.text('Present'), findsOneWidget);
+    expect(find.text('2026-12-11'), findsOneWidget);
+    expect(find.text('Late'), findsOneWidget);
+    expect(find.text('Arrived after assembly'), findsOneWidget);
+    expect(find.text('2026-12-10'), findsOneWidget);
+    expect(find.text('Excused'), findsOneWidget);
+    expect(find.textContaining('math • Grade 5/A'), findsOneWidget);
+  });
+
+
 }
