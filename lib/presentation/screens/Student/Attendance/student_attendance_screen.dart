@@ -24,6 +24,7 @@ class _StudentAttendanceScreenState extends State<StudentAttendanceScreen>
   late final TabController _tabs;
   late Future<List<AttendanceRecord>> _future;
   String? _uid;
+  AttendanceStatus? _monthlyStatusFilter;
 
   @override
   void initState() {
@@ -293,12 +294,36 @@ class _StudentAttendanceScreenState extends State<StudentAttendanceScreen>
     final months = studentAttendanceRecordedMonths(records);
     return ListView(
       padding: const EdgeInsets.all(16),
-      children: months.map((m) {
+      children: [
+        Text('Filter daily records', style: theme.textTheme.titleSmall),
+        const SizedBox(height: 8),
+        Wrap(
+          spacing: 8,
+          runSpacing: 8,
+          children: [
+            ChoiceChip(
+              label: const Text('All'),
+              selected: _monthlyStatusFilter == null,
+              onSelected: (_) => setState(() => _monthlyStatusFilter = null),
+            ),
+            ...AttendanceStatus.values.map((status) => ChoiceChip(
+                  label: Text(_attendanceStatusLabel(status)),
+                  selected: _monthlyStatusFilter == status,
+                  onSelected: (_) => setState(() => _monthlyStatusFilter = status),
+                )),
+          ],
+        ),
+        const SizedBox(height: 12),
+        ...months.map((m) {
         final group = records.where((r) {
           final d = DateTime.tryParse(r.dateKey);
           return d != null && d.year == m.year && d.month == m.month;
         }).toList()
           ..sort((a, b) => b.dateKey.compareTo(a.dateKey));
+        // Monthly percentages always use all records; the filter affects rows only.
+        final visibleGroup = _monthlyStatusFilter == null
+            ? group
+            : group.where((r) => r.status == _monthlyStatusFilter).toList();
         final eligible =
             group.where((r) => r.status != AttendanceStatus.excused).toList();
         final attended = eligible
@@ -322,9 +347,13 @@ class _StudentAttendanceScreenState extends State<StudentAttendanceScreen>
                 padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
                 child: LinearProgressIndicator(value: pct),
               ),
-              if (group.isEmpty)
-                const ListTile(title: Text('No daily records in this month.')),
-              ...group.map((record) => ListTile(
+              if (visibleGroup.isEmpty)
+                ListTile(
+                  title: Text(group.isEmpty
+                      ? 'No daily records in this month.'
+                      : 'No ${_monthlyStatusFilter == null ? 'matching' : _attendanceStatusLabel(_monthlyStatusFilter!)} records in this month.'),
+                ),
+              ...visibleGroup.map((record) => ListTile(
                     dense: true,
                     leading: Icon(
                       _attendanceStatusIcon(record.status),
@@ -347,7 +376,8 @@ class _StudentAttendanceScreenState extends State<StudentAttendanceScreen>
             ],
           ),
         );
-      }).toList(),
+      }),
+      ],
     );
   }
 
