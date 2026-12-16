@@ -138,7 +138,8 @@ void main() {
     await tester.pump();
 
     expect(find.text('Amina Khan'), findsOneWidget);
-    expect(find.text('Present 3'), findsOneWidget);
+    expect(find.text('Present 0'), findsOneWidget);
+    expect(find.text('Not marked 3'), findsOneWidget);
     await tester.scrollUntilVisible(
       find.text('Bilal Ahmed'),
       300,
@@ -162,7 +163,8 @@ void main() {
     expect(find.text('Amina Khan'), findsNothing);
     expect(find.text('Sara Ali'), findsNothing);
     // The totals describe the complete roster, not just the filtered rows.
-    expect(find.text('Present 3'), findsOneWidget);
+    expect(find.text('Present 0'), findsOneWidget);
+    expect(find.text('Not marked 3'), findsOneWidget);
 
     await tester.enterText(find.byType(TextField).first, 'not-a-student');
     await tester.pump();
