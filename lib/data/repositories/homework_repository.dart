@@ -71,6 +71,33 @@ class HomeworkRepository {
         });
   }
 
+  /// Streams responses for one teacher-owned homework item.
+  /// Firestore Rules verify ownership through the referenced homework document
+  /// and the teacher's active course assignment.
+  Stream<List<HomeworkSubmission>> watchTeacherSubmissions({
+    required String teacherId,
+    required String homeworkId,
+  }) {
+    if (teacherId.trim().isEmpty || homeworkId.trim().isEmpty) {
+      throw ArgumentError('Teacher and homework IDs are required.');
+    }
+    return _db
+        .collection('homework_submissions')
+        .where('homeworkId', isEqualTo: homeworkId.trim())
+        .snapshots()
+        .map((snapshot) {
+          final submissions = snapshot.docs
+              .map((doc) => HomeworkSubmission.tryFromFirestore(
+                    id: doc.id,
+                    data: doc.data(),
+                  ))
+              .whereType<HomeworkSubmission>()
+              .toList();
+          submissions.sort((a, b) => b.submittedAt.compareTo(a.submittedAt));
+          return submissions;
+        });
+  }
+
   /// Streams only published homework for the class and section linked to
   /// the signed-in student's Auth UID. Firestore Rules independently enforce
   /// the same placement and publication constraints.
