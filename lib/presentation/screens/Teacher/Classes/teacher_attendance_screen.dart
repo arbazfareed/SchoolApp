@@ -54,8 +54,14 @@ class _TeacherAttendanceScreenState extends State<TeacherAttendanceScreen> {
   List<Map<String, dynamic>> _students = [];
   List<AttendanceRecord> _existing = [];
 
+  int get _unmarkedCount => _students.where((student) {
+        final id = (student['studentId'] ?? student['id'] ?? '').toString().trim();
+        return id.isEmpty || (_status[id] == null && _existingStatusFor(id) == null);
+      }).length;
+
   bool get _canSave => canSaveTeacherAttendance(
         rosterCount: _students.length,
+        unmarkedCount: _unmarkedCount,
         saving: _saving,
         loadingExisting: _loadingExisting,
         existingAttendanceLoadFailed: _loadError != null,
@@ -156,13 +162,17 @@ class _TeacherAttendanceScreenState extends State<TeacherAttendanceScreen> {
         final id = (student['studentId'] ?? student['id'] ?? '').toString().trim();
         if (id.isEmpty) continue;
         final prior = priorRecords[id];
+        final status = chosenStatuses[id] ?? prior?.status;
+        if (status == null) {
+          throw StateError('Select an attendance status for every student before saving.');
+        }
         records.add(AttendanceRecord(
           studentId: id,
           courseId: _course,
           className: _class,
           section: _section,
           dateKey: targetDate,
-          status: chosenStatuses[id] ?? prior?.status ?? AttendanceStatus.present,
+          status: status,
           markedBy: uid,
           createdAt: prior?.createdAt ?? now,
           updatedAt: now,
@@ -316,7 +326,9 @@ class _TeacherAttendanceScreenState extends State<TeacherAttendanceScreen> {
           var excusedCount = 0;
           for (final student in _students) {
             final id = (student['studentId'] ?? student['id'] ?? '').toString();
-            switch (_status[id] ?? _existingStatusFor(id) ?? AttendanceStatus.present) {
+            switch (_status[id] ?? _existingStatusFor(id)) {
+              case null:
+                break;
               case AttendanceStatus.present:
                 presentCount++;
                 break;
@@ -375,6 +387,7 @@ class _TeacherAttendanceScreenState extends State<TeacherAttendanceScreen> {
                     Chip(label: Text('Late $lateCount')),
                     const SizedBox(width: 6),
                     Chip(label: Text('Excused $excusedCount')),
+                    Chip(label: Text('Not marked $_unmarkedCount')),
                   ],
                 ),
               ),
@@ -403,7 +416,7 @@ class _TeacherAttendanceScreenState extends State<TeacherAttendanceScreen> {
                     final id = (student['studentId'] ?? student['id'] ?? '').toString();
                     final name = (student['studentName'] ?? 'Student').toString();
                     final roll = (student['rollNumber'] ?? '—').toString();
-                    final value = _status[id] ?? AttendanceStatus.present;
+                    final value = _status[id] ?? _existingStatusFor(id);
                     return Card(
                       margin: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
                       child: Padding(
@@ -424,6 +437,11 @@ class _TeacherAttendanceScreenState extends State<TeacherAttendanceScreen> {
                               isDense: true,
                             ),
                           ),
+                          if (value == null)
+                            const Padding(
+                              padding: EdgeInsets.only(bottom: 8),
+                              child: Text('Not marked', style: TextStyle(fontWeight: FontWeight.w600)),
+                            ),
                           Wrap(
                             spacing: 6,
                             children: AttendanceStatus.values.map((status) => ChoiceChip(
@@ -447,7 +465,11 @@ class _TeacherAttendanceScreenState extends State<TeacherAttendanceScreen> {
                   child: ElevatedButton.icon(
                     onPressed: _canSave ? _save : null,
                     icon: _saving ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2)) : const Icon(Icons.save),
-                    label: Text(_saving ? 'Saving...' : 'Save Attendance'),
+                    label: Text(_saving
+                        ? 'Saving...'
+                        : _unmarkedCount > 0
+                            ? 'Mark $_unmarkedCount remaining'
+                            : 'Save Attendance'),
                   ),
                 ),
               ),

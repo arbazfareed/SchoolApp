@@ -138,7 +138,8 @@ void main() {
     await tester.pump();
 
     expect(find.text('Amina Khan'), findsOneWidget);
-    expect(find.text('Present 3'), findsOneWidget);
+    expect(find.text('Present 0'), findsOneWidget);
+    expect(find.text('Not marked 3'), findsOneWidget);
     await tester.scrollUntilVisible(
       find.text('Bilal Ahmed'),
       300,
@@ -162,7 +163,8 @@ void main() {
     expect(find.text('Amina Khan'), findsNothing);
     expect(find.text('Sara Ali'), findsNothing);
     // The totals describe the complete roster, not just the filtered rows.
-    expect(find.text('Present 3'), findsOneWidget);
+    expect(find.text('Present 0'), findsOneWidget);
+    expect(find.text('Not marked 3'), findsOneWidget);
 
     await tester.enterText(find.byType(TextField).first, 'not-a-student');
     await tester.pump();
@@ -309,4 +311,48 @@ void main() {
     await first.close();
     await second.close();
   });
+  testWidgets('new students remain unmarked and cannot be saved until selected',
+      (tester) async {
+    final roster = StreamController<List<Map<String, dynamic>>>.broadcast(sync: true);
+    Stream<List<Map<String, dynamic>>> factory(String courseId, String className, String section) => roster.stream;
+    var saveCalls = 0;
+    Future<void> save(List<AttendanceRecord> records) async { saveCalls++; }
+
+    await tester.pumpWidget(app(
+      classData: classA,
+      streamFactory: factory,
+      attendanceLoader: noSavedAttendance,
+      attendanceSaver: save,
+      teacherId: 'teacher-1',
+    ));
+    roster.add([
+      {'studentId': 'student-1', 'studentName': 'Amina Khan', 'rollNumber': '06-01'},
+      {'studentId': 'student-2', 'studentName': 'Bilal Ahmed', 'rollNumber': '06-02'},
+    ]);
+    await tester.pumpAndSettle();
+
+    expect(find.text('Not marked 2'), findsOneWidget);
+    expect(find.text('Not marked'), findsNWidgets(2));
+    final saveButton = tester.widget<ElevatedButton>(find.byWidgetPredicate((widget) => widget is ElevatedButton));
+    expect(saveButton.onPressed, isNull);
+    expect(saveCalls, 0);
+
+    await tester.ensureVisible(find.text('PRESENT').first);
+    await tester.tap(find.text('PRESENT').first);
+    await tester.pump();
+    expect(find.text('Not marked 1'), findsOneWidget);
+    expect(tester.widget<ElevatedButton>(find.byWidgetPredicate((widget) => widget is ElevatedButton)).onPressed, isNull);
+
+    await tester.ensureVisible(find.text('PRESENT').last);
+    await tester.tap(find.text('PRESENT').last);
+    await tester.pump();
+    expect(find.text('Not marked 0'), findsOneWidget);
+    expect(tester.widget<ElevatedButton>(find.byWidgetPredicate((widget) => widget is ElevatedButton)).onPressed, isNotNull);
+
+    await tester.tap(find.text('Save Attendance'));
+    await tester.pumpAndSettle();
+    expect(saveCalls, 1);
+    await roster.close();
+  });
+
 }
