@@ -1199,3 +1199,122 @@ test("students can submit and edit only their own published homework response", 
       ...payload, response: "x".repeat(5001)
     }));
 });
+
+
+test("teacher attendance is restricted to the assigned active teacher and active enrollment", async () => {
+  const createdAt = new Date("2026-12-17T08:00:00.000Z");
+  await seedUser("attendanceTeacher", "teacher");
+  await seedUser("otherAttendanceTeacher", "teacher");
+  await seedUser("disabledAttendanceTeacher", "teacher");
+  await seedUser("attendanceStudent", "student");
+
+  await testEnv.withSecurityRulesDisabled(async context => {
+    const db = context.firestore();
+    await updateDoc(doc(db, "users/disabledAttendanceTeacher"), {
+      accountDisabled: true
+    });
+
+    await setDoc(doc(db, "course_assignments/math_Grade 7_A"), {
+      teacherId: "attendanceTeacher", courseId: "math", class: "Grade 7",
+      section: "A", active: true, createdAt
+    });
+    await setDoc(doc(db, "course_assignments/science_Grade 7_A"), {
+      teacherId: "disabledAttendanceTeacher", courseId: "science", class: "Grade 7",
+      section: "A", active: true, createdAt
+    });
+    await setDoc(doc(db, "enrollments/school-student-1_math"), {
+      studentId: "school-student-1", courseId: "math", class: "Grade 7",
+      section: "A", active: true, createdAt,
+      studentName: "Student One", rollNumber: "001"
+    });
+    await setDoc(doc(db, "enrollments/school-student-1_science"), {
+      studentId: "school-student-1", courseId: "science", class: "Grade 7",
+      section: "A", active: true, createdAt,
+      studentName: "Student One", rollNumber: "001"
+    });
+  });
+
+  const assignedTeacherDb = testEnv.authenticatedContext("attendanceTeacher", {
+    email: "attendanceTeacher@example.com"
+  }).firestore();
+  const otherTeacherDb = testEnv.authenticatedContext("otherAttendanceTeacher", {
+    email: "otherAttendanceTeacher@example.com"
+  }).firestore();
+  const disabledTeacherDb = testEnv.authenticatedContext("disabledAttendanceTeacher", {
+    email: "disabledAttendanceTeacher@example.com"
+  }).firestore();
+
+  const attendanceRef = doc(
+    assignedTeacherDb,
+    "attendance_records/school-student-1_math_2026-12-17"
+  );
+  const attendance = {
+    studentId: "school-student-1",
+    courseId: "math",
+    class: "Grade 7",
+    section: "A",
+    dateKey: "2026-12-17",
+    status: "present",
+    markedBy: "attendanceTeacher",
+    createdAt,
+    updatedAt: createdAt,
+    note: "On time"
+  };
+
+  // The assigned active teacher can create, read and correct attendance.
+  await assertSucceeds(setDoc(attendanceRef, attendance));
+  await assertSucceeds(getDoc(attendanceRef));
+  const correctedAt = new Date("2026-12-17T09:00:00.000Z");
+  await assertSucceeds(updateDoc(attendanceRef, {
+    status: "late",
+    updatedAt: correctedAt
+  }));
+
+  // A different teacher cannot read or change another teacher's attendance.
+  await assertFails(getDoc(doc(
+    otherTeacherDb,
+    "attendance_records/school-student-1_math_2026-12-17"
+  )));
+  await assertFails(updateDoc(doc(
+    otherTeacherDb,
+    "attendance_records/school-student-1_math_2026-12-17"
+  ), {
+    status: "absent",
+    markedBy: "otherAttendanceTeacher",
+    updatedAt: new Date("2026-12-17T10:00:00.000Z")
+  }));
+
+  // Even an assignment does not authorize a teacher whose account is disabled.
+  await assertFails(setDoc(doc(
+    disabledTeacherDb,
+    "attendance_records/school-student-1_science_2026-12-17"
+  ), {
+    ...attendance,
+    courseId: "science",
+    markedBy: "disabledAttendanceTeacher"
+  }));
+
+  // An assigned teacher cannot mark a student who is not actively enrolled
+  // in the matching course, class and section.
+  await assertFails(setDoc(doc(
+    assignedTeacherDb,
+    "attendance_records/school-student-2_math_2026-12-17"
+  ), {
+    ...attendance,
+    studentId: "school-student-2"
+  }));
+
+  // Record identity and authenticated marker identity are immutable/verified.
+  await assertFails(setDoc(doc(
+    assignedTeacherDb,
+    "attendance_records/forged-id"
+  ), attendance));
+  await assertFails(setDoc(doc(
+    assignedTeacherDb,
+    "attendance_records/school-student-1_math_2026-12-18"
+  ), {
+    ...attendance,
+    dateKey: "2026-12-18",
+    markedBy: "otherAttendanceTeacher"
+  }));
+});
