@@ -1178,6 +1178,17 @@ test("students can submit and edit only their own published homework response", 
     "homework_submissions/homework-1_school-student-1")));
   await assertSucceeds(getDoc(doc(teacherDb,
     "homework_submissions/homework-1_school-student-1")));
+  const teacherSubmissions = await assertSucceeds(getDocs(query(
+    collection(teacherDb, "homework_submissions"),
+    where("homeworkId", "==", "homework-1")
+  )));
+  expect(teacherSubmissions.docs.map(snapshot => snapshot.id)).toEqual([
+    "homework-1_school-student-1"
+  ]);
+  await assertFails(getDocs(query(
+    collection(otherTeacherDb, "homework_submissions"),
+    where("homeworkId", "==", "homework-1")
+  )));
   await assertFails(setDoc(doc(studentDb,
     "homework_submissions/draft-1_school-student-1"), {
       ...payload, homeworkId: "draft-1"
