@@ -3,11 +3,13 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:school_system/data/models/homework_assignment.dart';
+import 'package:school_system/data/models/homework_submission.dart';
 import 'package:school_system/presentation/screens/Teacher/Assignments/teacher_homework_screen.dart';
 
 void main() {
   final assignmentControllers = <StreamController<List<Map<String, dynamic>>>>[];
   final homeworkControllers = <StreamController<List<HomeworkAssignment>>>[];
+  final submissionControllers = <StreamController<List<HomeworkSubmission>>>[];
 
   StreamController<List<Map<String, dynamic>>> assignmentController() {
     final value = StreamController<List<Map<String, dynamic>>>.broadcast(sync: true);
@@ -18,6 +20,12 @@ void main() {
   StreamController<List<HomeworkAssignment>> homeworkController() {
     final value = StreamController<List<HomeworkAssignment>>.broadcast(sync: true);
     homeworkControllers.add(value);
+    return value;
+  }
+
+  StreamController<List<HomeworkSubmission>> submissionController() {
+    final value = StreamController<List<HomeworkSubmission>>.broadcast(sync: true);
+    submissionControllers.add(value);
     return value;
   }
 
@@ -36,6 +44,10 @@ void main() {
     }
     assignmentControllers.clear();
     homeworkControllers.clear();
+    for (final controller in submissionControllers) {
+      await controller.close();
+    }
+    submissionControllers.clear();
   });
 
   testWidgets('shows a helpful empty state when teacher has no active assignments',
@@ -315,6 +327,69 @@ void main() {
     expect(saved!.instructions, 'Updated instructions');
     expect(saved!.isPublished, isTrue);
     expect(find.text('Homework updated successfully.'), findsOneWidget);
+  });
+
+  testWidgets('teacher can open and read responses for their homework', (tester) async {
+    final assignments = assignmentController();
+    final homework = homeworkController();
+    final submissions = submissionController();
+    final now = DateTime(2026, 12, 17, 9);
+    final item = HomeworkAssignment(
+      id: 'homework-1',
+      teacherId: 'teacher-1',
+      courseId: 'course-math-7',
+      className: 'Grade 7',
+      section: 'A',
+      title: 'Fractions worksheet',
+      instructions: 'Complete the questions.',
+      isPublished: true,
+      createdAt: now,
+      updatedAt: now,
+    );
+    final requested = <String, String>{};
+
+    await tester.pumpWidget(MaterialApp(
+      home: TeacherHomeworkScreen(
+        teacherId: 'teacher-1',
+        assignmentStreamFactory: (_) => assignments.stream,
+        homeworkStreamFactory: (_) => homework.stream,
+        submissionStreamFactory: ({required teacherId, required homeworkId}) {
+          requested['teacherId'] = teacherId;
+          requested['homeworkId'] = homeworkId;
+          return submissions.stream;
+        },
+      ),
+    ));
+    await tester.pump();
+    assignments.add([assignedClass]);
+    await tester.pump();
+    homework.add([item]);
+    await tester.pump();
+
+    await tester.tap(find.byTooltip('View submissions'));
+    await tester.pump();
+    expect(requested, {'teacherId': 'teacher-1', 'homeworkId': 'homework-1'});
+    expect(find.text('Submissions • Fractions worksheet'), findsOneWidget);
+
+    submissions.add([
+      HomeworkSubmission(
+        id: 'homework-1_student-7',
+        homeworkId: 'homework-1',
+        studentId: 'student-7',
+        authUid: 'student-auth-7',
+        className: 'Grade 7',
+        section: 'A',
+        courseId: 'course-math-7',
+        response: 'The answer is three quarters.',
+        submittedAt: now,
+        updatedAt: now,
+      ),
+    ]);
+    await tester.pump();
+
+    expect(find.text('Student record: student-7'), findsOneWidget);
+    expect(find.text('The answer is three quarters.'), findsOneWidget);
+    expect(find.text('17/12/2026'), findsOneWidget);
   });
 
 }
