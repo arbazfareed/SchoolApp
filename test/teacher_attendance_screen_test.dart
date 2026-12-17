@@ -333,7 +333,7 @@ void main() {
 
     expect(find.text('Not marked 2'), findsOneWidget);
     expect(find.text('Not marked'), findsNWidgets(2));
-    final saveButton = tester.widget<ElevatedButton>(find.byType(ElevatedButton));
+    final saveButton = tester.widget<ElevatedButton>(find.byWidgetPredicate((widget) => widget is ElevatedButton));
     expect(saveButton.onPressed, isNull);
     expect(saveCalls, 0);
 
@@ -341,13 +341,13 @@ void main() {
     await tester.tap(find.text('PRESENT').first);
     await tester.pump();
     expect(find.text('Not marked 1'), findsOneWidget);
-    expect(tester.widget<ElevatedButton>(find.byType(ElevatedButton)).onPressed, isNull);
+    expect(tester.widget<ElevatedButton>(find.byWidgetPredicate((widget) => widget is ElevatedButton)).onPressed, isNull);
 
     await tester.ensureVisible(find.text('PRESENT').last);
     await tester.tap(find.text('PRESENT').last);
     await tester.pump();
     expect(find.text('Not marked 0'), findsOneWidget);
-    expect(tester.widget<ElevatedButton>(find.byType(ElevatedButton)).onPressed, isNotNull);
+    expect(tester.widget<ElevatedButton>(find.byWidgetPredicate((widget) => widget is ElevatedButton)).onPressed, isNotNull);
 
     await tester.tap(find.text('Save Attendance'));
     await tester.pumpAndSettle();
