@@ -18,6 +18,25 @@ class AttendanceRangeQueryResult {
     }
   }
 
+  factory AttendanceRangeQueryResult.fromDocumentData(
+    Iterable<MapEntry<String, Map<String, dynamic>>> documents,
+  ) {
+    final records = <AttendanceRecord>[];
+    var skipped = 0;
+    for (final document in documents) {
+      final record = AttendanceRecord.tryFromData(document.value);
+      if (record == null) {
+        skipped++;
+      } else {
+        records.add(record);
+      }
+    }
+    return AttendanceRangeQueryResult(
+      records: records,
+      skippedInvalidRecords: skipped,
+    );
+  }
+
   final List<AttendanceRecord> records;
   final int skippedInvalidRecords;
 }
@@ -179,26 +198,16 @@ class AttendanceRepository {
       query = query.where('courseId', isEqualTo: courseId.trim());
     }
     final snapshot = await query.orderBy('dateKey').get();
-    final records = <AttendanceRecord>[];
-    final invalidIds = <String>[];
-    for (final document in snapshot.docs) {
-      final record = AttendanceRecord.tryFromFirestore(document);
-      if (record == null) {
-        invalidIds.add(document.id);
-      } else {
-        records.add(record);
-      }
-    }
-    if (invalidIds.isNotEmpty) {
+    final result = AttendanceRangeQueryResult.fromDocumentData(
+      snapshot.docs.map((document) => MapEntry(document.id, document.data())),
+    );
+    if (result.skippedInvalidRecords > 0) {
       debugPrint(
-        'AttendanceRepository: skipped ${invalidIds.length} invalid '
-        'attendance record(s): ${invalidIds.join(', ')}',
+        'AttendanceRepository: skipped ${result.skippedInvalidRecords} invalid '
+        'attendance record(s) in the requested report range.',
       );
     }
-    return AttendanceRangeQueryResult(
-      records: records,
-      skippedInvalidRecords: invalidIds.length,
-    );
+    return result;
   }
 
   /// Backwards-compatible list API for existing attendance history callers.
