@@ -84,7 +84,7 @@ class _AttendanceReportScreenState extends State<AttendanceReportScreen> {
       );
       if (mounted && _requestGuard.isCurrent(request)) {
         setState(() {
-          _records = rows;
+          _records = result.records;\n          _skippedInvalidRecords = result.skippedInvalidRecords;
           _hasGeneratedReport = true;
           _reportScope =
               '$className / $section${courseId == null ? '' : ' / $courseId'} • ${AttendanceRecord.dateKeyFor(start)} — ${AttendanceRecord.dateKeyFor(end)}';
