@@ -1410,16 +1410,14 @@ test("student auth UID links reject missing school records and non-student accou
   };
 
   await assertFails(setDoc(
-    doc(adminDb, "student_auth_links/missing-student"), validLink
+    doc(adminDb, "student_auth_links/student-account"), {
+      ...validLink,
+      studentId: "missing-school-record"
+    }
   ));
   await assertFails(setDoc(
-    doc(adminDb, "student_auth_links/teacher-account"), {
-      ...validLink,
-      studentId: "valid-school-record"
-    }
-  ).then(async () => {
-    // The path above is backed by a teacher profile and must be rejected.
-  }));
+    doc(adminDb, "student_auth_links/teacher-account"), validLink
+  ));
   await assertSucceeds(setDoc(
     doc(adminDb, "student_auth_links/student-account"), validLink
   ));
