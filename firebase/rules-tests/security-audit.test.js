@@ -87,3 +87,38 @@ test("student role cannot read admin-managed class or course registry", async ()
   await assertFails(getDoc(doc(db, "school_classes/Grade8")));
   await assertFails(getDoc(doc(db, "courses/course1")));
 });
+
+
+test("legacy parent profiles receive no access and parent announcement audiences are rejected", async () => {
+  await seed();
+  await env.withSecurityRulesDisabled(async ctx => {
+    const db = ctx.firestore();
+    await setDoc(doc(db, "users/legacy-parent"), {
+      role: "parent", fullName: "Legacy Parent", email: "legacy-parent@example.com"
+    });
+    await setDoc(doc(db, "announcements/legacy-parent-notice"), {
+      title: "Legacy notice", message: "Not supported", audience: "parents",
+      isUrgent: false, authorId: "admin", authorName: "Admin",
+      createdAt: new Date(), isActive: true
+    });
+  });
+
+  const adminDb = env.authenticatedContext("admin").firestore();
+  const legacyParentDb = env.authenticatedContext("legacy-parent").firestore();
+
+  // A legacy profile cannot read parent-targeted announcements or school data.
+  await assertFails(getDoc(doc(legacyParentDb, "announcements/legacy-parent-notice")));
+  await assertFails(getDoc(doc(legacyParentDb, "students/student1")));
+  await assertFails(getDoc(doc(legacyParentDb, "courses/course1")));
+
+  // The supported role model does not allow administrators to create parent
+  // audience announcements or promote a profile into a parent role.
+  await assertFails(setDoc(doc(adminDb, "announcements/new-parent-notice"), {
+    title: "Parent notice", message: "Unsupported audience", audience: "parents",
+    isUrgent: false, authorId: "admin", authorName: "Admin",
+    createdAt: new Date(), isActive: true
+  }));
+  await assertFails(updateDoc(doc(adminDb, "users/legacy-parent"), {
+    role: "parent"
+  }));
+});
