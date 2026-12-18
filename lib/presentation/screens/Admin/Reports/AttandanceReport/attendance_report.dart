@@ -42,6 +42,7 @@ class _AttendanceReportScreenState extends State<AttendanceReportScreen> {
     _requestGuard.invalidate();
     setState(() {
       _records = [];
+      _skippedInvalidRecords = 0;
       _reportScope = null;
       _hasGeneratedReport = false;
       _error = null;
@@ -57,6 +58,7 @@ class _AttendanceReportScreenState extends State<AttendanceReportScreen> {
       setState(() {
         _error = 'Select a registered class and section.';
         _records = [];
+        _skippedInvalidRecords = 0;
         _reportScope = null;
         _hasGeneratedReport = false;
         _loading = false;
@@ -72,6 +74,7 @@ class _AttendanceReportScreenState extends State<AttendanceReportScreen> {
       _loading = true;
       _error = null;
       _records = [];
+      _skippedInvalidRecords = 0;
       _reportScope = null;
       _hasGeneratedReport = false;
     });
@@ -97,6 +100,7 @@ class _AttendanceReportScreenState extends State<AttendanceReportScreen> {
         setState(() {
           _error = 'Could not load report: $error';
           _records = [];
+          _skippedInvalidRecords = 0;
           _hasGeneratedReport = false;
         });
       }
@@ -219,6 +223,7 @@ ${snapshot.error}',
                   _selectedSection = validSection;
                   _requestGuard.invalidate();
                   _records = [];
+                  _skippedInvalidRecords = 0;
                   _reportScope = null;
                   _hasGeneratedReport = false;
                   _error = null;
