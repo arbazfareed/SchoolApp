@@ -27,6 +27,7 @@ class _AttendanceReportScreenState extends State<AttendanceReportScreen> {
   String? _selectedSection;
   bool _loading = false;
   List<AttendanceRecord> _records = [];
+  int _skippedInvalidRecords = 0;
   String? _error;
   final _requestGuard = ReportRequestGuard();
   String? _reportScope;
@@ -41,6 +42,7 @@ class _AttendanceReportScreenState extends State<AttendanceReportScreen> {
     _requestGuard.invalidate();
     setState(() {
       _records = [];
+      _skippedInvalidRecords = 0;
       _reportScope = null;
       _hasGeneratedReport = false;
       _error = null;
@@ -56,6 +58,7 @@ class _AttendanceReportScreenState extends State<AttendanceReportScreen> {
       setState(() {
         _error = 'Select a registered class and section.';
         _records = [];
+        _skippedInvalidRecords = 0;
         _reportScope = null;
         _hasGeneratedReport = false;
         _loading = false;
@@ -71,11 +74,12 @@ class _AttendanceReportScreenState extends State<AttendanceReportScreen> {
       _loading = true;
       _error = null;
       _records = [];
+      _skippedInvalidRecords = 0;
       _reportScope = null;
       _hasGeneratedReport = false;
     });
     try {
-      final rows = await _repo.classRange(
+      final result = await _repo.classRangeWithDiagnostics(
         className: className,
         section: section,
         start: start,
@@ -84,7 +88,8 @@ class _AttendanceReportScreenState extends State<AttendanceReportScreen> {
       );
       if (mounted && _requestGuard.isCurrent(request)) {
         setState(() {
-          _records = rows;
+          _records = result.records;
+          _skippedInvalidRecords = result.skippedInvalidRecords;
           _hasGeneratedReport = true;
           _reportScope =
               '$className / $section${courseId == null ? '' : ' / $courseId'} • ${AttendanceRecord.dateKeyFor(start)} — ${AttendanceRecord.dateKeyFor(end)}';
@@ -95,6 +100,7 @@ class _AttendanceReportScreenState extends State<AttendanceReportScreen> {
         setState(() {
           _error = 'Could not load report: $error';
           _records = [];
+          _skippedInvalidRecords = 0;
           _hasGeneratedReport = false;
         });
       }
@@ -216,6 +222,7 @@ class _AttendanceReportScreenState extends State<AttendanceReportScreen> {
                   _selectedSection = validSection;
                   _requestGuard.invalidate();
                   _records = [];
+                  _skippedInvalidRecords = 0;
                   _reportScope = null;
                   _hasGeneratedReport = false;
                   _error = null;
@@ -348,6 +355,14 @@ class _AttendanceReportScreenState extends State<AttendanceReportScreen> {
                 const Padding(
                   padding: EdgeInsets.only(top: 12),
                   child: Text('Generate a report to see attendance records.'),
+                ),
+              if (!_loading && _skippedInvalidRecords > 0)
+                Padding(
+                  padding: const EdgeInsets.only(top: 12),
+                  child: Text(
+                    'Warning: $_skippedInvalidRecords malformed attendance record(s) were excluded. Totals below include valid records only. Please review the source records before relying on this report.',
+                    style: TextStyle(color: Theme.of(context).colorScheme.error),
+                  ),
                 ),
               if (_records.isNotEmpty)
                 Card(

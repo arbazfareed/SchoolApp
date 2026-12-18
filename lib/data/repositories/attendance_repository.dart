@@ -2,6 +2,45 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/foundation.dart';
 import '../models/attendance_record.dart';
 
+/// Parsed result for an admin attendance report. Invalid Firestore documents
+/// are excluded from totals but counted so the UI can disclose partial data.
+class AttendanceRangeQueryResult {
+  AttendanceRangeQueryResult({
+    required Iterable<AttendanceRecord> records,
+    required this.skippedInvalidRecords,
+  }) : records = List<AttendanceRecord>.unmodifiable(records) {
+    if (skippedInvalidRecords < 0) {
+      throw ArgumentError.value(
+        skippedInvalidRecords,
+        'skippedInvalidRecords',
+        'Cannot be negative.',
+      );
+    }
+  }
+
+  factory AttendanceRangeQueryResult.fromDocumentData(
+    Iterable<MapEntry<String, Map<String, dynamic>>> documents,
+  ) {
+    final records = <AttendanceRecord>[];
+    var skipped = 0;
+    for (final document in documents) {
+      final record = AttendanceRecord.tryFromData(document.value);
+      if (record == null) {
+        skipped++;
+      } else {
+        records.add(record);
+      }
+    }
+    return AttendanceRangeQueryResult(
+      records: records,
+      skippedInvalidRecords: skipped,
+    );
+  }
+
+  final List<AttendanceRecord> records;
+  final int skippedInvalidRecords;
+}
+
 class AttendanceRepository {
   AttendanceRepository({FirebaseFirestore? firestore})
       : _db = firestore ?? FirebaseFirestore.instance;
@@ -131,7 +170,9 @@ class AttendanceRepository {
     return _parseRecords(snapshot.docs);
   }
 
-  Future<List<AttendanceRecord>> classRange({
+  /// Loads a class/section report and exposes malformed documents skipped
+  /// during parsing so the admin report can disclose incomplete source data.
+  Future<AttendanceRangeQueryResult> classRangeWithDiagnostics({
     required String className,
     required String section,
     required DateTime start,
@@ -157,7 +198,34 @@ class AttendanceRepository {
       query = query.where('courseId', isEqualTo: courseId.trim());
     }
     final snapshot = await query.orderBy('dateKey').get();
-    return _parseRecords(snapshot.docs);
+    final result = AttendanceRangeQueryResult.fromDocumentData(
+      snapshot.docs.map((document) => MapEntry(document.id, document.data())),
+    );
+    if (result.skippedInvalidRecords > 0) {
+      debugPrint(
+        'AttendanceRepository: skipped ${result.skippedInvalidRecords} invalid '
+        'attendance record(s) in the requested report range.',
+      );
+    }
+    return result;
+  }
+
+  /// Backwards-compatible list API for existing attendance history callers.
+  Future<List<AttendanceRecord>> classRange({
+    required String className,
+    required String section,
+    required DateTime start,
+    required DateTime end,
+    String? courseId,
+  }) async {
+    final result = await classRangeWithDiagnostics(
+      className: className,
+      section: section,
+      start: start,
+      end: end,
+      courseId: courseId,
+    );
+    return result.records;
   }
 
   /// Loads a student's attendance history, optionally constrained to an
