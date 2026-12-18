@@ -355,4 +355,100 @@ void main() {
     await roster.close();
   });
 
+
+  testWidgets('saved attendance reloads with the same statuses and notes', (tester) async {
+    final roster = StreamController<List<Map<String, dynamic>>>.broadcast(sync: true);
+    Stream<List<Map<String, dynamic>>> factory(
+      String courseId,
+      String className,
+      String section,
+    ) => roster.stream;
+
+    var persisted = <AttendanceRecord>[];
+    var loadCalls = 0;
+    Future<List<AttendanceRecord>> load(
+      String courseId,
+      String className,
+      String section,
+      String dateKey,
+    ) async {
+      loadCalls++;
+      return persisted
+          .where((record) =>
+              record.courseId == courseId &&
+              record.className == className &&
+              record.section == section &&
+              record.dateKey == dateKey)
+          .toList();
+    }
+
+    Future<void> save(List<AttendanceRecord> records) async {
+      persisted = List<AttendanceRecord>.from(records);
+    }
+
+    await tester.pumpWidget(app(
+      classData: classA,
+      streamFactory: factory,
+      attendanceLoader: load,
+      attendanceSaver: save,
+      teacherId: 'teacher-1',
+    ));
+    roster.add([
+      {
+        'studentId': 'student-present',
+        'studentName': 'Amina Khan',
+        'rollNumber': '06-01',
+      },
+      {
+        'studentId': 'student-absent',
+        'studentName': 'Bilal Ahmed',
+        'rollNumber': '06-02',
+      },
+    ]);
+    await tester.pumpAndSettle();
+
+    await tester.ensureVisible(find.text('PRESENT').first);
+    await tester.tap(find.text('PRESENT').first);
+    await tester.pump();
+
+    // The second student's row may be below the viewport on CI's screen size.
+    await tester.scrollUntilVisible(
+      find.text('Bilal Ahmed'),
+      300,
+      scrollable: find.byType(Scrollable).last,
+    );
+    await tester.ensureVisible(find.text('ABSENT').last);
+    await tester.tap(find.text('ABSENT').last);
+    await tester.pump();
+
+    final noteField = find.byType(TextField).last;
+    await tester.ensureVisible(noteField);
+    await tester.enterText(noteField, 'Reported sick');
+    await tester.ensureVisible(find.text('Save Attendance'));
+    await tester.tap(find.text('Save Attendance'));
+    await tester.pumpAndSettle();
+
+    expect(persisted, hasLength(2));
+    expect(loadCalls, greaterThanOrEqualTo(2));
+    expect(persisted.firstWhere((r) => r.studentId == 'student-present').status,
+        AttendanceStatus.present);
+    expect(persisted.firstWhere((r) => r.studentId == 'student-absent').status,
+        AttendanceStatus.absent);
+    expect(persisted.firstWhere((r) => r.studentId == 'student-absent').note,
+        'Reported sick');
+    expect(find.text('2 saved'), findsOneWidget);
+    expect(find.text('Present 1'), findsOneWidget);
+    expect(find.text('Absent 1'), findsOneWidget);
+    expect(
+      tester.widget<ChoiceChip>(
+        find.ancestor(
+          of: find.text('PRESENT').first,
+          matching: find.byType(ChoiceChip),
+        ).first,
+      ).selected,
+      isTrue,
+    );
+    await roster.close();
+  });
+
 }
