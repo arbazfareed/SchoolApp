@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:school_system/data/models/homework_assignment.dart';
+import 'package:school_system/data/models/homework_submission.dart';
 import 'package:school_system/data/repositories/course_repository.dart';
 import 'package:school_system/data/repositories/homework_repository.dart';
 import 'package:school_system/presentation/viewmodels/auth_viewmodel.dart';
@@ -20,6 +21,10 @@ typedef TeacherHomeworkCreator = Future<String> Function({
   bool isPublished,
 });
 typedef TeacherHomeworkUpdater = Future<void> Function(HomeworkAssignment assignment);
+typedef TeacherHomeworkSubmissionStreamFactory = Stream<List<HomeworkSubmission>> Function({
+  required String teacherId,
+  required String homeworkId,
+});
 
 class TeacherHomeworkScreen extends StatefulWidget {
   const TeacherHomeworkScreen({
@@ -29,6 +34,7 @@ class TeacherHomeworkScreen extends StatefulWidget {
     this.homeworkStreamFactory,
     this.createHomework,
     this.updateHomework,
+    this.submissionStreamFactory,
   });
 
   final String? teacherId;
@@ -36,6 +42,7 @@ class TeacherHomeworkScreen extends StatefulWidget {
   final TeacherHomeworkStreamFactory? homeworkStreamFactory;
   final TeacherHomeworkCreator? createHomework;
   final TeacherHomeworkUpdater? updateHomework;
+  final TeacherHomeworkSubmissionStreamFactory? submissionStreamFactory;
 
   @override
   State<TeacherHomeworkScreen> createState() => _TeacherHomeworkScreenState();
@@ -294,6 +301,74 @@ class _TeacherHomeworkScreenState extends State<TeacherHomeworkScreen> {
     }
   }
 
+  Future<void> _showSubmissionsDialog(HomeworkAssignment assignment) async {
+    final factory = widget.submissionStreamFactory;
+    final submissions = factory != null
+        ? factory(teacherId: _teacherId!, homeworkId: assignment.id)
+        : HomeworkRepository().watchTeacherSubmissions(
+            teacherId: _teacherId!,
+            homeworkId: assignment.id,
+          );
+    await showDialog<void>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: Text('Submissions • ${assignment.title}'),
+        content: SizedBox(
+          width: 520,
+          height: 420,
+          child: StreamBuilder<List<HomeworkSubmission>>(
+            stream: submissions,
+            builder: (context, snapshot) {
+              if (snapshot.hasError) {
+                return const Center(
+                  child: Text('Could not load student submissions. Please retry.'),
+                );
+              }
+              if (!snapshot.hasData) {
+                return const Center(child: CircularProgressIndicator());
+              }
+              final items = snapshot.data!;
+              if (items.isEmpty) {
+                return const Center(
+                  child: Text('No students have submitted this homework yet.'),
+                );
+              }
+              return ListView.separated(
+                itemCount: items.length,
+                separatorBuilder: (_, __) => const Divider(),
+                itemBuilder: (context, index) {
+                  final submission = items[index];
+                  return ListTile(
+                    contentPadding: EdgeInsets.zero,
+                    title: Text('Student record: ${submission.studentId}'),
+                    subtitle: Padding(
+                      padding: const EdgeInsets.only(top: 6),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(submission.response),
+                          const SizedBox(height: 6),
+                          Text('Submitted ${_formatDate(submission.submittedAt)}'),
+                        ],
+                      ),
+                    ),
+                    isThreeLine: true,
+                  );
+                },
+              );
+            },
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext),
+            child: const Text('Close'),
+          ),
+        ],
+      ),
+    );
+  }
+
   String _assignmentKey(Map<String, dynamic> item) =>
       '${item['courseId'] ?? ''}|${item['class'] ?? item['className'] ?? ''}|${item['section'] ?? ''}';
 
@@ -374,10 +449,20 @@ class _TeacherHomeworkScreenState extends State<TeacherHomeworkScreen> {
                           ),
                         ),
                         isThreeLine: true,
-                        trailing: IconButton(
-                          tooltip: 'Edit homework',
-                          icon: const Icon(Icons.edit_outlined),
-                          onPressed: () => _showHomeworkDialog(assignments, existing: item),
+                        trailing: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            IconButton(
+                              tooltip: 'View submissions',
+                              icon: const Icon(Icons.inbox_outlined),
+                              onPressed: () => _showSubmissionsDialog(item),
+                            ),
+                            IconButton(
+                              tooltip: 'Edit homework',
+                              icon: const Icon(Icons.edit_outlined),
+                              onPressed: () => _showHomeworkDialog(assignments, existing: item),
+                            ),
+                          ],
                         ),
                       ),
                     );
