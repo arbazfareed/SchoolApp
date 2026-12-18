@@ -26,7 +26,8 @@ class _AttendanceReportScreenState extends State<AttendanceReportScreen> {
   String? _selectedClass;
   String? _selectedSection;
   bool _loading = false;
-  List<AttendanceRecord> _records = [];\n  int _skippedInvalidRecords = 0;
+  List<AttendanceRecord> _records = [];
+  int _skippedInvalidRecords = 0;
   String? _error;
   final _requestGuard = ReportRequestGuard();
   String? _reportScope;
@@ -84,7 +85,8 @@ class _AttendanceReportScreenState extends State<AttendanceReportScreen> {
       );
       if (mounted && _requestGuard.isCurrent(request)) {
         setState(() {
-          _records = result.records;\n          _skippedInvalidRecords = result.skippedInvalidRecords;
+          _records = result.records;
+          _skippedInvalidRecords = result.skippedInvalidRecords;
           _hasGeneratedReport = true;
           _reportScope =
               '$className / $section${courseId == null ? '' : ' / $courseId'} • ${AttendanceRecord.dateKeyFor(start)} — ${AttendanceRecord.dateKeyFor(end)}';
@@ -182,7 +184,8 @@ class _AttendanceReportScreenState extends State<AttendanceReportScreen> {
               child: Padding(
                 padding: const EdgeInsets.all(24),
                 child: Text(
-                  'Unable to load the active class and section registry. Check admin access and try again.\n${snapshot.error}',
+                  'Unable to load the active class and section registry. Check admin access and try again.
+${snapshot.error}',
                   textAlign: TextAlign.center,
                   style: TextStyle(color: Theme.of(context).colorScheme.error),
                 ),
