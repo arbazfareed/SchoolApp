@@ -1093,6 +1093,7 @@ test("students can submit and edit only their own published homework response", 
   await seedUser("student1", "student");
   await seedUser("student2", "student");
   await seedUser("teacher1", "teacher");
+  await seedUser("teacher2", "teacher");
   const now = new Date("2026-12-12T08:00:00.000Z");
 
   await testEnv.withSecurityRulesDisabled(async context => {
@@ -1133,6 +1134,9 @@ test("students can submit and edit only their own published homework response", 
   }).firestore();
   const teacherDb = testEnv.authenticatedContext("teacher1", {
     email: "teacher1@example.com"
+  }).firestore();
+  const otherTeacherDb = testEnv.authenticatedContext("teacher2", {
+    email: "teacher2@example.com"
   }).firestore();
   const submissionRef = doc(studentDb, "homework_submissions/homework-1_school-student-1");
   const payload = {
