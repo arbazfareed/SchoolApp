@@ -1333,3 +1333,92 @@ test("teacher attendance is restricted to the assigned active teacher and active
     markedBy: "otherAttendanceTeacher"
   }));
 });
+
+
+test("student auth UID links are admin-managed and readable only by the linked account", async () => {
+  await seedAdmin();
+  await seedUser("linked-student", "student");
+  await seedUser("other-student", "student");
+  await seedUser("teacher-account", "teacher");
+
+  await testEnv.withSecurityRulesDisabled(async context => {
+    await setDoc(doc(context.firestore(), "students/school-record-1"),
+      validStudentPayload());
+  });
+
+  const adminDb = testEnv.authenticatedContext("admin").firestore();
+  const linkedDb = testEnv.authenticatedContext("linked-student").firestore();
+  const otherStudentDb = testEnv.authenticatedContext("other-student").firestore();
+  const teacherDb = testEnv.authenticatedContext("teacher-account").firestore();
+  const link = {
+    studentId: "school-record-1",
+    linkedAt: new Date(),
+    linkedBy: "admin"
+  };
+
+  // Only an administrator can create the UID -> school-record mapping.
+  await assertSucceeds(setDoc(
+    doc(adminDb, "student_auth_links/linked-student"), link
+  ));
+  await assertFails(setDoc(
+    doc(linkedDb, "student_auth_links/other-student"), {
+      ...link, linkedBy: "linked-student"
+    }
+  ));
+  await assertFails(setDoc(
+    doc(teacherDb, "student_auth_links/teacher-account"), {
+      ...link, linkedBy: "teacher-account"
+    }
+  ));
+
+  // A student can resolve only the link document addressed by their own Auth UID.
+  const ownLink = await assertSucceeds(getDoc(
+    doc(linkedDb, "student_auth_links/linked-student")
+  ));
+  assert.equal(ownLink.data().studentId, "school-record-1");
+  await assertFails(getDoc(
+    doc(otherStudentDb, "student_auth_links/linked-student")
+  ));
+  await assertFails(getDocs(collection(linkedDb, "student_auth_links")));
+
+  // The administrator can maintain and remove the mapping.
+  await assertSucceeds(updateDoc(
+    doc(adminDb, "student_auth_links/linked-student"), {
+      linkedAt: new Date(), linkedBy: "admin"
+    }
+  ));
+  await assertSucceeds(deleteDoc(
+    doc(adminDb, "student_auth_links/linked-student")
+  ));
+});
+
+test("student auth UID links reject missing school records and non-student accounts", async () => {
+  await seedAdmin();
+  await seedUser("student-account", "student");
+  await seedUser("teacher-account", "teacher");
+
+  await testEnv.withSecurityRulesDisabled(async context => {
+    await setDoc(doc(context.firestore(), "students/valid-school-record"),
+      validStudentPayload());
+  });
+
+  const adminDb = testEnv.authenticatedContext("admin").firestore();
+  const validLink = {
+    studentId: "valid-school-record",
+    linkedAt: new Date(),
+    linkedBy: "admin"
+  };
+
+  await assertFails(setDoc(
+    doc(adminDb, "student_auth_links/student-account"), {
+      ...validLink,
+      studentId: "missing-school-record"
+    }
+  ));
+  await assertFails(setDoc(
+    doc(adminDb, "student_auth_links/teacher-account"), validLink
+  ));
+  await assertSucceeds(setDoc(
+    doc(adminDb, "student_auth_links/student-account"), validLink
+  ));
+});
