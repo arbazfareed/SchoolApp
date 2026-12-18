@@ -407,14 +407,24 @@ void main() {
     ]);
     await tester.pumpAndSettle();
 
+    await tester.ensureVisible(find.text('PRESENT').first);
     await tester.tap(find.text('PRESENT').first);
     await tester.pump();
+
+    // The second student's row may be below the viewport on CI's screen size.
+    await tester.scrollUntilVisible(
+      find.text('Bilal Ahmed'),
+      300,
+      scrollable: find.byType(Scrollable).last,
+    );
+    await tester.ensureVisible(find.text('ABSENT').last);
     await tester.tap(find.text('ABSENT').last);
     await tester.pump();
-    await tester.enterText(
-      find.widgetWithText(TextField, 'Reason / note (optional)').last,
-      'Reported sick',
-    );
+
+    final noteField = find.byType(TextField).last;
+    await tester.ensureVisible(noteField);
+    await tester.enterText(noteField, 'Reported sick');
+    await tester.ensureVisible(find.text('Save Attendance'));
     await tester.tap(find.text('Save Attendance'));
     await tester.pumpAndSettle();
 
