@@ -19,7 +19,7 @@ service cloud.firestore {
         && data.keys().hasAll(['title', 'message', 'audience', 'isUrgent', 'authorId', 'authorName', 'createdAt', 'isActive'])
         && data.title is string && data.title.size() > 0 && data.title.size() <= 200
         && data.message is string && data.message.size() > 0 && data.message.size() <= 10000
-        && data.audience in ['all', 'students', 'teachers', 'parents']
+        && data.audience in ['all', 'students', 'teachers']
         && data.isUrgent is bool
         && data.authorId is string && data.authorName is string && data.authorName.size() <= 200
         && data.createdAt is timestamp
@@ -97,7 +97,7 @@ service cloud.firestore {
         && (resource.data.audience == 'all'
           || (resource.data.audience in ['teacher', 'teachers'] && isActiveTeacher())
           || (resource.data.audience in ['student', 'students'] && userRole() == 'student')
-          || (resource.data.audience in ['parent', 'parents'] && userRole() == 'parent')));
+          ));
       allow create: if isAdmin() && validAnnouncement(request.resource.data)
         && request.resource.data.authorId == request.auth.uid
         && request.resource.data.isActive == true;
