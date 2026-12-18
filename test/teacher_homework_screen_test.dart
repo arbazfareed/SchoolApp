@@ -389,7 +389,7 @@ void main() {
 
     expect(find.text('Student record: student-7'), findsOneWidget);
     expect(find.text('The answer is three quarters.'), findsOneWidget);
-    expect(find.text('17/12/2026'), findsOneWidget);
+    expect(find.text('Submitted 17/12/2026'), findsOneWidget);
   });
 
 }
