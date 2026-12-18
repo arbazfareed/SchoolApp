@@ -26,7 +26,7 @@ class _AttendanceReportScreenState extends State<AttendanceReportScreen> {
   String? _selectedClass;
   String? _selectedSection;
   bool _loading = false;
-  List<AttendanceRecord> _records = [];
+  List<AttendanceRecord> _records = [];\n  int _skippedInvalidRecords = 0;
   String? _error;
   final _requestGuard = ReportRequestGuard();
   String? _reportScope;
@@ -75,7 +75,7 @@ class _AttendanceReportScreenState extends State<AttendanceReportScreen> {
       _hasGeneratedReport = false;
     });
     try {
-      final rows = await _repo.classRange(
+      final result = await _repo.classRangeWithDiagnostics(
         className: className,
         section: section,
         start: start,
@@ -348,6 +348,14 @@ class _AttendanceReportScreenState extends State<AttendanceReportScreen> {
                 const Padding(
                   padding: EdgeInsets.only(top: 12),
                   child: Text('Generate a report to see attendance records.'),
+                ),
+              if (!_loading && _skippedInvalidRecords > 0)
+                Padding(
+                  padding: const EdgeInsets.only(top: 12),
+                  child: Text(
+                    'Warning: $_skippedInvalidRecords malformed attendance record(s) were excluded. Totals below include valid records only. Please review the source records before relying on this report.',
+                    style: TextStyle(color: Theme.of(context).colorScheme.error),
+                  ),
                 ),
               if (_records.isNotEmpty)
                 Card(
