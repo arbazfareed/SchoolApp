@@ -1,5 +1,5 @@
 const { initializeTestEnvironment, assertSucceeds, assertFails } = require("@firebase/rules-unit-testing");
-const { doc, setDoc, getDoc, getDocs, collection, query, where } = require("firebase/firestore");
+const { doc, setDoc, updateDoc, getDoc, getDocs, collection, query, where } = require("firebase/firestore");
 const fs = require("fs");
 const path = require("path");
 
