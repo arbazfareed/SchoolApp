@@ -188,8 +188,7 @@ class _AttendanceReportScreenState extends State<AttendanceReportScreen> {
               child: Padding(
                 padding: const EdgeInsets.all(24),
                 child: Text(
-                  'Unable to load the active class and section registry. Check admin access and try again.
-${snapshot.error}',
+                  'Unable to load the active class and section registry. Check admin access and try again.\n${snapshot.error}',
                   textAlign: TextAlign.center,
                   style: TextStyle(color: Theme.of(context).colorScheme.error),
                 ),
