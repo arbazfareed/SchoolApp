@@ -26,10 +26,10 @@ jobs:
       - name: Run cold-launch E2E on Android emulator
         uses: reactivecircus/android-emulator-runner@v2
         with:
-          api-level: 30
-          target: default
-          arch: x86
+          api-level: 34
+          target: google_apis
+          arch: x86_64
           profile: pixel_2
           disable-animations: true
-          emulator-options: -no-window -no-audio -no-boot-anim -gpu swiftshader_indirect -accel off
+          emulator-options: -no-window -no-audio -no-boot-anim -gpu swiftshader_indirect
           script: flutter test integration_test/app_launch_test.dart
