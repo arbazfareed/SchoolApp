@@ -8,7 +8,7 @@ void main() {
   testWidgets(
     'cold launch completes splash and opens signed-out login screen',
     (tester) async {
-      await school_app.main();
+      school_app.main();
 
       // Advance the app's documented splash delay and allow auth state to settle.
       await tester.pump();
