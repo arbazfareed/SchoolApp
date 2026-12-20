@@ -72,8 +72,18 @@ jobs:
         run: |
           set -euo pipefail
           sdkmanager --install "platform-tools" "emulator" "platforms;android-34" "system-images;android-34;google_apis;x86_64"
-          echo "KVM availability:"
-          if [[ -e /dev/kvm ]]; then ls -l /dev/kvm; else echo "/dev/kvm is not present"; fi
+          echo "KVM availability before permission fix:"
+          if [[ ! -e /dev/kvm ]]; then
+            echo "This runner does not expose /dev/kvm; x86_64 emulator cannot run here."
+            exit 1
+          fi
+          ls -l /dev/kvm
+          # Hosted runner exposes KVM but its runner user may not belong to
+          # the kvm group. Grant this ephemeral job access to the device.
+          sudo chmod 666 /dev/kvm
+          test -r /dev/kvm && test -w /dev/kvm
+          echo "KVM access granted to the current job user:"
+          ls -l /dev/kvm
 
       - name: Create and boot Android emulator (with startup diagnostics)
         shell: bash
