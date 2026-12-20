@@ -5,7 +5,6 @@ import 'package:provider/provider.dart';
 import 'package:firebase_core/firebase_core.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
-import 'package:cloud_functions/cloud_functions.dart';
 
 import 'config/theme.dart';
 import 'core/theme_service.dart';
@@ -66,7 +65,6 @@ Future<void> main() async {
       );
       FirebaseAuth.instance.useAuthEmulator(emulatorHost, 9099);
       FirebaseFirestore.instance.useFirestoreEmulator(emulatorHost, 8080);
-      FirebaseFunctions.instance.useFunctionsEmulator(emulatorHost, 5001);
       print('🧪 App: Firebase emulators enabled at $emulatorHost');
     }
 
