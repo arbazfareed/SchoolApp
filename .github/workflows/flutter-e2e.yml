@@ -89,7 +89,7 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          npm install --global firebase-tools
+          npm install --global firebase-tools@13.35.1
           firebase emulators:start --only auth,firestore --project schoolapp-42aa5 >"$RUNNER_TEMP/firebase-emulators.log" 2>&1 &
           echo "$!" > "$RUNNER_TEMP/firebase-emulators.pid"
           for attempt in $(seq 1 90); do
