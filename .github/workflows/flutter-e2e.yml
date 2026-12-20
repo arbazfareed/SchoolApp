@@ -23,13 +23,55 @@ jobs:
           flutter-version: '3.32.8'
       - name: Resolve dependencies
         run: flutter pub get
-      - name: Run cold-launch E2E on Android emulator
-        uses: reactivecircus/android-emulator-runner@v2
-        with:
-          api-level: 34
-          target: google_apis
-          arch: x86_64
-          profile: pixel_2
-          disable-animations: true
-          emulator-options: -no-window -no-audio -no-boot-anim -gpu swiftshader_indirect
-          script: flutter test integration_test/app_launch_test.dart
+
+      - name: Install Android emulator image
+        shell: bash
+        run: |
+          set -euo pipefail
+          yes | sdkmanager --licenses >/dev/null
+          sdkmanager --install "platform-tools" "emulator" "platforms;android-34" "system-images;android-34;google_apis;x86_64"
+          echo "KVM availability:"
+          if [[ -e /dev/kvm ]]; then ls -l /dev/kvm; else echo "/dev/kvm is not present"; fi
+
+      - name: Create and boot Android emulator (with startup diagnostics)
+        shell: bash
+        run: |
+          set -euo pipefail
+          avdmanager create avd --force --name schoolapp-e2e --package "system-images;android-34;google_apis;x86_64" --device "pixel_2"
+          emulator -list-avds
+          emulator -avd schoolapp-e2e -no-window -no-audio -no-boot-anim -gpu swiftshader_indirect -no-snapshot -wipe-data >"$RUNNER_TEMP/emulator.log" 2>&1 &
+          EMULATOR_PID=$!
+          echo "Emulator PID: $EMULATOR_PID"
+          adb start-server
+          for attempt in $(seq 1 120); do
+            if ! kill -0 "$EMULATOR_PID" 2>/dev/null; then
+              echo "Emulator process exited before boot completed."
+              cat "$RUNNER_TEMP/emulator.log"
+              exit 1
+            fi
+            STATE="$(adb devices | awk 'NR>1 && $1 ~ /^emulator-/ {print $2; exit}')"
+            if [[ "$STATE" == "device" ]] && [[ "$(adb shell getprop sys.boot_completed 2>/dev/null | tr -d '\r')" == "1" ]]; then
+              adb shell settings put global window_animation_scale 0
+              adb shell settings put global transition_animation_scale 0
+              adb shell settings put global animator_duration_scale 0
+              echo "Emulator boot completed."
+              exit 0
+            fi
+            sleep 5
+          done
+          echo "Timed out waiting for emulator. ADB devices:"
+          adb devices -l || true
+          echo "Emulator process:"
+          ps -p "$EMULATOR_PID" -f || true
+          echo "Emulator startup log:"
+          cat "$RUNNER_TEMP/emulator.log"
+          exit 1
+
+      - name: Run cold-launch E2E test
+        run: flutter test integration_test/app_launch_test.dart
+
+      - name: Stop Android emulator
+        if: always()
+        shell: bash
+        run: |
+          adb emu kill || true
