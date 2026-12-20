@@ -93,7 +93,7 @@ jobs:
           firebase emulators:start --only auth,firestore --project schoolapp-42aa5 >"$RUNNER_TEMP/firebase-emulators.log" 2>&1 &
           echo "$!" > "$RUNNER_TEMP/firebase-emulators.pid"
           for attempt in $(seq 1 90); do
-            if curl --silent --fail http://127.0.0.1:9099/ >/dev/null 2>&1 && curl --silent --fail http://127.0.0.1:8080/ >/dev/null 2>&1; then
+            if curl --silent --output /dev/null --max-time 2 http://127.0.0.1:9099/ 2>/dev/null && curl --silent --output /dev/null --max-time 2 http://127.0.0.1:8080/ 2>/dev/null; then
               echo "Firebase emulators are ready."
               exit 0
             fi
