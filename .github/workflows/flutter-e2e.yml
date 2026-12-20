@@ -85,6 +85,31 @@ jobs:
           echo "KVM access granted to the current job user:"
           ls -l /dev/kvm
 
+      - name: Start Firebase Authentication and Firestore emulators
+        shell: bash
+        run: |
+          set -euo pipefail
+          npm install --global firebase-tools@13.35.1
+          firebase emulators:start --only auth,firestore --project schoolapp-42aa5 >"$RUNNER_TEMP/firebase-emulators.log" 2>&1 &
+          echo "$!" > "$RUNNER_TEMP/firebase-emulators.pid"
+          for attempt in $(seq 1 90); do
+            if curl --silent --output /dev/null --max-time 2 http://127.0.0.1:9099/ 2>/dev/null && curl --silent --output /dev/null --max-time 2 http://127.0.0.1:8080/ 2>/dev/null; then
+              echo "Firebase emulators are ready."
+              exit 0
+            fi
+            if ! kill -0 "$(cat "$RUNNER_TEMP/firebase-emulators.pid")" 2>/dev/null; then
+              cat "$RUNNER_TEMP/firebase-emulators.log"
+              exit 1
+            fi
+            sleep 2
+          done
+          cat "$RUNNER_TEMP/firebase-emulators.log"
+          echo "Firebase emulators did not become ready."
+          exit 1
+
+      - name: Create isolated role fixtures in emulator
+        run: node integration_test/seed_firebase_emulator.mjs
+
       - name: Create and boot Android emulator (with startup diagnostics)
         shell: bash
         run: |
@@ -119,8 +144,22 @@ jobs:
           cat "$RUNNER_TEMP/emulator.log"
           exit 1
 
-      - name: Run cold-launch E2E test
-        run: flutter test integration_test/app_launch_test.dart
+      - name: Run Firebase-backed role E2E tests
+        run: >-
+          flutter test integration_test/app_launch_test.dart
+          --dart-define=USE_FIREBASE_EMULATORS=true
+          --dart-define=FIREBASE_EMULATOR_HOST=10.0.2.2
+
+      - name: Stop Firebase emulators
+        if: always()
+        shell: bash
+        run: |
+          if [[ -f "$RUNNER_TEMP/firebase-emulators.pid" ]]; then
+            kill "$(cat "$RUNNER_TEMP/firebase-emulators.pid")" || true
+          fi
+          if [[ -f "$RUNNER_TEMP/firebase-emulators.log" ]]; then
+            tail -n 80 "$RUNNER_TEMP/firebase-emulators.log"
+          fi
 
       - name: Stop Android emulator
         if: always()
