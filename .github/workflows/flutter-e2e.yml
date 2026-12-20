@@ -47,7 +47,17 @@ jobs:
           # GITHUB_PATH is applied only to later steps. Add it to this shell too.
           export PATH="$CMDLINE_TOOLS:$SDK_ROOT/platform-tools:$SDK_ROOT/emulator:$PATH"
           echo "$CMDLINE_TOOLS" >> "$GITHUB_PATH"
+          # sdkmanager can finish before yes; with pipefail that SIGPIPE
+          # would fail this step even when sdkmanager succeeded. Check its
+          # exit code directly instead of the producer's expected SIGPIPE.
+          set +e
           yes | "$CMDLINE_TOOLS/sdkmanager" --licenses >/dev/null
+          SDKMANAGER_STATUS="${PIPESTATUS[1]}"
+          set -e
+          if [[ "$SDKMANAGER_STATUS" -ne 0 ]]; then
+            echo "sdkmanager --licenses failed with exit code $SDKMANAGER_STATUS"
+            exit "$SDKMANAGER_STATUS"
+          fi
 
       - name: Set up Flutter
         uses: subosito/flutter-action@v2
