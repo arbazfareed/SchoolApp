@@ -36,11 +36,18 @@ jobs:
           echo "$SDK_ROOT/platform-tools" >> "$GITHUB_PATH"
           echo "$SDK_ROOT/emulator" >> "$GITHUB_PATH"
           if [[ -x "$SDK_ROOT/cmdline-tools/latest/bin/sdkmanager" ]]; then
-            echo "$SDK_ROOT/cmdline-tools/latest/bin" >> "$GITHUB_PATH"
+            CMDLINE_TOOLS="$SDK_ROOT/cmdline-tools/latest/bin"
+          elif [[ -x "$SDK_ROOT/cmdline-tools/16.0/bin/sdkmanager" ]]; then
+            CMDLINE_TOOLS="$SDK_ROOT/cmdline-tools/16.0/bin"
           else
-            echo "$SDK_ROOT/cmdline-tools/16.0/bin" >> "$GITHUB_PATH"
+            echo "No supported sdkmanager executable found under $SDK_ROOT/cmdline-tools"
+            find "$SDK_ROOT/cmdline-tools" -maxdepth 3 -type f -name sdkmanager -print 2>/dev/null || true
+            exit 1
           fi
-          yes | sdkmanager --licenses >/dev/null
+          # GITHUB_PATH is applied only to later steps. Add it to this shell too.
+          export PATH="$CMDLINE_TOOLS:$SDK_ROOT/platform-tools:$SDK_ROOT/emulator:$PATH"
+          echo "$CMDLINE_TOOLS" >> "$GITHUB_PATH"
+          yes | "$CMDLINE_TOOLS/sdkmanager" --licenses >/dev/null
 
       - name: Set up Flutter
         uses: subosito/flutter-action@v2
