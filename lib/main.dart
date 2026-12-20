@@ -3,6 +3,9 @@ import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:provider/provider.dart';
 import 'package:firebase_core/firebase_core.dart';
+import 'package:firebase_auth/firebase_auth.dart';
+import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:cloud_functions/cloud_functions.dart';
 
 import 'config/theme.dart';
 import 'core/theme_service.dart';
@@ -38,7 +41,7 @@ class ThemeBloc extends Bloc<ThemeEvent, ThemeState> {
   }
 }
 
-void main() async {
+Future<void> main() async {
   print("🚀 App: Starting initialization");
 
   WidgetsFlutterBinding.ensureInitialized();
@@ -50,6 +53,22 @@ void main() async {
       options: DefaultFirebaseOptions.currentPlatform,
     );
     print("✅ App: Firebase initialized successfully");
+
+    // Emulator routing is opt-in; production launches retain normal endpoints.
+    const useFirebaseEmulators = bool.fromEnvironment(
+      'USE_FIREBASE_EMULATORS',
+      defaultValue: false,
+    );
+    if (useFirebaseEmulators) {
+      const emulatorHost = String.fromEnvironment(
+        'FIREBASE_EMULATOR_HOST',
+        defaultValue: '127.0.0.1',
+      );
+      FirebaseAuth.instance.useAuthEmulator(emulatorHost, 9099);
+      FirebaseFirestore.instance.useFirestoreEmulator(emulatorHost, 8080);
+      FirebaseFunctions.instance.useFunctionsEmulator(emulatorHost, 5001);
+      print('🧪 App: Firebase emulators enabled at $emulatorHost');
+    }
 
     // Load saved theme
     final themeService = ThemeService();
