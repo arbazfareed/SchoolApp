@@ -46,6 +46,12 @@ void main() {
       expect(persistedProfile.exists, isTrue);
       expect(persistedProfile.data()?['role'], role);
 
+      // Exercise a permitted profile write and verify server persistence.
+      final profileRef = FirebaseFirestore.instance.collection('users').doc(uid);
+      await profileRef.update({'lastLoginAt': FieldValue.serverTimestamp()});
+      final refreshedProfile = await profileRef.get();
+      expect(refreshedProfile.data()?['lastLoginAt'], isA<Timestamp>());
+
       await auth.signOut();
       await tester.pumpAndSettle();
       expect(find.byType(LoginScreen), findsOneWidget,
@@ -67,5 +73,16 @@ void main() {
       role: 'student',
       dashboardType: StudentDashboard,
     );
+
+    final loginContext = tester.element(find.byType(LoginScreen));
+    final auth = Provider.of<AuthViewModel>(loginContext, listen: false);
+    final rejected = await auth.signIn(
+      email: 'e2e-student@schoolapp.test',
+      password: 'incorrect-password',
+    );
+    expect(rejected, isFalse, reason: 'Invalid credentials must not authenticate');
+    expect(auth.isAuthenticated, isFalse);
+    await tester.pumpAndSettle();
+    expect(find.byType(LoginScreen), findsOneWidget);
   });
 }
