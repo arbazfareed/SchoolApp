@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:school_system/presentation/widgets/Admin/Common/admin_bottom_nav.dart';
 import 'package:school_system/routes/app_routes.dart';
 import '../../../../data/models/course_model.dart';
@@ -14,6 +15,9 @@ class _AdminCoursesScreenState extends State<AdminCoursesScreen> {
   final CourseRepository _repo = CourseRepository();
 
   Future<void> _form([CourseModel? course]) async {
+    // Firestore generates the same kind of ID used by document references.
+    // Allocate it before displaying the form so the admin sees it immediately.
+    final courseId = course?.id ?? _repo.generateCourseId();
     final name = TextEditingController(text: course?.name ?? '');
     final code = TextEditingController(text: course?.code ?? '');
     final description = TextEditingController(text: course?.description ?? '');
@@ -27,11 +31,30 @@ class _AdminCoursesScreenState extends State<AdminCoursesScreen> {
           content: SingleChildScrollView(
             child: Form(
               key: formKey,
-              child: Column(mainAxisSize: MainAxisSize.min, children: [
-                TextFormField(controller: name, decoration: const InputDecoration(labelText: 'Course name'), validator: (v) => v == null || v.trim().isEmpty ? 'Required' : null),
-                TextFormField(controller: code, decoration: const InputDecoration(labelText: 'Course code'), validator: (v) => v == null || v.trim().isEmpty ? 'Required' : null),
-                TextFormField(controller: grade, decoration: const InputDecoration(labelText: 'Grade / Class'), validator: (v) => v == null || v.trim().isEmpty ? 'Required' : null),
-                TextFormField(controller: description, decoration: const InputDecoration(labelText: 'Description'), maxLines: 3),
+              child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
+                InputDecorator(
+                  decoration: const InputDecoration(
+                    labelText: 'Course ID (generated automatically)',
+                    helperText: 'Permanent ID used by assignments and enrollments. It cannot be changed after creation.',
+                    border: OutlineInputBorder(),
+                  ),
+                  child: Row(children: [
+                    Expanded(child: SelectableText(courseId, key: const Key('course-id-value'))),
+                    IconButton(
+                      tooltip: 'Copy Course ID',
+                      onPressed: () {
+                        Clipboard.setData(ClipboardData(text: courseId));
+                        ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Course ID copied')));
+                      },
+                      icon: const Icon(Icons.copy),
+                    ),
+                  ]),
+                ),
+                const SizedBox(height: 12),
+                TextFormField(controller: name, decoration: const InputDecoration(labelText: 'Course name'), maxLength: 120, validator: (v) => v == null || v.trim().isEmpty ? 'Required' : null),
+                TextFormField(controller: code, decoration: const InputDecoration(labelText: 'Course code'), maxLength: 30, validator: (v) => v == null || v.trim().isEmpty ? 'Required' : null),
+                TextFormField(controller: grade, decoration: const InputDecoration(labelText: 'Grade / Class'), maxLength: 50, validator: (v) => v == null || v.trim().isEmpty ? 'Required' : null),
+                TextFormField(controller: description, decoration: const InputDecoration(labelText: 'Description'), maxLength: 2000, maxLines: 3),
               ]),
             ),
           ),
@@ -42,8 +65,10 @@ class _AdminCoursesScreenState extends State<AdminCoursesScreen> {
               Navigator.pop(ctx);
               try {
                 if (course == null) {
-                  await _repo.createCourse(name: name.text.trim(), code: code.text.trim(), description: description.text.trim(), gradeLevel: grade.text.trim());
+                  await _repo.createCourse(id: courseId, name: name.text.trim(), code: code.text.trim(), description: description.text.trim(), gradeLevel: grade.text.trim());
                 } else {
+                  // Keep the original document ID immutable; renaming a course
+                  // must not orphan teacher assignments or student enrollments.
                   await _repo.updateCourse(CourseModel(id: course.id, name: name.text.trim(), code: code.text.trim(), description: description.text.trim(), gradeLevel: grade.text.trim(), active: course.active, createdAt: course.createdAt, updatedAt: DateTime.now()));
                 }
                 if (mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Course saved')));
@@ -55,7 +80,10 @@ class _AdminCoursesScreenState extends State<AdminCoursesScreen> {
         ),
       );
     } finally {
-      name.dispose(); code.dispose(); description.dispose(); grade.dispose();
+      name.dispose();
+      code.dispose();
+      description.dispose();
+      grade.dispose();
     }
   }
 
@@ -82,7 +110,12 @@ class _AdminCoursesScreenState extends State<AdminCoursesScreen> {
                 child: ListTile(
                   leading: CircleAvatar(backgroundColor: theme.colorScheme.primaryContainer, child: Icon(Icons.menu_book, color: theme.colorScheme.onPrimaryContainer)),
                   title: Text(course.name),
-                  subtitle: Text('${course.code} • Grade ${course.gradeLevel}\n${course.description.isEmpty ? 'No description' : course.description}', maxLines: 3, overflow: TextOverflow.ellipsis),
+                  subtitle: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
+                    Text('Course ID: ${course.id}', key: Key('course-id-${course.id}')),
+                    Text('Code: ${course.code} • Grade: ${course.gradeLevel}'),
+                    Text(course.description.isEmpty ? 'No description' : course.description, maxLines: 2, overflow: TextOverflow.ellipsis),
+                    Text(course.active ? 'Active' : 'Inactive', style: TextStyle(color: course.active ? theme.colorScheme.primary : theme.colorScheme.error)),
+                  ]),
                   isThreeLine: true,
                   onTap: () => _form(course),
                   trailing: PopupMenuButton<String>(
