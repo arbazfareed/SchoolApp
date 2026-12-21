@@ -822,6 +822,8 @@ test("admins can safely reassign and deactivate teacher assignments and enrollme
   await seedAdmin();
   await seedUser("teacher1", "teacher");
   await seedUser("teacher2", "teacher");
+  await seedUser("student1", "student");
+  await seedUser("student2", "student");
   await testEnv.withSecurityRulesDisabled(async context => {
     await setDoc(doc(context.firestore(), "students/student1"), validStudentPayload({
       class: "Grade 5", section: "A"
@@ -853,7 +855,6 @@ test("admins can safely reassign and deactivate teacher assignments and enrollme
   await assertFails(updateDoc(doc(teacherDb, "course_assignments/math_Grade 5_A"), {
     teacherId: "teacher1"
   }));
-  await assertSucceeds(updateDoc(assignmentRef, { active: false }));
   await assertFails(updateDoc(assignmentRef, {
     active: true, teacherId: "missingTeacher"
   }));
@@ -865,6 +866,20 @@ test("admins can safely reassign and deactivate teacher assignments and enrollme
     studentName: "Student One", rollNumber: "001"
   }));
   await assertSucceeds(updateDoc(enrollmentRef, { active: false }));
+
+  const studentDb = testEnv.authenticatedContext("student1").firestore();
+  const otherStudentDb = testEnv.authenticatedContext("student2").firestore();
+  await assertSucceeds(setDoc(doc(adminDb, "student_auth_links/student1"), {
+    studentId: "student1", linkedAt: new Date(), linkedBy: "admin"
+  }));
+  await assertSucceeds(getDoc(doc(studentDb, "enrollments/student1_math")));
+  await assertSucceeds(getDocs(query(
+    collection(studentDb, "enrollments"),
+    where("studentId", "==", "student1"),
+    where("active", "==", true)
+  )));
+  await assertFails(getDoc(doc(otherStudentDb, "enrollments/student1_math")));
+  await assertSucceeds(updateDoc(assignmentRef, { active: false }));
 });
 
 test("assignment documents must use canonical course-class-section IDs", async()=>{await seedAdmin();await seedUser("teacher1","teacher");const db=testEnv.authenticatedContext("admin").firestore();await setDoc(doc(db,"courses/c1"),{name:"Math",code:"MTH",description:"",gradeLevel:"9",active:true,createdAt:new Date(),updatedAt:new Date()});await setDoc(doc(db,"school_classes/9"),{className:"9",sections:["A"],active:true,createdAt:new Date(),updatedAt:new Date()});const a={teacherId:"teacher1",courseId:"c1",class:"9",section:"A",active:true,createdAt:new Date()};await assertSucceeds(setDoc(doc(db,"course_assignments/c1_9_A"),a));await assertFails(setDoc(doc(db,"course_assignments/teacher1_c1_9_A"),a));await assertFails(setDoc(doc(db,"course_assignments/c1_9_B"),{...a,section:"B"}));});
