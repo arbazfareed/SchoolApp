@@ -481,6 +481,20 @@ test("admin enrollment writes require student identity and preserve enrollment h
     }
   ));
 
+  // A second document ID for the same student/course pair must be rejected,
+  // even when the payload is otherwise valid. This prevents duplicate active
+  // enrollments from being hidden behind non-canonical document IDs.
+  await assertFails(setDoc(
+    doc(adminDb, "enrollments/duplicate_student1_math"),
+    validEnrollment
+  ));
+
+  // A canonical enrollment cannot be moved to a different student/course ID.
+  await assertFails(updateDoc(
+    doc(adminDb, "enrollments/student1_math"),
+    { courseId: "science" }
+  ));
+
   // Section transfers may update the active placement without changing the
   // enrollment identity or original creation timestamp.
   const transfer = writeBatch(adminDb);
