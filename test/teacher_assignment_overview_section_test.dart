@@ -140,7 +140,7 @@ void main() {
 
     expect(find.text('Ayesha Khan'), findsOneWidget);
     expect(find.text('Roll No. ST-001'), findsOneWidget);
-    expect(find.text('Grade 6'), findsWidgets);
+    expect(find.text('Class Grade 6'), findsOneWidget);
   });
 
   testWidgets('rebinds the assignment stream when dashboard refreshes',
