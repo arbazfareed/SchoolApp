@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:school_system/data/repositories/course_repository.dart';
 import 'package:school_system/presentation/widgets/common/shimmer_loader.dart';
+import 'package:school_system/presentation/screens/Teacher/Classes/student_list_screen.dart';
 
 typedef TeacherAssignmentOverviewStreamFactory = Stream<List<Map<String, dynamic>>> Function(
   String teacherId,
@@ -157,11 +158,39 @@ class _TeacherAssignmentOverviewSectionState
                     final section = (assignment['section'] ?? '').toString();
                     return Card(
                       child: ListTile(
+                        key: ValueKey('teacher-assignment-$courseId-$className-$section'),
                         leading: const CircleAvatar(
                           child: Icon(Icons.menu_book_outlined),
                         ),
                         title: Text('Course ID: $courseId'),
                         subtitle: Text('$className • Section $section'),
+                        onTap: () {
+                          final rosterStream = widget.rosterStreamFactory?.call(
+                                courseId: courseId,
+                                className: className,
+                                section: section,
+                              ) ??
+                              CourseRepository().watchAssignedRoster(
+                                courseId: courseId,
+                                className: className,
+                                section: section,
+                              );
+                          Navigator.of(context).push(
+                            MaterialPageRoute(
+                              builder: (_) => StudentListScreen(
+                                classData: {
+                                  'courseId': courseId,
+                                  'class': className,
+                                  'className': className,
+                                  'name': 'Class $className',
+                                  'subject': 'Course $courseId',
+                                  'section': section,
+                                },
+                                rosterStream: rosterStream,
+                              ),
+                            ),
+                          );
+                        },
                         trailing: StreamBuilder<List<Map<String, dynamic>>>(
                           stream: widget.rosterStreamFactory?.call(
                             courseId: courseId,
