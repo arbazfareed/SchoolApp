@@ -107,6 +107,7 @@ void main() {
   testWidgets('opens the assigned live roster from a dashboard assignment card',
       (tester) async {
     final assignments = controller();
+    var rosterFactoryCalls = 0;
     await tester.pumpWidget(MaterialApp(
       theme: AppTheme.lightTheme,
       home: Scaffold(
@@ -117,13 +118,16 @@ void main() {
             required courseId,
             required className,
             required section,
-          }) => Stream.value([
+          }) {
+            rosterFactoryCalls++;
+            return Stream.value([
             {
               'studentId': 'student-1',
               'studentName': 'Ayesha Khan',
               'rollNumber': 'ST-001',
             },
-          ]),
+          ]);
+          },
         ),
       ),
     ));
@@ -132,6 +136,7 @@ void main() {
       {'courseId': 'math', 'class': 'Grade 6', 'section': 'A'},
     ]);
     await tester.pump();
+    expect(rosterFactoryCalls, 1);
 
     await tester.tap(find.byKey(
       const ValueKey('teacher-assignment-math-Grade 6-A'),
