@@ -104,4 +104,34 @@ void main() {
 
     expect(find.text('No classes are scheduled for today.'), findsOneWidget);
   });
+
+  testWidgets('updates period status automatically when the clock crosses a period boundary',
+      (tester) async {
+    var currentTime = monday;
+    await tester.pumpWidget(MaterialApp(
+      theme: AppTheme.lightTheme,
+      home: Scaffold(
+        body: TeacherTodayScheduleSection(
+          teacherId: 'teacher-1',
+          now: () => currentTime,
+          streamFactory: (_) => Stream.value([
+            period(id: 'current', day: DateTime.monday, start: 10 * 60, end: 11 * 60),
+            period(id: 'next', day: DateTime.monday, start: 11 * 60, end: 12 * 60, name: 'English'),
+          ]),
+        ),
+      ),
+    ));
+    await tester.pumpAndSettle();
+
+    expect(find.text('In progress'), findsOneWidget);
+    expect(find.text('Next'), findsOneWidget);
+
+    currentTime = DateTime(2026, 12, 7, 11, 0);
+    await tester.pump(const Duration(minutes: 1));
+
+    expect(find.text('Completed'), findsOneWidget);
+    expect(find.text('In progress'), findsOneWidget);
+    expect(find.text('Next'), findsNothing);
+  });
+
 }
