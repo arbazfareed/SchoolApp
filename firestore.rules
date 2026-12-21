@@ -145,7 +145,7 @@ service cloud.firestore {
     }
     match /courses/{courseId} { allow read: if isAdmin(); allow create: if isAdmin() && validCourse(request.resource.data); allow update: if isAdmin() && validCourse(request.resource.data) && request.resource.data.createdAt == resource.data.createdAt; allow delete: if isAdmin(); }
     match /enrollments/{enrollmentId} {
-      allow read: if isAdmin() || (isActiveTeacher() && attendanceAssignment(resource.data.courseId, resource.data.class, resource.data.section));
+      allow read: if isAdmin() || linkedStudentOwnsAttendance(resource.data.studentId) || (isActiveTeacher() && attendanceAssignment(resource.data.courseId, resource.data.class, resource.data.section));
       allow create: if isAdmin() && validEnrollment(request.resource.data)
         && validEnrollmentPlacement(request.resource.data);
       allow update: if isAdmin() && validEnrollment(request.resource.data)
