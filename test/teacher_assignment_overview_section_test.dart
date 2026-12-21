@@ -30,6 +30,7 @@ void main() {
         body: TeacherAssignmentOverviewSection(
           teacherId: 'teacher-1',
           streamFactory: (_) => source.stream,
+          rosterStreamFactory: ({required courseId, required className, required section}) => Stream.value(const []),
         ),
       ),
     ));
@@ -83,6 +84,7 @@ void main() {
         body: TeacherAssignmentOverviewSection(
           teacherId: 'teacher-1',
           streamFactory: (_) => ++calls == 1 ? first.stream : second.stream,
+          rosterStreamFactory: ({required courseId, required className, required section}) => Stream.value(const []),
         ),
       ),
     ));
@@ -124,6 +126,7 @@ void main() {
                 teacherId: 'teacher-1',
                 refreshRevision: refreshRevision,
                 streamFactory: (_) => ++calls == 1 ? first.stream : second.stream,
+                rosterStreamFactory: ({required courseId, required className, required section}) => Stream.value(const []),
               ),
             ],
           ),

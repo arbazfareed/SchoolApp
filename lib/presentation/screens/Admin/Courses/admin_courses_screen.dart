@@ -1,3 +1,4 @@
+import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:school_system/presentation/widgets/Admin/Common/admin_bottom_nav.dart';
@@ -22,6 +23,21 @@ class _AdminCoursesScreenState extends State<AdminCoursesScreen> {
     final code = TextEditingController(text: course?.code ?? '');
     final description = TextEditingController(text: course?.description ?? '');
     final grade = TextEditingController(text: course?.gradeLevel ?? '');
+    final classSnapshot = await FirebaseFirestore.instance
+        .collection('school_classes')
+        .where('active', isEqualTo: true)
+        .get();
+    final registeredClasses = classSnapshot.docs
+        .where((doc) => doc.data()['className'] == doc.id)
+        .map((doc) => doc.id)
+        .toList()
+      ..sort();
+    if (course != null && !registeredClasses.contains(course.gradeLevel)) {
+      registeredClasses.add(course.gradeLevel);
+    }
+    if (grade.text.isEmpty && registeredClasses.isNotEmpty) {
+      grade.text = registeredClasses.first;
+    }
     final formKey = GlobalKey<FormState>();
     try {
       await showDialog<void>(
@@ -53,7 +69,31 @@ class _AdminCoursesScreenState extends State<AdminCoursesScreen> {
                 const SizedBox(height: 12),
                 TextFormField(controller: name, decoration: const InputDecoration(labelText: 'Course name'), maxLength: 120, validator: (v) => v == null || v.trim().isEmpty ? 'Required' : null),
                 TextFormField(controller: code, decoration: const InputDecoration(labelText: 'Course code'), maxLength: 30, validator: (v) => v == null || v.trim().isEmpty ? 'Required' : null),
-                TextFormField(controller: grade, decoration: const InputDecoration(labelText: 'Grade / Class'), maxLength: 50, validator: (v) => v == null || v.trim().isEmpty ? 'Required' : null),
+                if (registeredClasses.isEmpty)
+                  const Padding(
+                    padding: EdgeInsets.symmetric(vertical: 8),
+                    child: Text('Create an active class in Class & Section Registry before creating a course.'),
+                  )
+                else
+                  DropdownButtonFormField<String>(
+                    value: registeredClasses.contains(grade.text) ? grade.text : registeredClasses.first,
+                    decoration: const InputDecoration(
+                      labelText: 'Class / Grade (from registry)',
+                      helperText: 'Only registered active classes can be selected.',
+                    ),
+                    items: registeredClasses
+                        .map((className) => DropdownMenuItem(
+                              value: className,
+                              child: Text(className),
+                            ))
+                        .toList(),
+                    onChanged: (value) {
+                      if (value != null) grade.text = value;
+                    },
+                    validator: (value) => value == null || value.trim().isEmpty
+                        ? 'Select a registered class'
+                        : null,
+                  ),
                 TextFormField(controller: description, decoration: const InputDecoration(labelText: 'Description'), maxLength: 2000, maxLines: 3),
               ]),
             ),
@@ -61,7 +101,7 @@ class _AdminCoursesScreenState extends State<AdminCoursesScreen> {
           actions: [
             TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Cancel')),
             FilledButton(onPressed: () async {
-              if (!formKey.currentState!.validate()) return;
+              if (registeredClasses.isEmpty || !formKey.currentState!.validate()) return;
               Navigator.pop(ctx);
               try {
                 if (course == null) {

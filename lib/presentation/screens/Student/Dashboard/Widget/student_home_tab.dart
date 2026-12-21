@@ -1,3 +1,4 @@
+import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:school_system/presentation/viewmodels/auth_viewmodel.dart';
@@ -72,6 +73,8 @@ class StudentHomeTab extends StatelessWidget {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       _buildProfileSection(user, theme),
+                      const SizedBox(height: 20),
+                      StudentEnrolledCoursesSection(authUid: user.uid),
                       const SizedBox(height: 24),
                       Text(
                         'Student services',
@@ -222,6 +225,93 @@ class StudentHomeTab extends StatelessWidget {
               ),
             ],
           ),
+        ),
+      ],
+    );
+  }
+}
+
+/// Shows only active enrollments linked to the signed-in student's Auth UID.
+class StudentEnrolledCoursesSection extends StatelessWidget {
+  const StudentEnrolledCoursesSection({super.key, required this.authUid});
+
+  final String authUid;
+
+  @override
+  Widget build(BuildContext context) {
+    final db = FirebaseFirestore.instance;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text('My enrolled courses',
+            style: Theme.of(context).textTheme.titleMedium?.copyWith(
+                  fontWeight: FontWeight.bold,
+                )),
+        const SizedBox(height: 8),
+        StreamBuilder<DocumentSnapshot<Map<String, dynamic>>>(
+          stream: db.collection('student_auth_links').doc(authUid).snapshots(),
+          builder: (context, linkSnapshot) {
+            if (linkSnapshot.hasError) {
+              return const Text('Could not load your student account link.');
+            }
+            if (!linkSnapshot.hasData) {
+              return const LinearProgressIndicator();
+            }
+            final studentId = (linkSnapshot.data?.data()?['studentId'] ?? '').toString();
+            if (studentId.isEmpty) {
+              return const Card(
+                child: Padding(
+                  padding: EdgeInsets.all(12),
+                  child: Text('Your school student record has not been linked yet. Contact the school administrator.'),
+                ),
+              );
+            }
+            return StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
+              stream: db.collection('enrollments')
+                  .where('studentId', isEqualTo: studentId)
+                  .where('active', isEqualTo: true)
+                  .snapshots(),
+              builder: (context, enrollmentSnapshot) {
+                if (enrollmentSnapshot.hasError) {
+                  return const Text('Could not load enrolled courses. Please retry later.');
+                }
+                if (!enrollmentSnapshot.hasData) {
+                  return const LinearProgressIndicator();
+                }
+                final enrollments = enrollmentSnapshot.data!.docs;
+                if (enrollments.isEmpty) {
+                  return const Card(
+                    child: Padding(
+                      padding: EdgeInsets.all(12),
+                      child: Text('No active courses are linked to your student record yet.'),
+                    ),
+                  );
+                }
+                return Column(
+                  children: enrollments.map((doc) {
+                    final data = doc.data();
+                    final courseId = (data['courseId'] ?? '').toString();
+                    return Card(
+                      margin: const EdgeInsets.only(bottom: 8),
+                      child: ListTile(
+                        leading: const CircleAvatar(child: Icon(Icons.menu_book_outlined)),
+                        title: StreamBuilder<DocumentSnapshot<Map<String, dynamic>>>(
+                          stream: db.collection('courses').doc(courseId).snapshots(),
+                          builder: (context, courseSnapshot) {
+                            final courseName = courseSnapshot.data?.data()?['name'];
+                            return Text(courseName is String && courseName.trim().isNotEmpty
+                                ? courseName
+                                : 'Course $courseId');
+                          },
+                        ),
+                        subtitle: Text('ID: $courseId • ${data['class'] ?? ''} / Section ${data['section'] ?? ''}'),
+                      ),
+                    );
+                  }).toList(),
+                );
+              },
+            );
+          },
         ),
       ],
     );

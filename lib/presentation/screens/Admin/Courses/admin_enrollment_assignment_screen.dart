@@ -143,9 +143,6 @@ class _AdminEnrollmentAssignmentScreenState extends State<AdminEnrollmentAssignm
             teacher.data()?['accountDisabled'] == true) {
           throw StateError('Select an existing, active teacher account.');
         }
-        if (old.exists && old.data()?['active'] == true && old.data()?['teacherId'] != teacherId) {
-          throw StateError('This course, class and section already has another active teacher. Reassign it first.');
-        }
         tx.set(ref, {
           'teacherId': teacherId,
           'courseId': courseId,
@@ -162,6 +159,96 @@ class _AdminEnrollmentAssignmentScreenState extends State<AdminEnrollmentAssignm
     } finally {
       if (mounted) setState(() => _busy = false);
     }
+  }
+
+  Future<void> _deactivateAssignment(String assignmentId) async {
+    if (_busy) return;
+    setState(() => _busy = true);
+    try {
+      await _db.collection('course_assignments').doc(assignmentId).update({
+        'active': false,
+      });
+      _message('Teacher assignment deactivated.');
+    } catch (e) {
+      _message('Could not deactivate assignment: $e');
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  Future<void> _deactivateEnrollment(String enrollmentId) async {
+    if (_busy) return;
+    setState(() => _busy = true);
+    try {
+      await _db.collection('enrollments').doc(enrollmentId).update({
+        'active': false,
+      });
+      _message('Student enrollment deactivated.');
+    } catch (e) {
+      _message('Could not deactivate enrollment: $e');
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  Future<void> _reassignTeacher(
+    QueryDocumentSnapshot<Map<String, dynamic>> assignment,
+  ) async {
+    final teacherSnapshot = await _db
+        .collection('users')
+        .where('role', isEqualTo: 'teacher')
+        .get();
+    final teachers = teacherSnapshot.docs
+        .where((doc) => doc.data()['accountDisabled'] != true)
+        .toList();
+    if (!mounted) return;
+    if (teachers.isEmpty) {
+      _message('No active teacher accounts are available.');
+      return;
+    }
+    String? selectedTeacher = assignment.data()['teacherId'] as String?;
+    final chosen = await showDialog<String>(
+      context: context,
+      builder: (dialogContext) => StatefulBuilder(
+        builder: (context, setDialogState) => AlertDialog(
+          title: const Text('Reassign teacher'),
+          content: DropdownButtonFormField<String>(
+            value: teachers.any((doc) => doc.id == selectedTeacher)
+                ? selectedTeacher
+                : teachers.first.id,
+            decoration: const InputDecoration(labelText: 'New teacher'),
+            items: teachers.map((doc) => DropdownMenuItem(
+              value: doc.id,
+              child: Text((doc.data()['fullName'] ??
+                  doc.data()['name'] ??
+                  doc.data()['email'] ??
+                  doc.id).toString()),
+            )).toList(),
+            onChanged: (value) => setDialogState(() => selectedTeacher = value),
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(dialogContext),
+              child: const Text('Cancel'),
+            ),
+            FilledButton(
+              onPressed: () => Navigator.pop(
+                dialogContext,
+                selectedTeacher ?? teachers.first.id,
+              ),
+              child: const Text('Save'),
+            ),
+          ],
+        ),
+      ),
+    );
+    if (chosen == null || !mounted) return;
+    setState(() {
+      _teacherId = chosen;
+      _className = (assignment.data()['class'] ?? '').toString();
+      _section = (assignment.data()['section'] ?? '').toString();
+    });
+    await _assign((assignment.data()['courseId'] ?? '').toString());
   }
 
   @override
@@ -279,18 +366,86 @@ class _AdminEnrollmentAssignmentScreenState extends State<AdminEnrollmentAssignm
               label: const Text('Save teacher assignment'),
             ),
           ]))),
-          Card(child: Padding(padding: const EdgeInsets.all(16), child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Text('Current records', style: Theme.of(context).textTheme.titleLarge),
-            StreamBuilder<QuerySnapshot<Map<String,dynamic>>>(
-              stream: _db.collection('enrollments').where('active', isEqualTo: true).snapshots(),
-              builder: (context,s) => s.hasError ? Text('Enrollment count error: ${s.error}') : !s.hasData ? const LinearProgressIndicator() : Text('${s.data!.docs.length} active enrollment(s).'),
+          Card(
+            child: Padding(
+              padding: const EdgeInsets.all(16),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text('Teacher assignments', style: Theme.of(context).textTheme.titleLarge),
+                  const SizedBox(height: 8),
+                  StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
+                    stream: _db.collection('course_assignments')
+                        .where('active', isEqualTo: true).snapshots(),
+                    builder: (context, snapshot) {
+                      if (snapshot.hasError) return Text('Assignments: ${snapshot.error}');
+                      if (!snapshot.hasData) return const LinearProgressIndicator();
+                      if (snapshot.data!.docs.isEmpty) {
+                        return const Text('No active teacher assignments yet.');
+                      }
+                      return Column(children: snapshot.data!.docs.map((doc) {
+                        final data = doc.data();
+                        final teacherId = (data['teacherId'] ?? '').toString();
+                        return ListTile(
+                          contentPadding: EdgeInsets.zero,
+                          title: Text((data['courseId'] ?? 'Unknown course').toString()),
+                          subtitle: StreamBuilder<DocumentSnapshot<Map<String, dynamic>>>(
+                            stream: _db.collection('users').doc(teacherId).snapshots(),
+                            builder: (context, teacherSnapshot) {
+                              final teacherData = teacherSnapshot.data?.data();
+                              final teacherName = (teacherData?['fullName'] ??
+                                  teacherData?['name'] ??
+                                  teacherData?['email'] ??
+                                  teacherId).toString();
+                              return Text('Teacher: $teacherName • ${data['class']} / Section ${data['section']}');
+                            },
+                          ),
+                          trailing: PopupMenuButton<String>(
+                            enabled: !_busy,
+                            onSelected: (choice) {
+                              if (choice == 'reassign') _reassignTeacher(doc);
+                              if (choice == 'deactivate') _deactivateAssignment(doc.id);
+                            },
+                            itemBuilder: (_) => const [
+                              PopupMenuItem(value: 'reassign', child: Text('Change teacher')),
+                              PopupMenuItem(value: 'deactivate', child: Text('Deactivate assignment')),
+                            ],
+                          ),
+                        );
+                      }).toList());
+                    },
+                  ),
+                  const Divider(),
+                  Text('Student enrollments', style: Theme.of(context).textTheme.titleLarge),
+                  const SizedBox(height: 8),
+                  StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
+                    stream: _db.collection('enrollments')
+                        .where('active', isEqualTo: true).snapshots(),
+                    builder: (context, snapshot) {
+                      if (snapshot.hasError) return Text('Enrollments: ${snapshot.error}');
+                      if (!snapshot.hasData) return const LinearProgressIndicator();
+                      if (snapshot.data!.docs.isEmpty) {
+                        return const Text('No active student enrollments yet.');
+                      }
+                      return Column(children: snapshot.data!.docs.map((doc) {
+                        final data = doc.data();
+                        return ListTile(
+                          contentPadding: EdgeInsets.zero,
+                          title: Text((data['studentName'] ?? 'Student').toString()),
+                          subtitle: Text('Roll: ${data['rollNumber'] ?? '—'} • Course: ${data['courseId']} • ${data['class']} / ${data['section']}'),
+                          trailing: IconButton(
+                            tooltip: 'Deactivate enrollment',
+                            onPressed: _busy ? null : () => _deactivateEnrollment(doc.id),
+                            icon: const Icon(Icons.person_remove_outlined),
+                          ),
+                        );
+                      }).toList());
+                    },
+                  ),
+                ],
+              ),
             ),
-            const SizedBox(height: 8),
-            StreamBuilder<QuerySnapshot<Map<String,dynamic>>>(
-              stream: _db.collection('course_assignments').where('active', isEqualTo: true).snapshots(),
-              builder: (context,s) => s.hasError ? Text('Assignment count error: ${s.error}') : !s.hasData ? const LinearProgressIndicator() : Text('${s.data!.docs.length} active assignment(s).'),
-            ),
-          ]))),
+          ),
         ]);
       });
     }),

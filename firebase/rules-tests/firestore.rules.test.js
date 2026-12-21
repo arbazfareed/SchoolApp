@@ -817,6 +817,71 @@ test("course assignments require an existing enabled teacher profile on create a
   }));
 });
 
+
+test("admins can safely reassign and deactivate teacher assignments and enrollments", async () => {
+  await seedAdmin();
+  await seedUser("teacher1", "teacher");
+  await seedUser("teacher2", "teacher");
+  await seedUser("student1", "student");
+  await seedUser("student2", "student");
+  await testEnv.withSecurityRulesDisabled(async context => {
+    await setDoc(doc(context.firestore(), "students/student1"), validStudentPayload({
+      class: "Grade 5", section: "A"
+    }));
+  });
+
+  const adminDb = testEnv.authenticatedContext("admin", {
+    email: "admin@example.com"
+  }).firestore();
+  const teacherDb = testEnv.authenticatedContext("teacher1").firestore();
+  await setDoc(doc(adminDb, "courses/math"), {
+    name: "Math", code: "MTH", description: "", gradeLevel: "Grade 5",
+    active: true, createdAt: new Date(), updatedAt: new Date()
+  });
+  await setDoc(doc(adminDb, "school_classes/Grade 5"), {
+    className: "Grade 5", sections: ["A"], active: true,
+    createdAt: new Date(), updatedAt: new Date()
+  });
+
+  const assignmentRef = doc(adminDb, "course_assignments/math_Grade 5_A");
+  const originalCreatedAt = new Date("2026-12-01T08:00:00.000Z");
+  await assertSucceeds(setDoc(assignmentRef, {
+    teacherId: "teacher1", courseId: "math", class: "Grade 5",
+    section: "A", active: true, createdAt: originalCreatedAt
+  }));
+  await assertSucceeds(updateDoc(assignmentRef, {
+    teacherId: "teacher2", active: true
+  }));
+  await assertFails(updateDoc(doc(teacherDb, "course_assignments/math_Grade 5_A"), {
+    teacherId: "teacher1"
+  }));
+  await assertFails(updateDoc(assignmentRef, {
+    active: true, teacherId: "missingTeacher"
+  }));
+
+  const enrollmentRef = doc(adminDb, "enrollments/student1_math");
+  await assertSucceeds(setDoc(enrollmentRef, {
+    studentId: "student1", courseId: "math", class: "Grade 5",
+    section: "A", active: true, createdAt: originalCreatedAt,
+    studentName: "Student One", rollNumber: "001"
+  }));
+  await assertSucceeds(updateDoc(enrollmentRef, { active: false }));
+
+  const studentDb = testEnv.authenticatedContext("student1").firestore();
+  const otherStudentDb = testEnv.authenticatedContext("student2").firestore();
+  await assertSucceeds(setDoc(doc(adminDb, "student_auth_links/student1"), {
+    studentId: "student1", linkedAt: new Date(), linkedBy: "admin"
+  }));
+  await assertSucceeds(getDoc(doc(studentDb, "enrollments/student1_math")));
+  await assertSucceeds(getDocs(query(
+    collection(studentDb, "enrollments"),
+    where("studentId", "==", "student1"),
+    where("active", "==", true)
+  )));
+  await assertFails(getDoc(doc(otherStudentDb, "enrollments/student1_math")));
+  await assertSucceeds(updateDoc(assignmentRef, { active: false }));
+});
+
 test("assignment documents must use canonical course-class-section IDs", async()=>{await seedAdmin();await seedUser("teacher1","teacher");const db=testEnv.authenticatedContext("admin").firestore();await setDoc(doc(db,"courses/c1"),{name:"Math",code:"MTH",description:"",gradeLevel:"9",active:true,createdAt:new Date(),updatedAt:new Date()});await setDoc(doc(db,"school_classes/9"),{className:"9",sections:["A"],active:true,createdAt:new Date(),updatedAt:new Date()});const a={teacherId:"teacher1",courseId:"c1",class:"9",section:"A",active:true,createdAt:new Date()};await assertSucceeds(setDoc(doc(db,"course_assignments/c1_9_A"),a));await assertFails(setDoc(doc(db,"course_assignments/teacher1_c1_9_A"),a));await assertFails(setDoc(doc(db,"course_assignments/c1_9_B"),{...a,section:"B"}));});
 test("class registry is admin-only and schema checked", async()=>{await seedAdmin();const admin=testEnv.authenticatedContext("admin").firestore();const user=testEnv.authenticatedContext("student1").firestore();const c={className:"Grade 9",sections:["A","B"],active:true,createdAt:new Date(),updatedAt:new Date()};await assertSucceeds(setDoc(doc(admin,"school_classes/Grade 9"),c));await assertFails(setDoc(doc(admin,"school_classes/wrong-id"),c));await assertFails(setDoc(doc(admin,"school_classes/bad"),{...c,extra:true}));await assertFails(getDoc(doc(user,"school_classes/Grade 9")));});
 
