@@ -143,7 +143,16 @@ service cloud.firestore {
         && assignment.data.section == data.section
         && activeTeacherProfile(assignment.data.teacherId);
     }
-    match /courses/{courseId} { allow read: if isAdmin(); allow create: if isAdmin() && validCourse(request.resource.data); allow update: if isAdmin() && validCourse(request.resource.data) && request.resource.data.createdAt == resource.data.createdAt; allow delete: if isAdmin(); }
+    function studentHasActiveCourseEnrollment(courseId) {
+      let linkPath = /databases/$(database)/documents/student_auth_links/$(request.auth.uid);
+      let studentId = get(linkPath).data.studentId;
+      let enrollmentPath = /databases/$(database)/documents/enrollments/$(studentId + '_' + courseId);
+      return isStudent() && exists(linkPath) && exists(enrollmentPath)
+        && get(enrollmentPath).data.studentId == studentId
+        && get(enrollmentPath).data.courseId == courseId
+        && get(enrollmentPath).data.active == true;
+    }
+    match /courses/{courseId} { allow read: if isAdmin() || studentHasActiveCourseEnrollment(courseId); allow create: if isAdmin() && validCourse(request.resource.data); allow update: if isAdmin() && validCourse(request.resource.data) && request.resource.data.createdAt == resource.data.createdAt; allow delete: if isAdmin(); }
     match /enrollments/{enrollmentId} {
       allow read: if isAdmin() || linkedStudentOwnsAttendance(resource.data.studentId) || (isActiveTeacher() && attendanceAssignment(resource.data.courseId, resource.data.class, resource.data.section));
       allow create: if isAdmin() && validEnrollment(request.resource.data)
