@@ -1,5 +1,6 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
 import '../models/course_model.dart';
+import '../policies/course_deactivation_policy.dart';
 
 class CourseRepository {
   CourseRepository({FirebaseFirestore? firestore}) : _db = firestore ?? FirebaseFirestore.instance;
@@ -54,8 +55,39 @@ class CourseRepository {
     await _courses.doc(c.id).update({...data, 'updatedAt': Timestamp.now()});
   }
 
-  Future<void> setCourseActive(String id, bool active) =>
-      _courses.doc(id).update({'active': active, 'updatedAt': Timestamp.now()});
+  Future<void> setCourseActive(String id, bool active) async {
+    final courseRef = _courses.doc(id);
+
+    // cloud_firestore 5.x transactions can read document references, not
+    // collection queries. Read the dependent records before opening the
+    // transaction, then update the course document transactionally.
+    if (!active) {
+      final assignments = await _assignments
+          .where('courseId', isEqualTo: id)
+          .where('active', isEqualTo: true)
+          .get();
+      final enrollments = await _enrollments
+          .where('courseId', isEqualTo: id)
+          .where('active', isEqualTo: true)
+          .get();
+      final blockedReason = CourseDeactivationPolicy.blockedReason(
+        activeAssignmentCount: assignments.docs.length,
+        activeEnrollmentCount: enrollments.docs.length,
+      );
+      if (blockedReason != null) throw StateError(blockedReason);
+    }
+
+    await _db.runTransaction((tx) async {
+      final course = await tx.get(courseRef);
+      if (!course.exists) {
+        throw StateError('Course not found.');
+      }
+      tx.update(courseRef, {
+        'active': active,
+        'updatedAt': Timestamp.now(),
+      });
+    });
+  }
 
   /// Enroll only when the student, course, class, section and assigned
   /// teacher are all current and active. Firestore Rules enforce the same
