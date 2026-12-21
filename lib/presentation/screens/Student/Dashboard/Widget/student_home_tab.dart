@@ -290,12 +290,21 @@ class StudentEnrolledCoursesSection extends StatelessWidget {
                 return Column(
                   children: enrollments.map((doc) {
                     final data = doc.data();
+                    final courseId = (data['courseId'] ?? '').toString();
                     return Card(
                       margin: const EdgeInsets.only(bottom: 8),
                       child: ListTile(
                         leading: const CircleAvatar(child: Icon(Icons.menu_book_outlined)),
-                        title: Text((data['courseId'] ?? 'Course').toString()),
-                        subtitle: Text('${data['class'] ?? ''} • Section ${data['section'] ?? ''}'),
+                        title: StreamBuilder<DocumentSnapshot<Map<String, dynamic>>>(
+                          stream: db.collection('courses').doc(courseId).snapshots(),
+                          builder: (context, courseSnapshot) {
+                            final courseName = courseSnapshot.data?.data()?['name'];
+                            return Text(courseName is String && courseName.trim().isNotEmpty
+                                ? courseName
+                                : 'Course $courseId');
+                          },
+                        ),
+                        subtitle: Text('ID: $courseId • ${data['class'] ?? ''} / Section ${data['section'] ?? ''}'),
                       ),
                     );
                   }).toList(),
