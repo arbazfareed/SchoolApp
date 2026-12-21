@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:school_system/data/models/class_schedule.dart';
 import 'package:school_system/data/repositories/class_schedule_repository.dart';
@@ -28,11 +30,13 @@ class TeacherTodayScheduleSection extends StatefulWidget {
 class _TeacherTodayScheduleSectionState extends State<TeacherTodayScheduleSection> {
   Stream<List<ClassSchedule>>? _stream;
   int _revision = 0;
+  Timer? _clockTimer;
 
   @override
   void initState() {
     super.initState();
     _bind();
+    _scheduleClockRefresh();
   }
 
   @override
@@ -43,6 +47,29 @@ class _TeacherTodayScheduleSectionState extends State<TeacherTodayScheduleSectio
         oldWidget.refreshRevision != widget.refreshRevision) {
       _bind();
     }
+    if (oldWidget.now != widget.now) {
+      _scheduleClockRefresh();
+    }
+  }
+
+  @override
+  void dispose() {
+    _clockTimer?.cancel();
+    super.dispose();
+  }
+
+  void _scheduleClockRefresh() {
+    _clockTimer?.cancel();
+    final now = (widget.now ?? DateTime.now)();
+    final untilNextMinute = Duration(minutes: 1) -
+        Duration(seconds: now.second, milliseconds: now.millisecond, microseconds: now.microsecond);
+    _clockTimer = Timer(untilNextMinute, () {
+      if (!mounted) return;
+      setState(() {});
+      _clockTimer = Timer.periodic(const Duration(minutes: 1), (_) {
+        if (mounted) setState(() {});
+      });
+    });
   }
 
   void _bind() {
