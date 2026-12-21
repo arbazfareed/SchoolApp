@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:school_system/data/repositories/course_repository.dart';
 import 'package:school_system/presentation/widgets/common/shimmer_loader.dart';
@@ -36,6 +38,7 @@ class _TeacherAssignmentOverviewSectionState
     extends State<TeacherAssignmentOverviewSection> {
   Stream<List<Map<String, dynamic>>>? _stream;
   final Map<String, Stream<List<Map<String, dynamic>>>> _rosterStreams = {};
+  final List<StreamSubscription<List<Map<String, dynamic>>>> _rosterSubscriptions = [];
   int _revision = 0;
 
   @override
@@ -49,14 +52,31 @@ class _TeacherAssignmentOverviewSectionState
     super.didUpdateWidget(oldWidget);
     if (oldWidget.teacherId != widget.teacherId ||
         oldWidget.streamFactory != widget.streamFactory ||
+        oldWidget.rosterStreamFactory != widget.rosterStreamFactory ||
         oldWidget.refreshRevision != widget.refreshRevision) {
       _bind();
     }
   }
 
+  @override
+  void dispose() {
+    for (final subscription in _rosterSubscriptions) {
+      subscription.cancel();
+    }
+    super.dispose();
+  }
+
+  void _clearRosterStreams() {
+    for (final subscription in _rosterSubscriptions) {
+      subscription.cancel();
+    }
+    _rosterSubscriptions.clear();
+    _rosterStreams.clear();
+  }
+
   void _bind() {
     _revision++;
-    _rosterStreams.clear();
+    _clearRosterStreams();
     final teacherId = widget.teacherId?.trim();
     if (teacherId == null || teacherId.isEmpty) {
       _stream = null;
@@ -75,9 +95,9 @@ class _TeacherAssignmentOverviewSectionState
     required String className,
     required String section,
   }) {
-    final key = '$courseId\\u0000$className\\u0000$section';
+    final key = '$courseId\u0000$className\u0000$section';
     return _rosterStreams.putIfAbsent(key, () {
-      final stream = widget.rosterStreamFactory?.call(
+      final source = widget.rosterStreamFactory?.call(
             courseId: courseId,
             className: className,
             section: section,
@@ -87,8 +107,29 @@ class _TeacherAssignmentOverviewSectionState
             className: className,
             section: section,
           );
-      // The count tile and roster destination share one query subscription.
-      return stream.asBroadcastStream();
+
+      // Broadcast streams do not replay events to later listeners. Keep the
+      // latest roster so the roster screen receives the current list even
+      // when the dashboard count listener subscribed first.
+      var hasLatest = false;
+      var latest = <Map<String, dynamic>>[];
+      late final StreamController<List<Map<String, dynamic>>> shared;
+      shared = StreamController<List<Map<String, dynamic>>>.broadcast(
+        onListen: () {
+          if (hasLatest) shared.add(latest);
+        },
+      );
+      final subscription = source.listen(
+        (roster) {
+          latest = roster;
+          hasLatest = true;
+          shared.add(roster);
+        },
+        onError: shared.addError,
+        onDone: shared.close,
+      );
+      _rosterSubscriptions.add(subscription);
+      return shared.stream;
     });
   }
 
@@ -149,29 +190,29 @@ class _TeacherAssignmentOverviewSectionState
                     child: Padding(
                       padding: const EdgeInsets.all(16),
                       child: Row(
-                    children: [
-                      Expanded(
-                        child: _metric(
-                          theme,
-                          assignments.length.toString(),
-                          'Active assignments',
-                          Icons.assignment_ind_outlined,
-                        ),
-                      ),
-                      Container(
-                        width: 1,
-                        height: 54,
-                        color: theme.dividerColor,
-                      ),
-                      Expanded(
-                        child: _metric(
-                          theme,
-                          _uniqueClassSections(assignments).toString(),
-                          'Class sections',
-                          Icons.groups_outlined,
-                        ),
-                      ),
-                    ],
+                        children: [
+                          Expanded(
+                            child: _metric(
+                              theme,
+                              assignments.length.toString(),
+                              'Active assignments',
+                              Icons.assignment_ind_outlined,
+                            ),
+                          ),
+                          Container(
+                            width: 1,
+                            height: 54,
+                            color: theme.dividerColor,
+                          ),
+                          Expanded(
+                            child: _metric(
+                              theme,
+                              _uniqueClassSections(assignments).toString(),
+                              'Class sections',
+                              Icons.groups_outlined,
+                            ),
+                          ),
+                        ],
                       ),
                     ),
                   ),
