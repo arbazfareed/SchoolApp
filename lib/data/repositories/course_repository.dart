@@ -1,5 +1,6 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
 import '../models/course_model.dart';
+import '../policies/course_deactivation_policy.dart';
 
 class CourseRepository {
   CourseRepository({FirebaseFirestore? firestore}) : _db = firestore ?? FirebaseFirestore.instance;
@@ -69,11 +70,11 @@ class CourseRepository {
         final enrollments = await tx.get(_enrollments
             .where('courseId', isEqualTo: id)
             .where('active', isEqualTo: true));
-        if (assignments.docs.isNotEmpty || enrollments.docs.isNotEmpty) {
-          throw StateError(
-            'Deactivate the active teacher assignments and student enrollments before deactivating this course.',
-          );
-        }
+        final blockedReason = CourseDeactivationPolicy.blockedReason(
+          activeAssignmentCount: assignments.docs.length,
+          activeEnrollmentCount: enrollments.docs.length,
+        );
+        if (blockedReason != null) throw StateError(blockedReason);
       }
 
       tx.update(courseRef, {
