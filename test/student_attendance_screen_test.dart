@@ -1,3 +1,4 @@
+import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:school_system/data/models/attendance_record.dart';
@@ -199,4 +200,61 @@ void main() {
     expect(find.textContaining('Link student login account'), findsOneWidget);
     expect(find.text('Retry'), findsOneWidget);
   });
+  testWidgets('permission errors are not mislabeled as internet failures',
+      (tester) async {
+    await tester.pumpWidget(MaterialApp(
+      home: StudentAttendanceScreen(
+        authUid: 'auth-student-1',
+        loadAttendance: (_) async => throw FirebaseException(
+          plugin: 'cloud_firestore',
+          code: 'permission-denied',
+          message: 'Missing or insufficient permissions.',
+        ),
+      ),
+    ));
+    await tester.pumpAndSettle();
+
+    expect(find.textContaining('security rules'), findsOneWidget);
+    expect(find.textContaining('permission-denied'), findsOneWidget);
+    expect(find.textContaining('Check your connection'), findsNothing);
+    expect(find.text('Retry'), findsOneWidget);
+  });
+
+  testWidgets('missing Firestore index is explained distinctly',
+      (tester) async {
+    await tester.pumpWidget(MaterialApp(
+      home: StudentAttendanceScreen(
+        authUid: 'auth-student-1',
+        loadAttendance: (_) async => throw FirebaseException(
+          plugin: 'cloud_firestore',
+          code: 'failed-precondition',
+          message: 'The query requires an index.',
+        ),
+      ),
+    ));
+    await tester.pumpAndSettle();
+
+    expect(find.textContaining('required Firestore index'), findsOneWidget);
+    expect(find.textContaining('failed-precondition'), findsOneWidget);
+    expect(find.textContaining('Check your connection'), findsNothing);
+  });
+
+  testWidgets('only transient service errors suggest checking connection',
+      (tester) async {
+    await tester.pumpWidget(MaterialApp(
+      home: StudentAttendanceScreen(
+        authUid: 'auth-student-1',
+        loadAttendance: (_) async => throw FirebaseException(
+          plugin: 'cloud_firestore',
+          code: 'unavailable',
+          message: 'Service unavailable.',
+        ),
+      ),
+    ));
+    await tester.pumpAndSettle();
+
+    expect(find.textContaining('temporarily unavailable'), findsOneWidget);
+    expect(find.textContaining('Check your connection'), findsOneWidget);
+  });
+
 }
