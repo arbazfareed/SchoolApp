@@ -297,15 +297,55 @@ class _AdminEnrollmentAssignmentScreenState extends State<AdminEnrollmentAssignm
                 else if (sectionsForEnrollment.isEmpty)
                   const Text('No sections configured for this registered class.')
                 else
-                  AdminEnrollmentStudentPicker(
-                    key: ValueKey(course.id),
-                    firestore: _db,
-                    className: grade,
-                    registeredSections: sectionsForEnrollment,
-                    busy: _busy,
-                    onEnroll: (student, studentId) => _enroll(
-                      student, studentId, course.data(), course.id, gradeRegistry.data(),
-                    ),
+                  StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
+                    stream: _db.collection('course_assignments')
+                        .where('courseId', isEqualTo: course.id)
+                        .where('class', isEqualTo: grade)
+                        .where('active', isEqualTo: true)
+                        .snapshots(),
+                    builder: (context, assignmentsSnapshot) {
+                      if (assignmentsSnapshot.hasError) {
+                        return const Text(
+                          'Teacher assignment status could not be checked. Retry after checking access.',
+                        );
+                      }
+                      if (!assignmentsSnapshot.hasData) {
+                        return const LinearProgressIndicator();
+                      }
+                      final assignedSections = assignmentsSnapshot.data!.docs
+                          .map((doc) => (doc.data()['section'] ?? '').toString().trim())
+                          .where((section) => sectionsForEnrollment.contains(section))
+                          .toSet()
+                          .toList()
+                        ..sort();
+                      if (assignedSections.isEmpty) {
+                        return const Text(
+                          'No active teacher assignment exists for this course and class. '
+                          'Assign a teacher to each section before enrolling students.',
+                        );
+                      }
+                      return Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            'Teacher assignment found for ${assignedSections.length} '
+                            'section(s). Students can be enrolled only in these sections.',
+                            style: Theme.of(context).textTheme.bodySmall,
+                          ),
+                          const SizedBox(height: 8),
+                          AdminEnrollmentStudentPicker(
+                            key: ValueKey(course.id + '_' + assignedSections.join('|')),
+                            firestore: _db,
+                            className: grade,
+                            registeredSections: assignedSections,
+                            busy: _busy,
+                            onEnroll: (student, studentId) => _enroll(
+                              student, studentId, course.data(), course.id, gradeRegistry.data(),
+                            ),
+                          ),
+                        ],
+                      );
+                    },
                   ),
               ]),
             ),
