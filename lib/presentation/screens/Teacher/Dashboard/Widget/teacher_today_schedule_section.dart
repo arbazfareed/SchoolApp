@@ -112,10 +112,17 @@ class _TeacherTodayScheduleSectionState extends State<TeacherTodayScheduleSectio
 
   Widget _periodTile(ThemeData theme, ClassSchedule period, bool inProgress, bool upcoming, bool completed) {
     final status = inProgress ? 'In progress' : upcoming ? 'Next' : completed ? 'Completed' : 'Scheduled';
+    final room = period.room.trim();
+    final details = StringBuffer(
+      '${period.className} • Section ${period.section} • ${period.timeLabel}',
+    );
+    if (room.isNotEmpty) {
+      details.write(' • Room $room');
+    }
     return ListTile(
       leading: CircleAvatar(child: Icon(inProgress ? Icons.play_arrow : Icons.schedule_outlined)),
       title: Text(period.courseName.isEmpty ? period.courseId : period.courseName),
-      subtitle: Text('${period.className} • Section ${period.section} • ${period.timeLabel}'),
+      subtitle: Text(details.toString()),
       trailing: Text(status, style: theme.textTheme.labelSmall?.copyWith(
         color: inProgress || upcoming ? theme.colorScheme.primary : theme.colorScheme.onSurfaceVariant,
         fontWeight: inProgress || upcoming ? FontWeight.bold : FontWeight.normal,

@@ -13,19 +13,23 @@ void main() {
     required int start,
     required int end,
     String name = 'Mathematics',
-  }) => ClassSchedule(
-    id: id,
-    dayOfWeek: day,
-    className: 'Grade 8',
-    section: 'A',
-    courseId: 'math',
-    teacherId: 'teacher-1',
-    startMinute: start,
-    endMinute: end,
-    courseName: name,
-  );
+    String room = '',
+  }) =>
+      ClassSchedule(
+        id: id,
+        dayOfWeek: day,
+        className: 'Grade 8',
+        section: 'A',
+        courseId: 'math',
+        teacherId: 'teacher-1',
+        startMinute: start,
+        endMinute: end,
+        courseName: name,
+        room: room,
+      );
 
-  testWidgets("shows only today's teacher periods and their current status", (tester) async {
+  testWidgets("shows only today's teacher periods and their current status",
+      (tester) async {
     await tester.pumpWidget(MaterialApp(
       theme: AppTheme.lightTheme,
       home: Scaffold(
@@ -34,7 +38,14 @@ void main() {
           now: () => monday,
           streamFactory: (_) => Stream.value([
             period(id: 'done', day: DateTime.monday, start: 9 * 60, end: 10 * 60),
-            period(id: 'current', day: DateTime.monday, start: 10 * 60, end: 11 * 60, name: 'Science'),
+            period(
+              id: 'current',
+              day: DateTime.monday,
+              start: 10 * 60,
+              end: 11 * 60,
+              name: 'Science',
+              room: 'Lab 2',
+            ),
             period(id: 'next', day: DateTime.monday, start: 11 * 60, end: 12 * 60, name: 'English'),
             period(id: 'tomorrow', day: DateTime.tuesday, start: 9 * 60, end: 10 * 60, name: 'History'),
           ]),
@@ -51,9 +62,32 @@ void main() {
     expect(find.text('Completed'), findsOneWidget);
     expect(find.text('In progress'), findsOneWidget);
     expect(find.text('Next'), findsOneWidget);
+    expect(find.textContaining('Room Lab 2'), findsOneWidget);
   });
 
-  testWidgets('shows a truthful empty state when no periods are scheduled today', (tester) async {
+  testWidgets('does not show a room label when no room is assigned',
+      (tester) async {
+    await tester.pumpWidget(MaterialApp(
+      theme: AppTheme.lightTheme,
+      home: Scaffold(
+        body: TeacherTodayScheduleSection(
+          teacherId: 'teacher-1',
+          now: () => monday,
+          streamFactory: (_) => Stream.value([
+            period(id: 'period', day: DateTime.monday, start: 10 * 60, end: 11 * 60),
+          ]),
+        ),
+      ),
+    ));
+    await tester.pumpAndSettle();
+
+    expect(find.textContaining('Room'), findsNothing);
+    expect(find.textContaining('Grade 8 • Section A • 10:00 AM–11:00 AM'),
+        findsOneWidget);
+  });
+
+  testWidgets('shows a truthful empty state when no periods are scheduled today',
+      (tester) async {
     await tester.pumpWidget(MaterialApp(
       theme: AppTheme.lightTheme,
       home: Scaffold(
