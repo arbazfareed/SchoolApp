@@ -181,4 +181,22 @@ void main() {
     expect(find.text('2026-12-10'), findsOneWidget);
     expect(find.text('2026-12-09'), findsOneWidget);
   });
+
+  testWidgets('unlinked student sees the exact admin linking steps', (tester) async {
+    const message =
+        'This login is not linked to a school student record yet. Ask the administrator to open Manage Students, edit your school student record, choose “Link student login account”, select your login account, and save. Then return here and tap Retry.';
+    await tester.pumpWidget(
+      MaterialApp(
+        home: StudentAttendanceScreen(
+          authUid: 'auth-student-unlinked',
+          loadAttendance: (_) async => throw StateError(message),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+  
+    expect(find.textContaining('Manage Students'), findsOneWidget);
+    expect(find.textContaining('Link student login account'), findsOneWidget);
+    expect(find.text('Retry'), findsOneWidget);
+  });
 }

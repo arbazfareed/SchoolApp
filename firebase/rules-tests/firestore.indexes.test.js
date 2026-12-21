@@ -1,7 +1,7 @@
 const fs = require("fs");
 const path = require("path");
 
-describe("Firestore attendance report composite indexes", () => {
+describe("Firestore composite indexes", () => {
   let indexes;
 
   beforeAll(() => {
@@ -13,9 +13,9 @@ describe("Firestore attendance report composite indexes", () => {
     );
   });
 
-  function hasIndex(expectedFields) {
+  function hasIndex(expectedFields, collectionGroup = "attendance_records") {
     return indexes.indexes.some((index) => {
-      if (index.collectionGroup !== "attendance_records") return false;
+      if (index.collectionGroup !== collectionGroup) return false;
       if (index.queryScope !== "COLLECTION") return false;
       return expectedFields.every(([fieldPath, order], position) => {
         const field = index.fields[position];
@@ -42,6 +42,35 @@ describe("Firestore attendance report composite indexes", () => {
         ["courseId", "ASCENDING"],
         ["dateKey", "ASCENDING"],
       ]),
+    ).toBe(true);
+  });
+  
+  test("supports admin announcement list query", () => {
+    expect(
+      hasIndex([
+        ["isActive", "ASCENDING"],
+        ["createdAt", "DESCENDING"],
+      ], "announcements"),
+    ).toBe(true);
+  });
+
+  test("supports urgent announcement query", () => {
+    expect(
+      hasIndex([
+        ["isActive", "ASCENDING"],
+        ["isUrgent", "ASCENDING"],
+        ["createdAt", "DESCENDING"],
+      ], "announcements"),
+    ).toBe(true);
+  });
+
+  test("supports audience-filtered announcement query", () => {
+    expect(
+      hasIndex([
+        ["isActive", "ASCENDING"],
+        ["audience", "ASCENDING"],
+        ["createdAt", "DESCENDING"],
+      ], "announcements"),
     ).toBe(true);
   });
 });

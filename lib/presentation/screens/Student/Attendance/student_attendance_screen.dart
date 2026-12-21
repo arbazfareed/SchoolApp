@@ -52,7 +52,7 @@ class _StudentAttendanceScreenState extends State<StudentAttendanceScreen>
     final studentId = await repository.studentIdForAuthUid(authUid);
     if (studentId == null) {
       throw StateError(
-        'Your school student record is not linked to this login. Please contact the school administrator.',
+        'This login is not linked to a school student record yet. Ask the administrator to open Manage Students, edit your school student record, choose “Link student login account”, select your login account, and save. Then return here and tap Retry.',
       );
     }
     return repository.studentHistory(studentId);
