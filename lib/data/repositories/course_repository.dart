@@ -57,26 +57,31 @@ class CourseRepository {
 
   Future<void> setCourseActive(String id, bool active) async {
     final courseRef = _courses.doc(id);
+
+    // cloud_firestore 5.x transactions can read document references, not
+    // collection queries. Read the dependent records before opening the
+    // transaction, then update the course document transactionally.
+    if (!active) {
+      final assignments = await _assignments
+          .where('courseId', isEqualTo: id)
+          .where('active', isEqualTo: true)
+          .get();
+      final enrollments = await _enrollments
+          .where('courseId', isEqualTo: id)
+          .where('active', isEqualTo: true)
+          .get();
+      final blockedReason = CourseDeactivationPolicy.blockedReason(
+        activeAssignmentCount: assignments.docs.length,
+        activeEnrollmentCount: enrollments.docs.length,
+      );
+      if (blockedReason != null) throw StateError(blockedReason);
+    }
+
     await _db.runTransaction((tx) async {
       final course = await tx.get(courseRef);
       if (!course.exists) {
         throw StateError('Course not found.');
       }
-
-      if (!active) {
-        final assignments = await tx.get(_assignments
-            .where('courseId', isEqualTo: id)
-            .where('active', isEqualTo: true));
-        final enrollments = await tx.get(_enrollments
-            .where('courseId', isEqualTo: id)
-            .where('active', isEqualTo: true));
-        final blockedReason = CourseDeactivationPolicy.blockedReason(
-          activeAssignmentCount: assignments.docs.length,
-          activeEnrollmentCount: enrollments.docs.length,
-        );
-        if (blockedReason != null) throw StateError(blockedReason);
-      }
-
       tx.update(courseRef, {
         'active': active,
         'updatedAt': Timestamp.now(),
