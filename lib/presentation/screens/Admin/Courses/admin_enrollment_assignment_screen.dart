@@ -389,7 +389,17 @@ class _AdminEnrollmentAssignmentScreenState extends State<AdminEnrollmentAssignm
                         return ListTile(
                           contentPadding: EdgeInsets.zero,
                           title: Text((data['courseId'] ?? 'Unknown course').toString()),
-                          subtitle: Text('Teacher: $teacherId • ${data['class']} / Section ${data['section']}'),
+                          subtitle: StreamBuilder<DocumentSnapshot<Map<String, dynamic>>>(
+                            stream: _db.collection('users').doc(teacherId).snapshots(),
+                            builder: (context, teacherSnapshot) {
+                              final teacherData = teacherSnapshot.data?.data();
+                              final teacherName = (teacherData?['fullName'] ??
+                                  teacherData?['name'] ??
+                                  teacherData?['email'] ??
+                                  teacherId).toString();
+                              return Text('Teacher: $teacherName • ${data['class']} / Section ${data['section']}');
+                            },
+                          ),
                           trailing: PopupMenuButton<String>(
                             enabled: !_busy,
                             onSelected: (choice) {
