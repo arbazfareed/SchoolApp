@@ -208,7 +208,7 @@ class StudentHomeTab extends StatelessWidget {
                   horizontal: 12, vertical: 4,
                 ),
                 decoration: BoxDecoration(
-                  color: Colors.green.withOpacity(0.1),
+                  color: colorScheme.tertiaryContainer,
                   borderRadius: BorderRadius.circular(20),
                 ),
                 child: Text(
@@ -216,7 +216,7 @@ class StudentHomeTab extends StatelessWidget {
                   style: TextStyle(
                     fontSize: 12,
                     fontWeight: FontWeight.bold,
-                    color: Colors.green[600],
+                    color: colorScheme.onTertiaryContainer,
                   ),
                 ),
               ),
