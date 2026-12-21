@@ -1,3 +1,4 @@
+import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:school_system/data/models/attendance_record.dart';
@@ -434,6 +435,30 @@ class _StudentAttendanceScreenState extends State<StudentAttendanceScreen>
         ),
       );
 
+  String _attendanceErrorMessage(Object? error) {
+    if (error is StateError) {
+      return error.message.toString().replaceFirst('Bad state: ', '');
+    }
+    if (error is FirebaseException) {
+      switch (error.code) {
+        case 'permission-denied':
+          return 'Attendance access was denied by Firebase security rules. Please contact the school administrator. (permission-denied)';
+        case 'failed-precondition':
+          return 'Attendance could not be queried because a required Firestore index or database condition is missing. Please contact the school administrator. (failed-precondition)';
+        case 'unauthenticated':
+          return 'Your login session is no longer valid. Please sign in again. (unauthenticated)';
+        case 'unavailable':
+        case 'deadline-exceeded':
+          return 'The attendance service is temporarily unavailable. Check your connection and retry. (${error.code})';
+        case 'resource-exhausted':
+          return 'The attendance service has reached a usage limit. Please contact the school administrator. (resource-exhausted)';
+        default:
+          return 'Attendance could not be loaded because of a Firebase error. Please contact the school administrator. (${error.code})';
+      }
+    }
+    return 'Attendance could not be loaded because of an unexpected app error. Please retry; if it continues, contact the school administrator.';
+  }
+
   Widget _error(String uid, Object? error) => Center(
         child: Padding(
           padding: const EdgeInsets.all(24),
@@ -443,11 +468,7 @@ class _StudentAttendanceScreenState extends State<StudentAttendanceScreen>
               const Icon(Icons.cloud_off, size: 48),
               const SizedBox(height: 12),
               Text(
-                error is StateError
-                    ? error.message
-                        .toString()
-                        .replaceFirst('Bad state: ', '')
-                    : 'Unable to load attendance. Check your connection and try again.',
+                _attendanceErrorMessage(error),
                 textAlign: TextAlign.center,
               ),
               const SizedBox(height: 12),
