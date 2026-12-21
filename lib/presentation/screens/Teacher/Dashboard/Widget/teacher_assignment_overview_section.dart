@@ -114,11 +114,7 @@ class _TeacherAssignmentOverviewSectionState
       var hasLatest = false;
       var latest = <Map<String, dynamic>>[];
       late final StreamController<List<Map<String, dynamic>>> shared;
-      shared = StreamController<List<Map<String, dynamic>>>.broadcast(
-        onListen: () {
-          if (hasLatest) shared.add(latest);
-        },
-      );
+      shared = StreamController<List<Map<String, dynamic>>>.broadcast();
       final subscription = source.listen(
         (roster) {
           latest = roster;
@@ -129,7 +125,15 @@ class _TeacherAssignmentOverviewSectionState
         onDone: shared.close,
       );
       _rosterSubscriptions.add(subscription);
-      return shared.stream;
+      return Stream<List<Map<String, dynamic>>>.multi((listener) {
+        if (hasLatest) listener.add(latest);
+        final listenerSubscription = shared.stream.listen(
+          listener.add,
+          onError: listener.addError,
+          onDone: listener.close,
+        );
+        listener.onCancel = listenerSubscription.cancel;
+      });
     });
   }
 
