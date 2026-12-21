@@ -54,8 +54,34 @@ class CourseRepository {
     await _courses.doc(c.id).update({...data, 'updatedAt': Timestamp.now()});
   }
 
-  Future<void> setCourseActive(String id, bool active) =>
-      _courses.doc(id).update({'active': active, 'updatedAt': Timestamp.now()});
+  Future<void> setCourseActive(String id, bool active) async {
+    final courseRef = _courses.doc(id);
+    await _db.runTransaction((tx) async {
+      final course = await tx.get(courseRef);
+      if (!course.exists) {
+        throw StateError('Course not found.');
+      }
+
+      if (!active) {
+        final assignments = await tx.get(_assignments
+            .where('courseId', isEqualTo: id)
+            .where('active', isEqualTo: true));
+        final enrollments = await tx.get(_enrollments
+            .where('courseId', isEqualTo: id)
+            .where('active', isEqualTo: true));
+        if (assignments.docs.isNotEmpty || enrollments.docs.isNotEmpty) {
+          throw StateError(
+            'Deactivate the active teacher assignments and student enrollments before deactivating this course.',
+          );
+        }
+      }
+
+      tx.update(courseRef, {
+        'active': active,
+        'updatedAt': Timestamp.now(),
+      });
+    });
+  }
 
   /// Enroll only when the student, course, class, section and assigned
   /// teacher are all current and active. Firestore Rules enforce the same
