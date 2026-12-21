@@ -39,12 +39,12 @@ class AdminBottomNav extends StatelessWidget {
                   }
                 },
                 child: Padding(
-                  padding: const EdgeInsets.symmetric(vertical: 9),
+                  padding: const EdgeInsets.symmetric(vertical: 6),
                   child: Column(
                     mainAxisSize: MainAxisSize.min,
                     children: [
-                      Icon(item["icon"] as IconData, color: color, size: 21),
-                      const SizedBox(height: 4),
+                      Icon(item["icon"] as IconData, color: color, size: 20),
+                      const SizedBox(height: 2),
                       Text(
                         item["label"] as String,
                         maxLines: 1,
