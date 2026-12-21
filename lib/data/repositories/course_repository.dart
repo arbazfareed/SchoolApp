@@ -19,23 +19,24 @@ class CourseRepository {
           .toList());
 
   Future<String> createCourse({
-    required String id,
+    String? id,
     required String name,
     required String code,
     required String description,
     required String gradeLevel,
   }) async {
     _validate(name, code, gradeLevel);
-    if (id.trim().isEmpty || id.trim().length > 128 || id.contains('/')) {
+    final courseId = id ?? generateCourseId();
+    if (courseId.trim().isEmpty || courseId.trim().length > 128 || courseId.contains('/')) {
       throw ArgumentError('A valid generated course ID is required.');
     }
     final now = DateTime.now();
-    final ref = _courses.doc(id);
+    final ref = _courses.doc(courseId);
     await _db.runTransaction((tx) async {
       final existing = await tx.get(ref);
       if (existing.exists) throw StateError('Course ID already exists. Generate a new course ID.');
       tx.set(ref, CourseModel(
-        id: id,
+        id: courseId,
         name: name,
         code: code,
         description: description,
