@@ -104,6 +104,45 @@ void main() {
     await tester.pump();
     expect(find.text('1'), findsNWidgets(2));
   });
+  testWidgets('opens the assigned live roster from a dashboard assignment card',
+      (tester) async {
+    final assignments = controller();
+    await tester.pumpWidget(MaterialApp(
+      theme: AppTheme.lightTheme,
+      home: Scaffold(
+        body: TeacherAssignmentOverviewSection(
+          teacherId: 'teacher-1',
+          streamFactory: (_) => assignments.stream,
+          rosterStreamFactory: ({
+            required courseId,
+            required className,
+            required section,
+          }) => Stream.value([
+            {
+              'studentId': 'student-1',
+              'studentName': 'Ayesha Khan',
+              'rollNumber': 'ST-001',
+            },
+          ]),
+        ),
+      ),
+    ));
+    await tester.pump();
+    assignments.add([
+      {'courseId': 'math', 'class': 'Grade 6', 'section': 'A'},
+    ]);
+    await tester.pump();
+
+    await tester.tap(find.byKey(
+      const ValueKey('teacher-assignment-math-Grade 6-A'),
+    ));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Ayesha Khan'), findsOneWidget);
+    expect(find.text('Roll No. ST-001'), findsOneWidget);
+    expect(find.text('Grade 6'), findsWidgets);
+  });
+
   testWidgets('rebinds the assignment stream when dashboard refreshes',
       (tester) async {
     final first = controller();
