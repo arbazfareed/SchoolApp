@@ -5,6 +5,11 @@ import 'package:school_system/presentation/widgets/common/shimmer_loader.dart';
 typedef TeacherAssignmentOverviewStreamFactory = Stream<List<Map<String, dynamic>>> Function(
   String teacherId,
 );
+typedef TeacherAssignedRosterStreamFactory = Stream<List<Map<String, dynamic>>> Function({
+  required String courseId,
+  required String className,
+  required String section,
+});
 
 /// Live, teacher-scoped summary of active course/class/section assignments.
 class TeacherAssignmentOverviewSection extends StatefulWidget {
@@ -12,11 +17,13 @@ class TeacherAssignmentOverviewSection extends StatefulWidget {
     super.key,
     required this.teacherId,
     this.streamFactory,
+    this.rosterStreamFactory,
     this.refreshRevision = 0,
   });
 
   final String? teacherId;
   final TeacherAssignmentOverviewStreamFactory? streamFactory;
+  final TeacherAssignedRosterStreamFactory? rosterStreamFactory;
   final int refreshRevision;
 
   @override
@@ -156,7 +163,11 @@ class _TeacherAssignmentOverviewSectionState
                         title: Text('Course ID: $courseId'),
                         subtitle: Text('$className • Section $section'),
                         trailing: StreamBuilder<List<Map<String, dynamic>>>(
-                          stream: CourseRepository().watchAssignedRoster(
+                          stream: widget.rosterStreamFactory?.call(
+                            courseId: courseId,
+                            className: className,
+                            section: section,
+                          ) ?? CourseRepository().watchAssignedRoster(
                             courseId: courseId,
                             className: className,
                             section: section,
