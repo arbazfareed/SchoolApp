@@ -200,7 +200,7 @@ class _AdminEnrollmentAssignmentScreenState extends State<AdminEnrollmentAssignm
                   decoration: const InputDecoration(labelText: 'Course'),
                   items: courses.map((d) => DropdownMenuItem(
                     value: d.id,
-                    child: Text('${d.data()['name']} (${d.data()['gradeLevel']})'),
+                    child: Text('${d.data()['name']} • ID: ${d.id} • ${d.data()['gradeLevel']}'),
                   )).toList(),
                   onChanged: _busy ? null : (v) => setState(() => _courseId = v),
                 ),
@@ -229,7 +229,7 @@ class _AdminEnrollmentAssignmentScreenState extends State<AdminEnrollmentAssignm
             DropdownButtonFormField<String>(
               value: course.id,
               decoration: const InputDecoration(labelText: 'Course'),
-              items: courses.map((d) => DropdownMenuItem(value: d.id, child: Text('${d.data()['name']} (${d.data()['gradeLevel']})'))).toList(),
+              items: courses.map((d) => DropdownMenuItem(value: d.id, child: Text('${d.data()['name']} • ID: ${d.id} • ${d.data()['gradeLevel']}'))).toList(),
               onChanged: (v) => setState(() => _courseId = v),
             ),
             const SizedBox(height: 12),
