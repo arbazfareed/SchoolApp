@@ -865,7 +865,27 @@ test("admins can safely reassign and deactivate teacher assignments and enrollme
     section: "A", active: true, createdAt: originalCreatedAt,
     studentName: "Student One", rollNumber: "001"
   }));
+
+  // Reassignment transfers live roster access without deleting or closing
+  // the student's valid enrollment.
+  const formerTeacherDb = testEnv.authenticatedContext("teacher1").firestore();
+  const currentTeacherDb = testEnv.authenticatedContext("teacher2").firestore();
+  await assertFails(getDoc(doc(formerTeacherDb, "enrollments/student1_math")));
+  await assertSucceeds(getDoc(doc(currentTeacherDb, "enrollments/student1_math")));
+  const retainedEnrollment = await getDoc(enrollmentRef);
+  assert.equal(retainedEnrollment.data().active, true);
+  assert.equal(retainedEnrollment.data().createdAt.toDate().toISOString(),
+    originalCreatedAt.toISOString());
+
+  // Deactivation closes access; reactivation is permitted only while the
+  // student, course, class, section and assigned teacher remain valid.
   await assertSucceeds(updateDoc(enrollmentRef, { active: false }));
+  await assertFails(getDoc(doc(currentTeacherDb, "enrollments/student1_math")));
+  await assertSucceeds(updateDoc(enrollmentRef, { active: true }));
+  const reactivatedEnrollment = await getDoc(enrollmentRef);
+  assert.equal(reactivatedEnrollment.data().active, true);
+  assert.equal(reactivatedEnrollment.data().createdAt.toDate().toISOString(),
+    originalCreatedAt.toISOString());
 
   const studentDb = testEnv.authenticatedContext("student1").firestore();
   const otherStudentDb = testEnv.authenticatedContext("student2").firestore();
