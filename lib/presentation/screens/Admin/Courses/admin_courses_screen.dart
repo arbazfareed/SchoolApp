@@ -160,11 +160,52 @@ class _AdminCoursesScreenState extends State<AdminCoursesScreen> {
                   onTap: () => _form(course),
                   trailing: PopupMenuButton<String>(
                     onSelected: (choice) async {
+                      if (choice == 'edit') {
+                        await _form(course);
+                        return;
+                      }
+                      if (choice != 'toggle') return;
+
+                      // Ask for confirmation only when turning an active course off.
+                      if (course.active) {
+                        final confirmed = await showDialog<bool>(
+                          context: context,
+                          builder: (dialogContext) => AlertDialog(
+                            title: const Text('Deactivate course?'),
+                            content: Text(
+                              '“${course.name}” will no longer be available for new teacher assignments or student enrollments. Existing active assignments or enrollments must be deactivated first.',
+                            ),
+                            actions: [
+                              TextButton(
+                                onPressed: () => Navigator.pop(dialogContext, false),
+                                child: const Text('Cancel'),
+                              ),
+                              FilledButton(
+                                onPressed: () => Navigator.pop(dialogContext, true),
+                                child: const Text('Deactivate'),
+                              ),
+                            ],
+                          ),
+                        );
+                        if (confirmed != true || !mounted) return;
+                      }
+
                       try {
-                        if (choice == 'edit') await _form(course);
-                        if (choice == 'toggle') await _repo.setCourseActive(course.id, !course.active);
+                        await _repo.setCourseActive(course.id, !course.active);
+                        if (!mounted) return;
+                        ScaffoldMessenger.of(context).showSnackBar(
+                          SnackBar(content: Text(course.active
+                              ? 'Course deactivated.'
+                              : 'Course activated.')),
+                        );
                       } catch (e) {
-                        if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Action failed: $e')));
+                        if (!mounted) return;
+                        final message = e.toString().replaceFirst('Bad state: ', '');
+                        ScaffoldMessenger.of(context).showSnackBar(
+                          SnackBar(content: Text(message.startsWith('StateError:')
+                              ? message.replaceFirst('StateError: ', '')
+                              : 'Course status could not be changed: $message')),
+                        );
                       }
                     },
                     itemBuilder: (_) => [
