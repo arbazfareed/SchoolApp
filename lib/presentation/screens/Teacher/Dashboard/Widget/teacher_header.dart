@@ -55,13 +55,13 @@ class TeacherHeader extends StatelessWidget {
                 else
                   CircleAvatar(
                     radius: 20,
-                    backgroundColor: theme.primaryColor.withOpacity(0.1),
+                    backgroundColor: theme.colorScheme.primaryContainer,
                     child: Text(
                       _getInitials(userAvatar),
                       style: TextStyle(
                         fontSize: 18,
                         fontWeight: FontWeight.bold,
-                        color: theme.primaryColor,
+                        color: theme.colorScheme.onPrimaryContainer,
                       ),
                     ),
                   ),
@@ -112,7 +112,7 @@ class TeacherHeader extends StatelessWidget {
               onPressed: onNotificationTap,
               icon: Icon(
                 Icons.notifications_outlined,
-                color: theme.iconTheme.color,
+                color: theme.colorScheme.onSurfaceVariant,
               ),
               style: IconButton.styleFrom(
                 backgroundColor: theme.primaryColor.withOpacity(0.1),
