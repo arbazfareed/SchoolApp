@@ -35,6 +35,7 @@ class TeacherAssignmentOverviewSection extends StatefulWidget {
 class _TeacherAssignmentOverviewSectionState
     extends State<TeacherAssignmentOverviewSection> {
   Stream<List<Map<String, dynamic>>>? _stream;
+  final Map<String, Stream<List<Map<String, dynamic>>>> _rosterStreams = {};
   int _revision = 0;
 
   @override
@@ -55,6 +56,7 @@ class _TeacherAssignmentOverviewSectionState
 
   void _bind() {
     _revision++;
+    _rosterStreams.clear();
     final teacherId = widget.teacherId?.trim();
     if (teacherId == null || teacherId.isEmpty) {
       _stream = null;
@@ -66,6 +68,28 @@ class _TeacherAssignmentOverviewSectionState
 
   void _retry() {
     setState(_bind);
+  }
+
+  Stream<List<Map<String, dynamic>>> _rosterStreamFor({
+    required String courseId,
+    required String className,
+    required String section,
+  }) {
+    final key = '$courseId\\u0000$className\\u0000$section';
+    return _rosterStreams.putIfAbsent(key, () {
+      final stream = widget.rosterStreamFactory?.call(
+            courseId: courseId,
+            className: className,
+            section: section,
+          ) ??
+          CourseRepository().watchAssignedRoster(
+            courseId: courseId,
+            className: className,
+            section: section,
+          );
+      // The count tile and roster destination share one query subscription.
+      return stream.asBroadcastStream();
+    });
   }
 
   int _uniqueClassSections(List<Map<String, dynamic>> assignments) {
@@ -165,16 +189,11 @@ class _TeacherAssignmentOverviewSectionState
                         title: Text('Course ID: $courseId'),
                         subtitle: Text('$className • Section $section'),
                         onTap: () {
-                          final rosterStream = widget.rosterStreamFactory?.call(
-                                courseId: courseId,
-                                className: className,
-                                section: section,
-                              ) ??
-                              CourseRepository().watchAssignedRoster(
-                                courseId: courseId,
-                                className: className,
-                                section: section,
-                              );
+                          final rosterStream = _rosterStreamFor(
+                            courseId: courseId,
+                            className: className,
+                            section: section,
+                          );
                           Navigator.of(context).push(
                             MaterialPageRoute(
                               builder: (_) => StudentListScreen(
@@ -192,11 +211,7 @@ class _TeacherAssignmentOverviewSectionState
                           );
                         },
                         trailing: StreamBuilder<List<Map<String, dynamic>>>(
-                          stream: widget.rosterStreamFactory?.call(
-                            courseId: courseId,
-                            className: className,
-                            section: section,
-                          ) ?? CourseRepository().watchAssignedRoster(
+                          stream: _rosterStreamFor(
                             courseId: courseId,
                             className: className,
                             section: section,
