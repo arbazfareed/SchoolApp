@@ -8,20 +8,58 @@ class CourseRepository {
   CollectionReference<Map<String, dynamic>> get _enrollments => _db.collection('enrollments');
   CollectionReference<Map<String, dynamic>> get _assignments => _db.collection('course_assignments');
 
-  Stream<List<CourseModel>> watchCourses({bool activeOnly = false}) =>
-      _courses.orderBy('name').snapshots().map((s) => s.docs.map((d) => CourseModel.fromMap(d.id, d.data())).where((c) => !activeOnly || c.active).toList());
+  /// Allocates a Firestore-compatible ID locally before the first save.
+  /// No document is created until createCourse is called.
+  String generateCourseId() => _courses.doc().id;
 
-  Future<String> createCourse({required String name,required String code,required String description,required String gradeLevel}) async {
-    _validate(name,code,gradeLevel); final now=DateTime.now(); final ref=_courses.doc();
-    await ref.set(CourseModel(id:ref.id,name:name,code:code,description:description,gradeLevel:gradeLevel,createdAt:now,updatedAt:now).toMap());return ref.id;
+  Stream<List<CourseModel>> watchCourses({bool activeOnly = false}) =>
+      _courses.orderBy('name').snapshots().map((s) => s.docs
+          .map((d) => CourseModel.fromMap(d.id, d.data()))
+          .where((c) => !activeOnly || c.active)
+          .toList());
+
+  Future<String> createCourse({
+    required String id,
+    required String name,
+    required String code,
+    required String description,
+    required String gradeLevel,
+  }) async {
+    _validate(name, code, gradeLevel);
+    if (id.trim().isEmpty || id.trim().length > 128 || id.contains('/')) {
+      throw ArgumentError('A valid generated course ID is required.');
+    }
+    final now = DateTime.now();
+    final ref = _courses.doc(id);
+    await _db.runTransaction((tx) async {
+      final existing = await tx.get(ref);
+      if (existing.exists) throw StateError('Course ID already exists. Generate a new course ID.');
+      tx.set(ref, CourseModel(
+        id: id,
+        name: name,
+        code: code,
+        description: description,
+        gradeLevel: gradeLevel,
+        createdAt: now,
+        updatedAt: now,
+      ).toMap());
+    });
+    return ref.id;
   }
-  Future<void> updateCourse(CourseModel c) async {_validate(c.name,c.code,c.gradeLevel);final data=c.toMap()..remove('createdAt');await _courses.doc(c.id).update({...data,'updatedAt':Timestamp.now()});}
-  Future<void> setCourseActive(String id,bool active)=>_courses.doc(id).update({'active':active,'updatedAt':Timestamp.now()});
+
+  Future<void> updateCourse(CourseModel c) async {
+    _validate(c.name, c.code, c.gradeLevel);
+    final data = c.toMap()..remove('createdAt');
+    await _courses.doc(c.id).update({...data, 'updatedAt': Timestamp.now()});
+  }
+
+  Future<void> setCourseActive(String id, bool active) =>
+      _courses.doc(id).update({'active': active, 'updatedAt': Timestamp.now()});
 
   /// Enroll only when the student, course, class, section and assigned
   /// teacher are all current and active. Firestore Rules enforce the same
   /// relationship for every client, including writes outside this repository.
-  Future<void> enrollStudent({required String studentId,required String courseId,required String className,required String section}) async {
+  Future<void> enrollStudent({required String studentId, required String courseId, required String className, required String section}) async {
     if ([studentId, courseId, className, section].any((v) => v.trim().isEmpty)) {
       throw ArgumentError('Student, course, class and section are required.');
     }
@@ -59,12 +97,9 @@ class CourseRepository {
         throw StateError('An active teacher assignment is required before enrollment.');
       }
       final teacherId = (assignment.data()?['teacherId'] ?? '').toString();
-      if (teacherId.isEmpty) {
-        throw StateError('The assigned teacher account is missing or disabled.');
-      }
+      if (teacherId.isEmpty) throw StateError('The assigned teacher account is missing or disabled.');
       final teacher = await tx.get(_db.collection('users').doc(teacherId));
-      if (!teacher.exists || teacher.data()?['role'] != 'teacher' ||
-          teacher.data()?['accountDisabled'] == true) {
+      if (!teacher.exists || teacher.data()?['role'] != 'teacher' || teacher.data()?['accountDisabled'] == true) {
         throw StateError('The assigned teacher account is missing or disabled.');
       }
       if (existing.exists && existing.data()?['active'] == true) {
@@ -78,32 +113,35 @@ class CourseRepository {
         'studentName': (studentData['fullName'] ?? '').toString().trim(),
         'rollNumber': (studentData['rollNumber'] ?? '').toString().trim(),
         'active': true,
-        'createdAt': existing.exists
-            ? (existing.data()?['createdAt'] ?? Timestamp.now())
-            : Timestamp.now(),
+        'createdAt': existing.exists ? (existing.data()?['createdAt'] ?? Timestamp.now()) : Timestamp.now(),
       });
     });
   }
-  Future<void> removeEnrollment(String studentId,String courseId)=>_enrollments.doc('${studentId}_${courseId}').update({'active':false});
 
-  /// Stream active assignment documents owned by the signed-in teacher.
-  Stream<List<Map<String,dynamic>>> watchTeacherAssignments(String teacherId)=>
-      _assignments.where('teacherId',isEqualTo:teacherId).where('active',isEqualTo:true).snapshots()
-      .map((s)=>s.docs.map((d)=>{...d.data(),'id':d.id}).toList());
+  Future<void> removeEnrollment(String studentId, String courseId) =>
+      _enrollments.doc('${studentId}_${courseId}').update({'active': false});
 
-  /// Roster is read from scoped enrollment records; student profile collection remains admin-only.
-  Stream<List<Map<String,dynamic>>> watchAssignedRoster({required String courseId,required String className,required String section})=>
-      _enrollments.where('courseId',isEqualTo:courseId).where('class',isEqualTo:className).where('section',isEqualTo:section).where('active',isEqualTo:true).snapshots()
-      .map((s)=>s.docs.map((d)=>{...d.data(),'id':d.id}).toList());
+  Stream<List<Map<String, dynamic>>> watchTeacherAssignments(String teacherId) =>
+      _assignments.where('teacherId', isEqualTo: teacherId).where('active', isEqualTo: true).snapshots()
+          .map((s) => s.docs.map((d) => {...d.data(), 'id': d.id}).toList());
 
-  Stream<List<Map<String,dynamic>>> watchStudentEnrollments(String studentId)=>
-      _enrollments.where('studentId',isEqualTo:studentId).where('active',isEqualTo:true).snapshots().asyncMap((s) async {
-        final list=<Map<String,dynamic>>[];for(final e in s.docs){final c=await _courses.doc(e.data()['courseId'] as String).get();if(c.exists)list.add({...e.data(),'course':c.data(),'courseId':c.id});}return list;
+  Stream<List<Map<String, dynamic>>> watchAssignedRoster({required String courseId, required String className, required String section}) =>
+      _enrollments.where('courseId', isEqualTo: courseId).where('class', isEqualTo: className).where('section', isEqualTo: section).where('active', isEqualTo: true).snapshots()
+          .map((s) => s.docs.map((d) => {...d.data(), 'id': d.id}).toList());
+
+  Stream<List<Map<String, dynamic>>> watchStudentEnrollments(String studentId) =>
+      _enrollments.where('studentId', isEqualTo: studentId).where('active', isEqualTo: true).snapshots().asyncMap((s) async {
+        final list = <Map<String, dynamic>>[];
+        for (final e in s.docs) {
+          final c = await _courses.doc(e.data()['courseId'] as String).get();
+          if (c.exists) list.add({...e.data(), 'course': c.data(), 'courseId': c.id});
+        }
+        return list;
       });
 
   /// Assignment ID matches canonical Firestore Rules ID. Validate all
   /// referenced records in one transaction before creating the assignment.
-  Future<void> assignTeacher({required String teacherId,required String courseId,required String className,required String section}) async {
+  Future<void> assignTeacher({required String teacherId, required String courseId, required String className, required String section}) async {
     if ([teacherId, courseId, className, section].any((v) => v.trim().isEmpty)) {
       throw ArgumentError('Teacher, course, class and section are required.');
     }
@@ -129,8 +167,7 @@ class CourseRepository {
           teacherProfile.data()?['accountDisabled'] == true) {
         throw StateError('Select an existing, active teacher account.');
       }
-      if (old.exists && old.data()?['active'] == true &&
-          old.data()?['teacherId'] != teacher) {
+      if (old.exists && old.data()?['active'] == true && old.data()?['teacherId'] != teacher) {
         throw StateError('This course, class and section already has another active teacher.');
       }
       tx.set(ref, {
@@ -139,11 +176,17 @@ class CourseRepository {
         'class': cls,
         'section': sec,
         'active': true,
-        'createdAt': old.exists
-            ? (old.data()?['createdAt'] ?? Timestamp.now())
-            : Timestamp.now(),
+        'createdAt': old.exists ? (old.data()?['createdAt'] ?? Timestamp.now()) : Timestamp.now(),
       });
     });
   }
-  void _validate(String n,String c,String g){if(n.trim().isEmpty||c.trim().isEmpty||g.trim().isEmpty)throw ArgumentError('Course name, code and grade level are required.');if(n.length>120||c.length>30||g.length>50)throw ArgumentError('Course fields exceed permitted length.');}
+
+  void _validate(String name, String code, String gradeLevel) {
+    if (name.trim().isEmpty || code.trim().isEmpty || gradeLevel.trim().isEmpty) {
+      throw ArgumentError('Course name, code and grade level are required.');
+    }
+    if (name.trim().length > 120 || code.trim().length > 30 || gradeLevel.trim().length > 50) {
+      throw ArgumentError('Course fields exceed permitted length.');
+    }
+  }
 }
