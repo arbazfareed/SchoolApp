@@ -9,33 +9,33 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import 'config/theme.dart';
 import 'core/theme_service.dart';
 import 'presentation/viewmodels/auth_viewmodel.dart';
-import 'presentation/viewmodels/student_viewmodel.dart'; // Add Student ViewModel
+import 'presentation/viewmodels/student_viewmodel.dart';
 import 'presentation/viewmodels/announcement_viewmodel.dart';
 import 'routes/app_routes.dart';
 import 'routes/route_generator.dart';
 import 'firebase_options.dart';
 
-// Theme Event
 abstract class ThemeEvent {}
+
 class ToggleTheme extends ThemeEvent {
   final ThemeMode mode;
   ToggleTheme(this.mode);
 }
 
-// Theme State
 class ThemeState {
   final ThemeMode themeMode;
   ThemeState(this.themeMode);
 }
 
-// Theme BLoC
 class ThemeBloc extends Bloc<ThemeEvent, ThemeState> {
   final ThemeService themeService;
+
   ThemeBloc({required ThemeMode initialTheme, required this.themeService})
       : super(ThemeState(initialTheme)) {
-    on<ToggleTheme>((event, emit) {
+    on<ToggleTheme>((event, emit) async {
+      // Apply immediately across the MaterialApp tree, then persist the choice.
       emit(ThemeState(event.mode));
-      themeService.saveThemeMode(event.mode);
+      await themeService.saveThemeMode(event.mode);
     });
   }
 }
@@ -46,14 +46,12 @@ Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
 
   try {
-    // Initialize Firebase
     print("🔥 App: Initializing Firebase");
     await Firebase.initializeApp(
       options: DefaultFirebaseOptions.currentPlatform,
     );
     print("✅ App: Firebase initialized successfully");
 
-    // Emulator routing is opt-in; production launches retain normal endpoints.
     const useFirebaseEmulators = bool.fromEnvironment(
       'USE_FIREBASE_EMULATORS',
       defaultValue: false,
@@ -68,7 +66,6 @@ Future<void> main() async {
       print('🧪 App: Firebase emulators enabled at $emulatorHost');
     }
 
-    // Load saved theme
     final themeService = ThemeService();
     final savedTheme = await themeService.loadThemeMode();
     print("🎨 App: Theme loaded - $savedTheme");
@@ -76,7 +73,6 @@ Future<void> main() async {
     runApp(
       MultiProvider(
         providers: [
-          // Theme management
           BlocProvider(
             create: (_) {
               print("🎨 App: Creating ThemeBloc");
@@ -86,21 +82,15 @@ Future<void> main() async {
               );
             },
           ),
-
-          // Authentication management
           ChangeNotifierProvider(
             create: (_) {
               print("🔐 App: Creating AuthViewModel");
               return AuthViewModel();
             },
           ),
-
-          // Announcement management
           ChangeNotifierProvider(
             create: (_) => AnnouncementViewModel(),
           ),
-
-          // Student management - NEW
           ChangeNotifierProvider(
             create: (_) {
               print("👥 App: Creating StudentViewModel");
@@ -113,8 +103,6 @@ Future<void> main() async {
     );
   } catch (e) {
     print("❌ App: Error during initialization: $e");
-
-    // Run app with error handling
     runApp(const SchoolSystemErrorApp());
   }
 }
@@ -126,8 +114,6 @@ class SchoolApp extends StatelessWidget {
   Widget build(BuildContext context) {
     return BlocBuilder<ThemeBloc, ThemeState>(
       builder: (context, state) {
-        print("📱 SchoolApp: Building with theme mode: ${state.themeMode}");
-
         return MaterialApp(
           title: 'School App',
           debugShowCheckedModeBanner: false,
@@ -137,16 +123,14 @@ class SchoolApp extends StatelessWidget {
           initialRoute: AppRoutes.splash,
           onGenerateRoute: (settings) =>
               RouteGenerator.generateRoute(settings, (mode) {
-                print("🎨 SchoolApp: Theme toggle requested: $mode");
-                context.read<ThemeBloc>().add(ToggleTheme(mode));
-              }),
+            context.read<ThemeBloc>().add(ToggleTheme(mode));
+          }),
         );
       },
     );
   }
 }
 
-/// Error App Widget for initialization failures
 class SchoolSystemErrorApp extends StatelessWidget {
   const SchoolSystemErrorApp({super.key});
 
@@ -167,10 +151,7 @@ class SchoolSystemErrorApp extends StatelessWidget {
               const SizedBox(height: 16),
               const Text(
                 'Failed to Initialize App',
-                style: TextStyle(
-                  fontSize: 18,
-                  fontWeight: FontWeight.bold,
-                ),
+                style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
               ),
               const SizedBox(height: 8),
               const Text(
@@ -181,7 +162,6 @@ class SchoolSystemErrorApp extends StatelessWidget {
               const SizedBox(height: 24),
               ElevatedButton(
                 onPressed: () {
-                  // Restart the app
                   main();
                 },
                 child: const Text('Retry'),

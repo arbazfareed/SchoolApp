@@ -1,152 +1,172 @@
 import 'package:flutter/material.dart';
 
 class AppTheme {
-  static const Color primaryColor = Color(0xFF1173d4);
+  static const Color primaryColor = Color(0xFF1769AA);
 
-  // Shimmer colors
-  static const Color shimmerBaseColor = Color(0xFFE0E0E0);
-  static const Color shimmerHighlightColor = Color(0xFFF5F5F5);
-  static const Color shimmerDarkBaseColor = Color(0xFF2A2A2A);
-  static const Color shimmerDarkHighlightColor = Color(0xFF3C3C3C);
+  static const Color shimmerBaseColor = Color(0xFFE2E8F0);
+  static const Color shimmerHighlightColor = Color(0xFFF8FAFC);
+  static const Color shimmerDarkBaseColor = Color(0xFF263449);
+  static const Color shimmerDarkHighlightColor = Color(0xFF35465E);
 
-  // Light theme with improved button visibility
-  static final ThemeData lightTheme = ThemeData(
-    brightness: Brightness.light,
-    primaryColor: primaryColor,
-    scaffoldBackgroundColor: const Color(0xFFF8FAFC), // slate-50
-    cardColor: Colors.white,
-    fontFamily: 'Inter',
-    colorScheme: const ColorScheme.light(
-      primary: primaryColor,
-      secondary: Color(0xFF64748B), // slate-500
-      surface: Colors.white,
-      background: Color(0xFFF8FAFC),
-      onPrimary: Colors.white,
-      onSecondary: Colors.white,
-      onSurface: Colors.black87,
-      onBackground: Colors.black87,
-    ),
-    elevatedButtonTheme: ElevatedButtonThemeData(
-      style: ElevatedButton.styleFrom(
-        backgroundColor: primaryColor,
-        foregroundColor: Colors.white,
-        disabledBackgroundColor: Colors.grey[300],
-        disabledForegroundColor: Colors.grey[600],
-        textStyle: const TextStyle(
-          fontWeight: FontWeight.w600,
-          fontSize: 16,
-        ),
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(12),
-        ),
-        elevation: 2,
-      ),
-    ),
-    outlinedButtonTheme: OutlinedButtonThemeData(
-      style: OutlinedButton.styleFrom(
-        foregroundColor: primaryColor,
-        side: BorderSide(color: primaryColor),
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(12),
-        ),
-      ),
-    ),
-    textButtonTheme: TextButtonThemeData(
-      style: TextButton.styleFrom(
-        foregroundColor: primaryColor,
-        textStyle: const TextStyle(fontWeight: FontWeight.w600),
-      ),
-    ),
-    textTheme: const TextTheme(
-      bodySmall: TextStyle(color: Colors.black87),
-      bodyMedium: TextStyle(color: Colors.black87),
-      bodyLarge: TextStyle(color: Colors.black87),
-      headlineSmall: TextStyle(color: Colors.black87),
-      headlineMedium: TextStyle(color: Colors.black87),
-      headlineLarge: TextStyle(color: Colors.black87),
-    ),
-    iconTheme: const IconThemeData(
-      color: Colors.black54,
-    ),
-    dividerColor: Colors.grey[300],
-    extensions: <ThemeExtension<dynamic>>[
-      ShimmerColors(
-        baseColor: shimmerBaseColor,
-        highlightColor: shimmerHighlightColor,
-      ),
-    ],
-  );
+  static final ThemeData lightTheme = _buildTheme(Brightness.light);
+  static final ThemeData darkTheme = _buildTheme(Brightness.dark);
 
-  // Dark theme
-  static final ThemeData darkTheme = ThemeData(
-    brightness: Brightness.dark,
-    primaryColor: primaryColor,
-    scaffoldBackgroundColor: const Color(0xFF0F172A), // slate-900
-    cardColor: const Color(0xFF1E293B), // slate-800
-    fontFamily: 'Inter',
-    colorScheme: const ColorScheme.dark(
-      primary: primaryColor,
-      secondary: Color(0xFFCBD5E1), // slate-300
-      surface: Color(0xFF1E293B),
-      background: Color(0xFF0F172A),
-      onPrimary: Colors.white,
-      onSecondary: Colors.white,
-      onSurface: Colors.white70,
-      onBackground: Colors.white70,
-    ),
-    elevatedButtonTheme: ElevatedButtonThemeData(
-      style: ElevatedButton.styleFrom(
-        backgroundColor: primaryColor,
-        foregroundColor: Colors.white,
-        disabledBackgroundColor: Colors.grey[700],
-        disabledForegroundColor: Colors.grey[500],
-        textStyle: const TextStyle(
-          fontWeight: FontWeight.w600,
-          fontSize: 16,
+  static ThemeData _buildTheme(Brightness brightness) {
+    final isDark = brightness == Brightness.dark;
+    final scheme = ColorScheme.fromSeed(
+      seedColor: primaryColor,
+      brightness: brightness,
+    ).copyWith(
+      primary: isDark ? const Color(0xFF8DBBFF) : primaryColor,
+      onPrimary: isDark ? const Color(0xFF062B50) : Colors.white,
+      secondary: isDark ? const Color(0xFFB8C9E0) : const Color(0xFF52677F),
+      surface: isDark ? const Color(0xFF172538) : Colors.white,
+      onSurface: isDark ? const Color(0xFFE7EEF8) : const Color(0xFF172536),
+      outline: isDark ? const Color(0xFF53657B) : const Color(0xFFCBD5E1),
+      outlineVariant: isDark ? const Color(0xFF34465B) : const Color(0xFFE2E8F0),
+    );
+
+    final base = ThemeData(
+      useMaterial3: true,
+      brightness: brightness,
+      colorScheme: scheme,
+      primaryColor: scheme.primary,
+      scaffoldBackgroundColor:
+          isDark ? const Color(0xFF0C1726) : const Color(0xFFF4F7FB),
+      cardColor: scheme.surface,
+      fontFamily: 'Inter',
+      visualDensity: VisualDensity.standard,
+      appBarTheme: AppBarTheme(
+        backgroundColor:
+            isDark ? const Color(0xFF0C1726) : const Color(0xFFF4F7FB),
+        foregroundColor: scheme.onSurface,
+        elevation: 0,
+        scrolledUnderElevation: 0,
+        centerTitle: false,
+        titleTextStyle: TextStyle(
+          color: scheme.onSurface,
+          fontSize: 20,
+          fontWeight: FontWeight.w800,
+          fontFamily: 'Inter',
         ),
+        iconTheme: IconThemeData(color: scheme.onSurface),
+      ),
+      elevatedButtonTheme: ElevatedButtonThemeData(
+        style: ElevatedButton.styleFrom(
+          minimumSize: const Size(48, 48),
+          backgroundColor: scheme.primary,
+          foregroundColor: scheme.onPrimary,
+          disabledBackgroundColor: isDark
+              ? const Color(0xFF354255)
+              : const Color(0xFFE2E8F0),
+          disabledForegroundColor:
+              isDark ? const Color(0xFF9AA8BA) : const Color(0xFF64748B),
+          textStyle: const TextStyle(
+            fontWeight: FontWeight.w700,
+            fontSize: 15,
+            fontFamily: 'Inter',
+          ),
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(14),
+          ),
+          elevation: 0,
+        ),
+      ),
+      outlinedButtonTheme: OutlinedButtonThemeData(
+        style: OutlinedButton.styleFrom(
+          minimumSize: const Size(48, 48),
+          foregroundColor: scheme.primary,
+          side: BorderSide(color: scheme.outline, width: 1.2),
+          textStyle: const TextStyle(fontWeight: FontWeight.w700),
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(14),
+          ),
+        ),
+      ),
+      textButtonTheme: TextButtonThemeData(
+        style: TextButton.styleFrom(
+          minimumSize: const Size(44, 44),
+          foregroundColor: scheme.primary,
+          textStyle: const TextStyle(fontWeight: FontWeight.w700),
+        ),
+      ),
+      inputDecorationTheme: InputDecorationTheme(
+        filled: true,
+        fillColor: isDark
+            ? const Color(0xFF1D2D42)
+            : const Color(0xFFF8FAFC),
+        contentPadding:
+            const EdgeInsets.symmetric(horizontal: 16, vertical: 15),
+        border: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(14),
+          borderSide: BorderSide(color: scheme.outlineVariant),
+        ),
+        enabledBorder: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(14),
+          borderSide: BorderSide(color: scheme.outlineVariant),
+        ),
+        focusedBorder: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(14),
+          borderSide: BorderSide(color: scheme.primary, width: 1.7),
+        ),
+        labelStyle: TextStyle(color: scheme.onSurfaceVariant),
+        hintStyle: TextStyle(color: scheme.onSurfaceVariant),
+      ),
+      listTileTheme: ListTileThemeData(
+        iconColor: scheme.onSurfaceVariant,
+        textColor: scheme.onSurface,
+        minVerticalPadding: 10,
         shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(12),
-        ),
-        elevation: 2,
-      ),
-    ),
-    outlinedButtonTheme: OutlinedButtonThemeData(
-      style: OutlinedButton.styleFrom(
-        foregroundColor: primaryColor,
-        side: BorderSide(color: primaryColor),
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(12),
+          borderRadius: BorderRadius.circular(14),
         ),
       ),
-    ),
-    textButtonTheme: TextButtonThemeData(
-      style: TextButton.styleFrom(
-        foregroundColor: primaryColor,
-        textStyle: const TextStyle(fontWeight: FontWeight.w600),
+      bottomNavigationBarTheme: BottomNavigationBarThemeData(
+        backgroundColor: scheme.surface,
+        selectedItemColor: scheme.primary,
+        unselectedItemColor: scheme.onSurfaceVariant,
+        selectedLabelStyle:
+            const TextStyle(fontWeight: FontWeight.w700, fontSize: 12),
+        unselectedLabelStyle:
+            const TextStyle(fontWeight: FontWeight.w500, fontSize: 12),
+        type: BottomNavigationBarType.fixed,
+        elevation: 0,
       ),
-    ),
-    textTheme: const TextTheme(
-      bodySmall: TextStyle(color: Colors.white70),
-      bodyMedium: TextStyle(color: Colors.white70),
-      bodyLarge: TextStyle(color: Colors.white70),
-      headlineSmall: TextStyle(color: Colors.white),
-      headlineMedium: TextStyle(color: Colors.white),
-      headlineLarge: TextStyle(color: Colors.white),
-    ),
-    iconTheme: const IconThemeData(
-      color: Colors.white60,
-    ),
-    dividerColor: Colors.grey[600],
-    extensions: <ThemeExtension<dynamic>>[
-      ShimmerColors(
-        baseColor: shimmerDarkBaseColor,
-        highlightColor: shimmerDarkHighlightColor,
+      navigationBarTheme: NavigationBarThemeData(
+        backgroundColor: scheme.surface,
+        indicatorColor: scheme.primaryContainer,
+        labelTextStyle: WidgetStateProperty.resolveWith((states) {
+          final selected = states.contains(WidgetState.selected);
+          return TextStyle(
+            fontSize: 12,
+            fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
+            color: selected ? scheme.primary : scheme.onSurfaceVariant,
+          );
+        }),
       ),
-    ],
-  );
+      dividerTheme: DividerThemeData(
+        color: scheme.outlineVariant,
+        thickness: 1,
+        space: 1,
+      ),
+      iconTheme: IconThemeData(color: scheme.onSurfaceVariant),
+      textTheme: ThemeData(brightness: brightness).textTheme.apply(
+            bodyColor: scheme.onSurface,
+            displayColor: scheme.onSurface,
+            fontFamily: 'Inter',
+          ),
+      extensions: <ThemeExtension<dynamic>>[
+        ShimmerColors(
+          baseColor: isDark ? shimmerDarkBaseColor : shimmerBaseColor,
+          highlightColor:
+              isDark ? shimmerDarkHighlightColor : shimmerHighlightColor,
+        ),
+      ],
+    );
+
+    return base;
+  }
 }
 
-/// Custom theme extension for shimmer colors
 class ShimmerColors extends ThemeExtension<ShimmerColors> {
   final Color baseColor;
   final Color highlightColor;
