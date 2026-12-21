@@ -110,10 +110,13 @@ class _TeacherAssignmentOverviewSectionState
                   'No active teaching assignments are linked to your account.',
                 );
               }
-              return Card(
-                child: Padding(
-                  padding: const EdgeInsets.all(16),
-                  child: Row(
+              return Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Card(
+                    child: Padding(
+                      padding: const EdgeInsets.all(16),
+                      child: Row(
                     children: [
                       Expanded(
                         child: _metric(
@@ -137,8 +140,47 @@ class _TeacherAssignmentOverviewSectionState
                         ),
                       ),
                     ],
+                    ),
                   ),
-                ),
+                  const SizedBox(height: 8),
+                  ...assignments.map((assignment) {
+                    final courseId = (assignment['courseId'] ?? '').toString();
+                    final className = (assignment['class'] ?? '').toString();
+                    final section = (assignment['section'] ?? '').toString();
+                    return Card(
+                      child: ListTile(
+                        leading: const CircleAvatar(
+                          child: Icon(Icons.menu_book_outlined),
+                        ),
+                        title: Text('Course ID: $courseId'),
+                        subtitle: Text('$className • Section $section'),
+                        trailing: StreamBuilder<List<Map<String, dynamic>>>(
+                          stream: CourseRepository().watchAssignedRoster(
+                            courseId: courseId,
+                            className: className,
+                            section: section,
+                          ),
+                          builder: (context, rosterSnapshot) {
+                            if (rosterSnapshot.hasError) {
+                              return const Icon(Icons.error_outline);
+                            }
+                            if (!rosterSnapshot.hasData) {
+                              return const SizedBox(
+                                width: 18,
+                                height: 18,
+                                child: CircularProgressIndicator(strokeWidth: 2),
+                              );
+                            }
+                            return Text(
+                              '${rosterSnapshot.data!.length} students',
+                              style: theme.textTheme.bodySmall,
+                            );
+                          },
+                        ),
+                      ),
+                    );
+                  }),
+                ],
               );
             },
           ),
