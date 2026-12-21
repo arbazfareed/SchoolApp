@@ -557,6 +557,74 @@ test("active enrollments require a matching active course, class and enabled tea
   await assertFails(updateDoc(firstEnrollment, { active: true }));
 });
 
+test("active enrollments reject inactive courses, inactive classes and unregistered sections", async () => {
+  await seedAdmin();
+  await seedUser("teacher1", "teacher");
+  const adminDb = testEnv.authenticatedContext("admin").firestore();
+
+  await setDoc(doc(adminDb, "courses/math"), {
+    name: "Math", code: "MTH", description: "", gradeLevel: "Grade 5",
+    active: true, createdAt: new Date(), updatedAt: new Date()
+  });
+  await setDoc(doc(adminDb, "courses/science"), {
+    name: "Science", code: "SCI", description: "", gradeLevel: "Grade 5",
+    active: false, createdAt: new Date(), updatedAt: new Date()
+  });
+  await setDoc(doc(adminDb, "school_classes/Grade 5"), {
+    className: "Grade 5", sections: ["A"], active: true,
+    createdAt: new Date(), updatedAt: new Date()
+  });
+  await setDoc(doc(adminDb, "course_assignments/math_Grade 5_A"), {
+    teacherId: "teacher1", courseId: "math", class: "Grade 5",
+    section: "A", active: true, createdAt: new Date()
+  });
+  await testEnv.withSecurityRulesDisabled(async context => {
+    const db = context.firestore();
+    await setDoc(doc(db, "students/student1"), validStudentPayload({
+      class: "Grade 5", section: "A"
+    }));
+    await setDoc(doc(db, "students/student2"), validStudentPayload({
+      fullName: "Student Two", rollNumber: "002",
+      class: "Grade 5", section: "A"
+    }));
+    await setDoc(doc(db, "students/student3"), validStudentPayload({
+      fullName: "Student Three", rollNumber: "003",
+      class: "Grade 5", section: "B"
+    }));
+  });
+
+  const enrollment = (studentId, courseId, section = "A") => ({
+    studentId, courseId, class: "Grade 5", section, active: true,
+    createdAt: new Date(), studentName: studentId, rollNumber: studentId
+  });
+
+  // Course must remain active at the moment of enrollment.
+  await assertFails(setDoc(
+    doc(adminDb, "enrollments/student1_science"),
+    enrollment("student1", "science")
+  ));
+
+  // A registered section is not enough when its class has been deactivated.
+  await updateDoc(doc(adminDb, "school_classes/Grade 5"), { active: false });
+  await assertFails(setDoc(
+    doc(adminDb, "enrollments/student1_math"),
+    enrollment("student1", "math")
+  ));
+  await updateDoc(doc(adminDb, "school_classes/Grade 5"), { active: true });
+
+  // A student profile whose section is no longer registered cannot be enrolled.
+  await assertFails(setDoc(
+    doc(adminDb, "enrollments/student3_math"),
+    enrollment("student3", "math", "B")
+  ));
+
+  // Valid records still pass after restoring the class and using its active section.
+  await assertSucceeds(setDoc(
+    doc(adminDb, "enrollments/student2_math"),
+    enrollment("student2", "math")
+  ));
+});
+
 test("class timetable and weekday lock are admin-only with validated period fields", async () => {
   await seedAdmin();
   await seedUser("teacher1", "teacher");
