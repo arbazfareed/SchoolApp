@@ -140,6 +140,7 @@ class _TeacherAssignmentOverviewSectionState
                         ),
                       ),
                     ],
+                      ),
                     ),
                   ),
                   const SizedBox(height: 8),
