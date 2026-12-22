@@ -166,8 +166,23 @@ class CourseRepository {
       _enrollments.where('studentId', isEqualTo: studentId).where('active', isEqualTo: true).snapshots().asyncMap((s) async {
         final list = <Map<String, dynamic>>[];
         for (final e in s.docs) {
-          final c = await _courses.doc(e.data()['courseId'] as String).get();
-          if (c.exists) list.add({...e.data(), 'course': c.data(), 'courseId': c.id});
+          final enrollment = e.data();
+          final courseId = enrollment['courseId'] as String;
+          try {
+            // A successful course read is the server-enforced visibility check:
+            // Firestore rules verify the enrollment, course, class/section,
+            // canonical assignment and assigned teacher are all still active.
+            final course = await _courses.doc(courseId).get();
+            if (course.exists) {
+              list.add({...enrollment, 'course': course.data(), 'courseId': course.id});
+            }
+          } on FirebaseException catch (error) {
+            // A stale enrollment may remain active until background
+            // reconciliation runs. Hide that course instead of failing the
+            // entire student course stream when its placement is denied.
+            if (error.code == 'permission-denied') continue;
+            rethrow;
+          }
         }
         return list;
       });

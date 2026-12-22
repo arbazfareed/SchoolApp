@@ -54,6 +54,13 @@ service cloud.firestore {
       return isStudent() && exists(linkPath)
         && get(linkPath).data.studentId == studentId;
     }
+    function linkedStudentBelongsToClass(classId) {
+      let linkPath = /databases/$(database)/documents/student_auth_links/$(request.auth.uid);
+      let studentId = get(linkPath).data.studentId;
+      let studentPath = /databases/$(database)/documents/students/$(studentId);
+      return isStudent() && exists(linkPath) && exists(studentPath)
+        && get(studentPath).data.class == classId;
+    }
     function validStudent(data) {
       return data.keys().hasOnly(['fullName', 'email', 'rollNumber', 'class', 'section', 'attendancePercent', 'additionalData', 'createdAt', 'lastUpdated'])
         && data.keys().hasAll(['fullName', 'email', 'rollNumber', 'class', 'section', 'attendancePercent', 'createdAt'])
@@ -148,10 +155,26 @@ service cloud.firestore {
       let linkPath = /databases/$(database)/documents/student_auth_links/$(request.auth.uid);
       let studentId = get(linkPath).data.studentId;
       let enrollmentPath = /databases/$(database)/documents/enrollments/$(studentId + '_' + courseId);
+      let coursePath = /databases/$(database)/documents/courses/$(courseId);
+      let enrollment = get(enrollmentPath);
+      let classPath = /databases/$(database)/documents/school_classes/$(enrollment.data.class);
+      let schoolClass = get(classPath);
+      let assignmentPath = /databases/$(database)/documents/course_assignments/$(courseId + '_' + enrollment.data.class + '_' + enrollment.data.section);
+      let assignment = get(assignmentPath);
       return isStudent() && exists(linkPath) && exists(enrollmentPath)
-        && get(enrollmentPath).data.studentId == studentId
-        && get(enrollmentPath).data.courseId == courseId
-        && get(enrollmentPath).data.active == true;
+        && enrollment.data.studentId == studentId
+        && enrollment.data.courseId == courseId
+        && enrollment.data.active == true
+        && exists(coursePath) && get(coursePath).data.active == true
+        && get(coursePath).data.gradeLevel == enrollment.data.class
+        && exists(classPath) && schoolClass.data.active == true
+        && schoolClass.data.sections is list
+        && enrollment.data.section in schoolClass.data.sections
+        && exists(assignmentPath) && assignment.data.active == true
+        && assignment.data.courseId == courseId
+        && assignment.data.class == enrollment.data.class
+        && assignment.data.section == enrollment.data.section
+        && activeTeacherProfile(assignment.data.teacherId);
     }
     match /courses/{courseId} { allow read: if isAdmin() || studentHasActiveCourseEnrollment(courseId); allow create: if isAdmin() && validCourse(request.resource.data); allow update: if isAdmin() && validCourse(request.resource.data) && request.resource.data.createdAt == resource.data.createdAt; allow delete: if isAdmin(); }
     match /enrollments/{enrollmentId} {
@@ -177,7 +200,8 @@ service cloud.firestore {
         && data.active is bool && data.createdAt is timestamp && data.updatedAt is timestamp;
     }
     match /school_classes/{classId} {
-      allow read: if isAdmin();
+      allow get: if isAdmin() || linkedStudentBelongsToClass(classId);
+      allow list: if isAdmin();
       allow create: if isAdmin() && validClassRegistry(request.resource.data) && classId == request.resource.data.className;
       allow update: if isAdmin() && validClassRegistry(request.resource.data) && request.resource.data.className == resource.data.className && request.resource.data.createdAt == resource.data.createdAt;
       allow delete: if isAdmin();

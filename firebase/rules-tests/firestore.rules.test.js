@@ -992,6 +992,89 @@ test("admins can safely reassign and deactivate teacher assignments and enrollme
   await assertSucceeds(updateDoc(assignmentRef, { active: false }));
 });
 
+test("student course reads require an active course, assignment and teacher", async () => {
+  await seedAdmin();
+  await seedUser("visibilityStudent", "student");
+  await seedUser("visibilityTeacher", "teacher");
+  const now = new Date("2026-12-22T08:00:00.000Z");
+
+  await testEnv.withSecurityRulesDisabled(async context => {
+    const db = context.firestore();
+    await setDoc(doc(db, "students/visibility-record"), validStudentPayload({
+      class: "Grade 5", section: "A"
+    }));
+    await setDoc(doc(db, "student_auth_links/visibilityStudent"), {
+      studentId: "visibility-record", linkedAt: now, linkedBy: "admin"
+    });
+  });
+
+  const adminDb = testEnv.authenticatedContext("admin").firestore();
+  const studentDb = testEnv.authenticatedContext("visibilityStudent").firestore();
+  const courseRef = doc(adminDb, "courses/visibility-course");
+  const assignmentRef = doc(adminDb, "course_assignments/visibility-course_Grade 5_A");
+  await assertSucceeds(setDoc(courseRef, {
+    name: "Science", code: "SCI", description: "", gradeLevel: "Grade 5",
+    active: true, createdAt: now, updatedAt: now
+  }));
+  await assertSucceeds(setDoc(doc(adminDb, "school_classes/Grade 5"), {
+    className: "Grade 5", sections: ["A"], active: true,
+    createdAt: now, updatedAt: now
+  }));
+  await assertSucceeds(setDoc(assignmentRef, {
+    teacherId: "visibilityTeacher", courseId: "visibility-course",
+    class: "Grade 5", section: "A", active: true, createdAt: now
+  }));
+  await assertSucceeds(setDoc(doc(adminDb,
+    "enrollments/visibility-record_visibility-course"), {
+      studentId: "visibility-record", courseId: "visibility-course",
+      class: "Grade 5", section: "A", active: true, createdAt: now,
+      studentName: "Visibility Student", rollNumber: "005"
+    }));
+
+  await assertSucceeds(getDoc(doc(studentDb, "courses/visibility-course")));
+
+  // A still-active enrollment must not expose a course after its assignment closes.
+  await testEnv.withSecurityRulesDisabled(async context => {
+    await updateDoc(doc(context.firestore(),
+      "course_assignments/visibility-course_Grade 5_A"), { active: false });
+  });
+  await assertFails(getDoc(doc(studentDb, "courses/visibility-course")));
+
+  // Restoring the assignment is insufficient when the assigned teacher is disabled.
+  await testEnv.withSecurityRulesDisabled(async context => {
+    const db = context.firestore();
+    await updateDoc(doc(db, "course_assignments/visibility-course_Grade 5_A"), {
+      active: true
+    });
+    await updateDoc(doc(db, "users/visibilityTeacher"), {
+      accountDisabled: true
+    });
+  });
+  await assertFails(getDoc(doc(studentDb, "courses/visibility-course")));
+
+  // A removed or inactive class section independently removes student access.
+  await testEnv.withSecurityRulesDisabled(async context => {
+    const db = context.firestore();
+    await updateDoc(doc(db, "users/visibilityTeacher"), { accountDisabled: false });
+    await updateDoc(doc(db, "school_classes/Grade 5"), {
+      active: false, updatedAt: new Date("2026-12-22T08:08:00.000Z")
+    });
+  });
+  await assertFails(getDoc(doc(studentDb, "courses/visibility-course")));
+
+  // Course deactivation independently removes student course access.
+  await testEnv.withSecurityRulesDisabled(async context => {
+    const db = context.firestore();
+    await updateDoc(doc(db, "school_classes/Grade 5"), {
+      active: true, updatedAt: new Date("2026-12-22T08:09:00.000Z")
+    });
+    await updateDoc(doc(db, "courses/visibility-course"), {
+      active: false, updatedAt: new Date("2026-12-22T08:10:00.000Z")
+    });
+  });
+  await assertFails(getDoc(doc(studentDb, "courses/visibility-course")));
+});
+
 test("assignment documents must use canonical course-class-section IDs", async()=>{await seedAdmin();await seedUser("teacher1","teacher");const db=testEnv.authenticatedContext("admin").firestore();await setDoc(doc(db,"courses/c1"),{name:"Math",code:"MTH",description:"",gradeLevel:"9",active:true,createdAt:new Date(),updatedAt:new Date()});await setDoc(doc(db,"school_classes/9"),{className:"9",sections:["A"],active:true,createdAt:new Date(),updatedAt:new Date()});const a={teacherId:"teacher1",courseId:"c1",class:"9",section:"A",active:true,createdAt:new Date()};await assertSucceeds(setDoc(doc(db,"course_assignments/c1_9_A"),a));await assertFails(setDoc(doc(db,"course_assignments/teacher1_c1_9_A"),a));await assertFails(setDoc(doc(db,"course_assignments/c1_9_B"),{...a,section:"B"}));});
 test("class registry is admin-only and schema checked", async()=>{await seedAdmin();const admin=testEnv.authenticatedContext("admin").firestore();const user=testEnv.authenticatedContext("student1").firestore();const c={className:"Grade 9",sections:["A","B"],active:true,createdAt:new Date(),updatedAt:new Date()};await assertSucceeds(setDoc(doc(admin,"school_classes/Grade 9"),c));await assertFails(setDoc(doc(admin,"school_classes/wrong-id"),c));await assertFails(setDoc(doc(admin,"school_classes/bad"),{...c,extra:true}));await assertFails(getDoc(doc(user,"school_classes/Grade 9")));});
 
