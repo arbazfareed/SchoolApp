@@ -1052,9 +1052,23 @@ test("student course reads require an active course, assignment and teacher", as
   });
   await assertFails(getDoc(doc(studentDb, "courses/visibility-course")));
 
+  // A removed or inactive class section independently removes student access.
+  await testEnv.withSecurityRulesDisabled(async context => {
+    const db = context.firestore();
+    await updateDoc(doc(db, "users/visibilityTeacher"), { accountDisabled: false });
+    await updateDoc(doc(db, "school_classes/Grade 5"), {
+      active: false, updatedAt: new Date("2026-12-22T08:08:00.000Z")
+    });
+  });
+  await assertFails(getDoc(doc(studentDb, "courses/visibility-course")));
+
   // Course deactivation independently removes student course access.
   await testEnv.withSecurityRulesDisabled(async context => {
-    await updateDoc(doc(context.firestore(), "courses/visibility-course"), {
+    const db = context.firestore();
+    await updateDoc(doc(db, "school_classes/Grade 5"), {
+      active: true, updatedAt: new Date("2026-12-22T08:09:00.000Z")
+    });
+    await updateDoc(doc(db, "courses/visibility-course"), {
       active: false, updatedAt: new Date("2026-12-22T08:10:00.000Z")
     });
   });
