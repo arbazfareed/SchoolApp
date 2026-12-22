@@ -1734,7 +1734,7 @@ test("inactive courses reject direct assignment and enrollment creation or react
   await assertSucceeds(setDoc(lockRef, {
     courseId: "course-inactive-guard",
     createdAt: now,
-    expiresAt: new Date("2026-12-22T08:10:00.000Z")
+    expiresAt: new Date(Date.now() + 5 * 60 * 1000)
   }));
   await assertSucceeds(updateDoc(doc(adminDb, "courses/course-inactive-guard"), {
     active: false, updatedAt: new Date("2026-12-22T08:05:00.000Z")
@@ -1790,7 +1790,7 @@ test("course deactivation lock blocks concurrent active assignment and enrollmen
   await assertSucceeds(setDoc(lockRef, {
     courseId: "course-race",
     createdAt: now,
-    expiresAt: new Date("2026-12-22T09:05:00.000Z")
+    expiresAt: new Date(Date.now() + 5 * 60 * 1000)
   }));
 
   // Existing assignment is not reactivated and a new enrollment cannot be
