@@ -295,13 +295,8 @@ service cloud.firestore {
       allow delete: if isAdmin();
     }
     function validAttendanceDateKey(dateKey) {
-      // The regular expression makes the split components safe to parse.
-      let parts = dateKey.split('-');
-      let year = int(parts[0]);
-      let month = int(parts[1]);
-      let day = int(parts[2]);
-      let leapYear = year % 400 == 0 || (year % 4 == 0 && year % 100 != 0);
-      return dateKey.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}
+      // Validate the actual Gregorian calendar date, not only its string shape.
+      return dateKey.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}      return data.keys().hasOnly(['studentId','courseId','class','section','dateKey','status','markedBy','createdAt','updatedAt','note'])
         && data.keys().hasAll(['studentId','courseId','class','section','dateKey','status','markedBy','createdAt','updatedAt'])
         && data.studentId is string && data.studentId.size()>0 && data.studentId.size()<=128
         && data.courseId is string && data.courseId.size()>0 && data.courseId.size()<=128
@@ -471,12 +466,22 @@ service cloud.firestore {
   }
 }
 )
-        && parts.size() == 3
-        && month >= 1 && month <= 12
-        && day >= 1
-        && ((month in [1, 3, 5, 7, 8, 10, 12] && day <= 31)
-          || (month in [4, 6, 9, 11] && day <= 30)
-          || (month == 2 && day <= (leapYear ? 29 : 28)));
+        && int(dateKey.split('-')[1]) >= 1
+        && int(dateKey.split('-')[1]) <= 12
+        && int(dateKey.split('-')[2]) >= 1
+        && (
+          (int(dateKey.split('-')[1]) in [1, 3, 5, 7, 8, 10, 12]
+            && int(dateKey.split('-')[2]) <= 31)
+          || (int(dateKey.split('-')[1]) in [4, 6, 9, 11]
+            && int(dateKey.split('-')[2]) <= 30)
+          || (int(dateKey.split('-')[1]) == 2
+            && int(dateKey.split('-')[2]) <= (
+              (int(dateKey.split('-')[0]) % 400 == 0
+                || (int(dateKey.split('-')[0]) % 4 == 0
+                  && int(dateKey.split('-')[0]) % 100 != 0))
+                ? 29 : 28
+            ))
+        );
     }
     function validAttendance(data) {
       return data.keys().hasOnly(['studentId','courseId','class','section','dateKey','status','markedBy','createdAt','updatedAt','note'])
