@@ -3,6 +3,7 @@ import 'package:school_system/presentation/widgets/Admin/Common/admin_bottom_nav
 import 'package:school_system/routes/app_routes.dart';
 import '../../../../../data/utils/csv_exporter.dart';
 import '../../../../../data/utils/csv_encoder.dart';
+import '../../../../../data/utils/attendance_daily_summary_csv.dart';
 import '../../../../../data/models/attendance_record.dart';
 import '../../../../../data/models/attendance_report_summary.dart';
 import '../../../../../data/models/attendance_report_range.dart';
@@ -164,6 +165,22 @@ class _AttendanceReportScreenState extends State<AttendanceReportScreen> {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(content: Text('Could not export CSV: $error')),
+      );
+    }
+  }
+
+  Future<void> _shareDailySummaryCsv() async {
+    try {
+      await shareCsvFile(
+        csv: encodeDailyAttendanceSummaryCsv(_records),
+        fileName:
+            'attendance_daily_summary_${AttendanceRecord.dateKeyFor(_start)}_${AttendanceRecord.dateKeyFor(_end)}.csv',
+        subject: 'Daily attendance summary',
+      );
+    } catch (error) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Could not export daily summary: $error')),
       );
     }
   }
@@ -431,6 +448,18 @@ class _AttendanceReportScreenState extends State<AttendanceReportScreen> {
                     tooltip: 'Share CSV',
                     icon: const Icon(Icons.share),
                     onPressed: _shareCsv,
+                  ),
+                ),
+              if (_records.isNotEmpty)
+                ListTile(
+                  title: const Text('Export daily summary'),
+                  subtitle: const Text(
+                    'Share date-wise totals and attendance rates as CSV',
+                  ),
+                  trailing: IconButton(
+                    tooltip: 'Share daily summary CSV',
+                    icon: const Icon(Icons.file_download_outlined),
+                    onPressed: _shareDailySummaryCsv,
                   ),
                 ),
               if (_records.isNotEmpty) ...[
