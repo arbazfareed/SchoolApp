@@ -437,7 +437,27 @@ class _AdminEnrollmentAssignmentScreenState extends State<AdminEnrollmentAssignm
                                   teacherData?['name'] ??
                                   teacherData?['email'] ??
                                   teacherId).toString();
-                              return Text('Teacher: $teacherName • ${data['class']} / Section ${data['section']}');
+                              final teacherUnavailable = teacherSnapshot.hasError ||
+                                  !teacherSnapshot.hasData ||
+                                  !teacherSnapshot.data!.exists ||
+                                  teacherData?['role'] != 'teacher' ||
+                                  teacherData?['accountDisabled'] == true;
+                              return Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Text('Teacher: $teacherName • ${data['class']} / Section ${data['section']}'),
+                                  if (teacherUnavailable)
+                                    Text(
+                                      teacherSnapshot.hasError
+                                          ? 'Teacher status could not be verified. Check connection or access.'
+                                          : 'Teacher unavailable or disabled — reassign this class before relying on this assignment.',
+                                      style: TextStyle(
+                                        color: Theme.of(context).colorScheme.error,
+                                        fontWeight: FontWeight.w600,
+                                      ),
+                                    ),
+                                ],
+                              );
                             },
                           ),
                           trailing: PopupMenuButton<String>(
