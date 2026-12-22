@@ -1,6 +1,7 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
 import '../models/course_model.dart';
 import '../policies/course_deactivation_policy.dart';
+import '../policies/student_enrollment_visibility_policy.dart';
 
 class CourseRepository {
   CourseRepository({FirebaseFirestore? firestore}) : _db = firestore ?? FirebaseFirestore.instance;
@@ -226,7 +227,10 @@ class CourseRepository {
         final list = <Map<String, dynamic>>[];
         for (final e in s.docs) {
           final enrollment = e.data();
-          final courseId = enrollment['courseId'] as String;
+          final courseId = StudentEnrollmentVisibilityPolicy.courseIdFromEnrollment(enrollment);
+          // Legacy or malformed records must not crash the complete student
+          // course stream or hide otherwise valid enrollments.
+          if (courseId == null) continue;
           try {
             // A successful course read is the server-enforced visibility check:
             // Firestore rules verify the enrollment, course, class/section,
