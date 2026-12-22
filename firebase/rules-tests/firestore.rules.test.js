@@ -1727,9 +1727,19 @@ test("inactive courses reject direct assignment and enrollment creation or react
   // Simulate an administrator deactivating a course while clients may still
   // attempt direct Firestore writes. The security rules, not just the UI,
   // must reject new active records and reactivation.
+  const lockRef = doc(adminDb, "course_deactivation_locks/course-inactive-guard");
+  await assertFails(updateDoc(doc(adminDb, "courses/course-inactive-guard"), {
+    active: false, updatedAt: new Date("2026-12-22T08:05:00.000Z")
+  }));
+  await assertSucceeds(setDoc(lockRef, {
+    courseId: "course-inactive-guard",
+    createdAt: now,
+    expiresAt: new Date("2026-12-22T08:10:00.000Z")
+  }));
   await assertSucceeds(updateDoc(doc(adminDb, "courses/course-inactive-guard"), {
     active: false, updatedAt: new Date("2026-12-22T08:05:00.000Z")
   }));
+  await assertSucceeds(deleteDoc(lockRef));
 
   await assertFails(setDoc(doc(adminDb,
     "course_assignments/course-inactive-guard_Grade 5_B"), {
@@ -1749,4 +1759,56 @@ test("inactive courses reject direct assignment and enrollment creation or react
   // Closing existing records remains possible while the course is inactive.
   await assertSucceeds(updateDoc(assignmentA, { active: false }));
   await assertSucceeds(updateDoc(enrollmentA, { active: false }));
+});
+
+
+test("course deactivation lock blocks concurrent active assignment and enrollment writes", async () => {
+  await seedAdmin();
+  await seedUser("courseRaceTeacher", "teacher");
+  await testEnv.withSecurityRulesDisabled(async context => {
+    await setDoc(doc(context.firestore(), "students/course-race-student"),
+      validStudentPayload({ class: "Grade 6", section: "A" }));
+  });
+  const adminDb = testEnv.authenticatedContext("admin", {
+    email: "admin@example.com"
+  }).firestore();
+  const now = new Date("2026-12-22T09:00:00.000Z");
+  await assertSucceeds(setDoc(doc(adminDb, "courses/course-race"), {
+    name: "English", code: "ENG6", description: "", gradeLevel: "Grade 6",
+    active: true, createdAt: now, updatedAt: now
+  }));
+  await assertSucceeds(setDoc(doc(adminDb, "school_classes/Grade 6"), {
+    className: "Grade 6", sections: ["A"], active: true,
+    createdAt: now, updatedAt: now
+  }));
+  await assertSucceeds(setDoc(doc(adminDb, "course_assignments/course-race_Grade 6_A"), {
+    teacherId: "courseRaceTeacher", courseId: "course-race",
+    class: "Grade 6", section: "A", active: true, createdAt: now
+  }));
+
+  const lockRef = doc(adminDb, "course_deactivation_locks/course-race");
+  await assertSucceeds(setDoc(lockRef, {
+    courseId: "course-race",
+    createdAt: now,
+    expiresAt: new Date("2026-12-22T09:05:00.000Z")
+  }));
+
+  // Existing assignment is not reactivated and a new enrollment cannot be
+  // created while deactivation is checking dependencies.
+  await assertFails(setDoc(doc(adminDb, "enrollments/course-race-student_course-race"), {
+    studentId: "course-race-student", courseId: "course-race",
+    class: "Grade 6", section: "A", active: true, createdAt: now,
+    studentName: "Course Race Student", rollNumber: "006"
+  }));
+  await assertFails(updateDoc(doc(adminDb, "course_assignments/course-race_Grade 6_A"), {
+    active: true
+  }));
+
+  // Once the lock is released, normal enrollment creation is available again.
+  await assertSucceeds(deleteDoc(lockRef));
+  await assertSucceeds(setDoc(doc(adminDb, "enrollments/course-race-student_course-race"), {
+    studentId: "course-race-student", courseId: "course-race",
+    class: "Grade 6", section: "A", active: true, createdAt: now,
+    studentName: "Course Race Student", rollNumber: "006"
+  }));
 });
