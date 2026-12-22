@@ -170,6 +170,45 @@ class AttendanceRepository {
     return _parseRecords(snapshot.docs);
   }
 
+  /// Loads all sections for one class in a bounded date range. The existing
+  /// class/dateKey composite index supports this query; an optional course
+  /// filter is applied to the bounded result set to avoid another index.
+  Future<AttendanceRangeQueryResult> classRangeForClassWithDiagnostics({
+    required String className,
+    required DateTime start,
+    required DateTime end,
+    String? courseId,
+  }) async {
+    final normalizedClass = className.trim();
+    if (normalizedClass.isEmpty) {
+      throw ArgumentError('Class is required.');
+    }
+    final startKey = AttendanceRecord.dateKeyFor(start);
+    final endKey = AttendanceRecord.dateKeyFor(end);
+    if (startKey.compareTo(endKey) > 0) {
+      throw ArgumentError('Start date cannot be after end date.');
+    }
+    final snapshot = await _records
+        .where('class', isEqualTo: normalizedClass)
+        .where('dateKey', isGreaterThanOrEqualTo: startKey)
+        .where('dateKey', isLessThanOrEqualTo: endKey)
+        .orderBy('dateKey')
+        .get();
+    final result = AttendanceRangeQueryResult.fromDocumentData(
+      snapshot.docs.map((document) => MapEntry(document.id, document.data())),
+    );
+    final normalizedCourse = courseId?.trim();
+    final filtered = normalizedCourse == null || normalizedCourse.isEmpty
+        ? result.records
+        : result.records
+            .where((record) => record.courseId == normalizedCourse)
+            .toList(growable: false);
+    return AttendanceRangeQueryResult(
+      records: filtered,
+      skippedInvalidRecords: result.skippedInvalidRecords,
+    );
+  }
+
   /// Loads a class/section report and exposes malformed documents skipped
   /// during parsing so the admin report can disclose incomplete source data.
   Future<AttendanceRangeQueryResult> classRangeWithDiagnostics({

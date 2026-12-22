@@ -9,6 +9,7 @@ import '../../../../../data/models/attendance_report_summary.dart';
 import '../../../../../data/models/attendance_report_range.dart';
 import '../../../../../data/models/attendance_daily_report.dart';
 import '../../../../../data/models/attendance_student_report.dart';
+import '../../../../../data/models/attendance_section_report.dart';
 import '../../../../../data/repositories/attendance_repository.dart';
 import '../../../../../data/repositories/class_registry_repository.dart';
 import '../../../../../data/repositories/student_repository.dart';
@@ -88,13 +89,20 @@ class _AttendanceReportScreenState extends State<AttendanceReportScreen> {
       _hasGeneratedReport = false;
     });
     try {
-      final result = await _repo.classRangeWithDiagnostics(
-        className: className,
-        section: section,
-        start: start,
-        end: end,
-        courseId: courseId,
-      );
+      final result = section == '*'
+          ? await _repo.classRangeForClassWithDiagnostics(
+              className: className,
+              start: start,
+              end: end,
+              courseId: courseId,
+            )
+          : await _repo.classRangeWithDiagnostics(
+              className: className,
+              section: section,
+              start: start,
+              end: end,
+              courseId: courseId,
+            );
       Map<String, String> studentNames = const {};
       var namesUnavailable = false;
       try {
@@ -119,7 +127,7 @@ class _AttendanceReportScreenState extends State<AttendanceReportScreen> {
           _skippedInvalidRecords = result.skippedInvalidRecords;
           _hasGeneratedReport = true;
           _reportScope =
-              '$className / $section${courseId == null ? '' : ' / $courseId'} • ${AttendanceRecord.dateKeyFor(start)} — ${AttendanceRecord.dateKeyFor(end)}';
+              '$className / ${section == '*' ? 'All sections' : section}${courseId == null ? '' : ' / $courseId'} • ${AttendanceRecord.dateKeyFor(start)} — ${AttendanceRecord.dateKeyFor(end)}';
         });
       }
     } catch (error) {
@@ -250,9 +258,11 @@ class _AttendanceReportScreenState extends State<AttendanceReportScreen> {
           final sections = validClass == null
               ? <String>[]
               : (classes[validClass] ?? <String>[]);
-          final validSection = sections.contains(_selectedSection)
-              ? _selectedSection
-              : null;
+          final validSection = _selectedSection == '*'
+              ? '*'
+              : sections.contains(_selectedSection)
+                  ? _selectedSection
+                  : null;
 
           // If the registry removes the selected class or section while this
           // screen is open, invalidate any report for that stale selection.
@@ -310,12 +320,16 @@ class _AttendanceReportScreenState extends State<AttendanceReportScreen> {
                   labelText: 'Section',
                   border: OutlineInputBorder(),
                 ),
-                items: sections
-                    .map((section) => DropdownMenuItem(
-                          value: section,
-                          child: Text(section),
-                        ))
-                    .toList(),
+                items: [
+                  const DropdownMenuItem<String>(
+                    value: '*',
+                    child: Text('All sections'),
+                  ),
+                  ...sections.map((section) => DropdownMenuItem(
+                        value: section,
+                        child: Text(section),
+                      )),
+                ],
                 onChanged: validClass == null || sections.isEmpty
                     ? null
                     : (value) {
@@ -462,6 +476,31 @@ class _AttendanceReportScreenState extends State<AttendanceReportScreen> {
                     onPressed: _shareDailySummaryCsv,
                   ),
                 ),
+              if (_records.isNotEmpty && validSection == '*') ...[
+                const Padding(
+                  padding: EdgeInsets.only(top: 12, bottom: 4),
+                  child: Text('Section breakdown'),
+                ),
+                ...AttendanceSectionReport.groupBySection(_records).map((sectionReport) {
+                  final sectionSummary = sectionReport.summary;
+                  return Card(
+                    child: ListTile(
+                      title: Text('Section ${sectionReport.section}'),
+                      subtitle: Text(
+                        'Present ${sectionSummary.present} • Late ${sectionSummary.late} • '
+                        'Absent ${sectionSummary.absent} • Excused ${sectionSummary.excused} • '
+                        '${sectionSummary.eligible} eligible',
+                      ),
+                      trailing: Text(
+                        sectionSummary.percentage == null
+                            ? 'N/A'
+                            : '${sectionSummary.percentage!.toStringAsFixed(1)}%',
+                        style: Theme.of(context).textTheme.titleMedium,
+                      ),
+                    ),
+                  );
+                }),
+              ],
               if (_records.isNotEmpty) ...[
                 const Padding(
                   padding: EdgeInsets.only(top: 12, bottom: 4),
