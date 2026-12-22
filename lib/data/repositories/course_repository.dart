@@ -58,10 +58,43 @@ class CourseRepository {
   Future<void> setCourseActive(String id, bool active) async {
     final courseRef = _courses.doc(id);
 
-    // cloud_firestore 5.x transactions can read document references, not
-    // collection queries. Read the dependent records before opening the
-    // transaction, then update the course document transactionally.
-    if (!active) {
+    if (active) {
+      await _db.runTransaction((tx) async {
+        final course = await tx.get(courseRef);
+        if (!course.exists) throw StateError('Course not found.');
+        tx.update(courseRef, {'active': true, 'updatedAt': Timestamp.now()});
+      });
+      return;
+    }
+
+    // A short-lived lock closes the query/commit race: assignment and
+    // enrollment transactions read this same lock document, and Firestore
+    // Rules reject direct active writes while it exists.
+    final lockRef = _db.collection('course_deactivation_locks').doc(id);
+    final lockCreatedAt = Timestamp.now();
+    final lockExpiresAt = Timestamp.fromDate(
+      DateTime.now().add(const Duration(minutes: 5)),
+    );
+
+    await _db.runTransaction((tx) async {
+      final course = await tx.get(courseRef);
+      final existingLock = await tx.get(lockRef);
+      if (!course.exists) throw StateError('Course not found.');
+      final expiresAt = existingLock.data()?['expiresAt'];
+      if (existingLock.exists && expiresAt is Timestamp &&
+          expiresAt.compareTo(Timestamp.now()) > 0) {
+        throw StateError('Course deactivation is already in progress. Try again shortly.');
+      }
+      tx.set(lockRef, {
+        'courseId': id,
+        'createdAt': lockCreatedAt,
+        'expiresAt': lockExpiresAt,
+      });
+    });
+
+    try {
+      // Queries must stay outside the transaction because cloud_firestore
+      // 5.x does not support transactional collection queries.
       final assignments = await _assignments
           .where('courseId', isEqualTo: id)
           .where('active', isEqualTo: true)
@@ -75,18 +108,36 @@ class CourseRepository {
         activeEnrollmentCount: enrollments.docs.length,
       );
       if (blockedReason != null) throw StateError(blockedReason);
-    }
 
-    await _db.runTransaction((tx) async {
-      final course = await tx.get(courseRef);
-      if (!course.exists) {
-        throw StateError('Course not found.');
-      }
-      tx.update(courseRef, {
-        'active': active,
-        'updatedAt': Timestamp.now(),
+      await _db.runTransaction((tx) async {
+        final course = await tx.get(courseRef);
+        final lock = await tx.get(lockRef);
+        if (!course.exists) throw StateError('Course not found.');
+        if (!lock.exists || lock.data()?['createdAt'] != lockCreatedAt) {
+          throw StateError('Course deactivation lock expired. Refresh and try again.');
+        }
+        tx.update(courseRef, {
+          'active': false,
+          'updatedAt': Timestamp.now(),
+        });
+        tx.delete(lockRef);
       });
-    });
+    } catch (_) {
+      // Best-effort cleanup only removes the lock created by this operation;
+      // it never clears a newer operation's lock.
+      try {
+        await _db.runTransaction((tx) async {
+          final lock = await tx.get(lockRef);
+          if (lock.exists && lock.data()?['createdAt'] == lockCreatedAt) {
+            tx.delete(lockRef);
+          }
+        });
+      } catch (_) {
+        // The five-minute expiry lets later operations recover from a
+        // process termination or a failed cleanup.
+      }
+      rethrow;
+    }
   }
 
   /// Enroll only when the student, course, class, section and assigned
@@ -104,6 +155,14 @@ class CourseRepository {
     await _db.runTransaction((tx) async {
       final student = await tx.get(studentRef);
       final course = await tx.get(courseRef);
+      final deactivationLock = await tx.get(
+        _db.collection('course_deactivation_locks').doc(courseId),
+      );
+      final lockExpiry = deactivationLock.data()?['expiresAt'];
+      if (deactivationLock.exists && lockExpiry is Timestamp &&
+          lockExpiry.compareTo(Timestamp.now()) > 0) {
+        throw StateError('Course deactivation is in progress. Refresh and try again.');
+      }
       final schoolClass = await tx.get(classRef);
       final assignment = await tx.get(assignmentRef);
       final existing = await tx.get(enrollmentRef);
@@ -200,6 +259,14 @@ class CourseRepository {
     await _db.runTransaction((tx) async {
       final old = await tx.get(ref);
       final course = await tx.get(_courses.doc(courseId.trim()));
+      final deactivationLock = await tx.get(
+        _db.collection('course_deactivation_locks').doc(courseId.trim()),
+      );
+      final lockExpiry = deactivationLock.data()?['expiresAt'];
+      if (deactivationLock.exists && lockExpiry is Timestamp &&
+          lockExpiry.compareTo(Timestamp.now()) > 0) {
+        throw StateError('Course deactivation is in progress. Refresh and try again.');
+      }
       final schoolClass = await tx.get(_db.collection('school_classes').doc(cls));
       final teacherProfile = await tx.get(_db.collection('users').doc(teacher));
       if (!course.exists || course.data()?['active'] != true ||

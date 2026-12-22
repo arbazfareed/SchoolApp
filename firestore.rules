@@ -125,12 +125,19 @@ service cloud.firestore {
       return teacher.data.role == 'teacher'
         && teacher.data.get('accountDisabled', false) == false;
     }
+    function courseDeactivationInProgress(courseId) {
+      let lockPath = /databases/$(database)/documents/course_deactivation_locks/$(courseId);
+      return exists(lockPath)
+        && get(lockPath).data.expiresAt is timestamp
+        && get(lockPath).data.expiresAt > request.time;
+    }
     function validAssignmentConfiguration(data) {
       let coursePath = /databases/$(database)/documents/courses/$(data.courseId);
       let classPath = /databases/$(database)/documents/school_classes/$(data.class);
       let course = get(coursePath);
       let schoolClass = get(classPath);
       return course.data.active == true
+        && !courseDeactivationInProgress(data.courseId)
         && course.data.gradeLevel == data.class
         && schoolClass.data.active == true
         && schoolClass.data.sections is list
@@ -176,7 +183,19 @@ service cloud.firestore {
         && assignment.data.section == enrollment.data.section
         && activeTeacherProfile(assignment.data.teacherId);
     }
-    match /courses/{courseId} { allow read: if isAdmin() || studentHasActiveCourseEnrollment(courseId); allow create: if isAdmin() && validCourse(request.resource.data); allow update: if isAdmin() && validCourse(request.resource.data) && request.resource.data.createdAt == resource.data.createdAt; allow delete: if isAdmin(); }
+    match /courses/{courseId} {
+      allow read: if isAdmin() || studentHasActiveCourseEnrollment(courseId);
+      allow create: if isAdmin() && validCourse(request.resource.data);
+      allow update: if isAdmin() && validCourse(request.resource.data)
+        && request.resource.data.createdAt == resource.data.createdAt
+        && (request.resource.data.active == resource.data.active
+          || (request.resource.data.active == false
+            && courseDeactivationInProgress(courseId)));
+      allow delete: if isAdmin();
+    }
+    match /course_deactivation_locks/{courseId} {
+      allow read, write: if isAdmin();
+    }
     match /enrollments/{enrollmentId} {
       allow read: if isAdmin() || linkedStudentOwnsAttendance(resource.data.studentId) || (resource.data.active == true && isActiveTeacher() && attendanceAssignment(resource.data.courseId, resource.data.class, resource.data.section));
       allow create: if isAdmin() && validEnrollment(request.resource.data)
