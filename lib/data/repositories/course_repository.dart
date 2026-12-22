@@ -1,7 +1,6 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
 import '../models/course_model.dart';
 import '../policies/course_deactivation_policy.dart';
-import '../policies/student_course_visibility_policy.dart';
 
 class CourseRepository {
   CourseRepository({FirebaseFirestore? firestore}) : _db = firestore ?? FirebaseFirestore.instance;
@@ -169,32 +168,21 @@ class CourseRepository {
         for (final e in s.docs) {
           final enrollment = e.data();
           final courseId = enrollment['courseId'] as String;
-          final className = (enrollment['class'] ?? '').toString();
-          final section = (enrollment['section'] ?? '').toString();
-          if (className.isEmpty || section.isEmpty) continue;
-
-          final course = await _courses.doc(courseId).get();
-          if (!course.exists) continue;
-          final assignment = await _assignments
-              .doc('${courseId}_${className}_${section}').get();
-          if (!assignment.exists) continue;
-          final teacherId = (assignment.data()?['teacherId'] ?? '').toString();
-          if (teacherId.isEmpty) continue;
-          final teacher = await _db.collection('users').doc(teacherId).get();
-          if (!teacher.exists) continue;
-          final schoolClass = await _db.collection('school_classes')
-              .doc(className).get();
-
-          if (!StudentCourseVisibilityPolicy.isVisible(
-            enrollment: enrollment,
-            course: course.data()!,
-            assignment: assignment.data()!,
-            teacher: teacher.data()!,
-            schoolClass: schoolClass.data() ?? const <String, dynamic>{},
-          )) {
-            continue;
+          try {
+            // A successful course read is the server-enforced visibility check:
+            // Firestore rules verify the enrollment, course, class/section,
+            // canonical assignment and assigned teacher are all still active.
+            final course = await _courses.doc(courseId).get();
+            if (course.exists) {
+              list.add({...enrollment, 'course': course.data(), 'courseId': course.id});
+            }
+          } on FirebaseException catch (error) {
+            // A stale enrollment may remain active until background
+            // reconciliation runs. Hide that course instead of failing the
+            // entire student course stream when its placement is denied.
+            if (error.code == 'permission-denied') continue;
+            rethrow;
           }
-          list.add({...enrollment, 'course': course.data(), 'courseId': course.id});
         }
         return list;
       });
