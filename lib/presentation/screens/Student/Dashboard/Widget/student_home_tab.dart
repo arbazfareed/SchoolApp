@@ -1,6 +1,7 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
+import 'package:school_system/data/repositories/course_repository.dart';
 import 'package:school_system/presentation/viewmodels/auth_viewmodel.dart';
 import 'package:school_system/presentation/widgets/common/Setting/settings_screen.dart';
 import 'package:school_system/presentation/widgets/common/shimmer_loader.dart';
@@ -231,7 +232,9 @@ class StudentHomeTab extends StatelessWidget {
   }
 }
 
-/// Shows only active enrollments linked to the signed-in student's Auth UID.
+/// Shows only active enrollments whose course placement is still valid.
+/// CourseRepository performs the server-authorized course read; stale active
+/// enrollment records are omitted instead of being shown as broken course cards.
 class StudentEnrolledCoursesSection extends StatelessWidget {
   const StudentEnrolledCoursesSection({super.key, required this.authUid});
 
@@ -243,68 +246,77 @@ class StudentEnrolledCoursesSection extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Text('My enrolled courses',
-            style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                  fontWeight: FontWeight.bold,
-                )),
+        Text(
+          'My enrolled courses',
+          style: Theme.of(context).textTheme.titleMedium?.copyWith(
+                fontWeight: FontWeight.bold,
+              ),
+        ),
         const SizedBox(height: 8),
         StreamBuilder<DocumentSnapshot<Map<String, dynamic>>>(
           stream: db.collection('student_auth_links').doc(authUid).snapshots(),
           builder: (context, linkSnapshot) {
             if (linkSnapshot.hasError) {
-              return const Text('Could not load your student account link.');
+              return const Text('Could not load your student account link. Check your connection and retry.');
             }
             if (!linkSnapshot.hasData) {
               return const LinearProgressIndicator();
             }
-            final studentId = (linkSnapshot.data?.data()?['studentId'] ?? '').toString();
+            final studentId =
+                (linkSnapshot.data?.data()?['studentId'] ?? '').toString().trim();
             if (studentId.isEmpty) {
               return const Card(
                 child: Padding(
                   padding: EdgeInsets.all(12),
-                  child: Text('Your school student record has not been linked yet. Contact the school administrator.'),
+                  child: Text(
+                    'Your school student record has not been linked yet. Contact the school administrator.',
+                  ),
                 ),
               );
             }
-            return StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
-              stream: db.collection('enrollments')
-                  .where('studentId', isEqualTo: studentId)
-                  .where('active', isEqualTo: true)
-                  .snapshots(),
-              builder: (context, enrollmentSnapshot) {
-                if (enrollmentSnapshot.hasError) {
-                  return const Text('Could not load enrolled courses. Please retry later.');
+            return StreamBuilder<List<Map<String, dynamic>>>(
+              stream: CourseRepository().watchStudentEnrollments(studentId),
+              builder: (context, coursesSnapshot) {
+                if (coursesSnapshot.hasError) {
+                  return const Text(
+                    'Could not load your enrolled courses. Check your connection and retry.',
+                  );
                 }
-                if (!enrollmentSnapshot.hasData) {
+                if (!coursesSnapshot.hasData) {
                   return const LinearProgressIndicator();
                 }
-                final enrollments = enrollmentSnapshot.data!.docs;
-                if (enrollments.isEmpty) {
+                final courses = coursesSnapshot.data!;
+                if (courses.isEmpty) {
                   return const Card(
                     child: Padding(
                       padding: EdgeInsets.all(12),
-                      child: Text('No active courses are linked to your student record yet.'),
+                      child: Text(
+                        'No currently available courses are linked to your student record.',
+                      ),
                     ),
                   );
                 }
                 return Column(
-                  children: enrollments.map((doc) {
-                    final data = doc.data();
-                    final courseId = (data['courseId'] ?? '').toString();
+                  children: courses.map((enrollment) {
+                    final course = enrollment['course'];
+                    final courseName = course is Map
+                        ? (course['name'] ?? '').toString().trim()
+                        : '';
+                    final courseId = (enrollment['courseId'] ?? '').toString();
                     return Card(
                       margin: const EdgeInsets.only(bottom: 8),
                       child: ListTile(
-                        leading: const CircleAvatar(child: Icon(Icons.menu_book_outlined)),
-                        title: StreamBuilder<DocumentSnapshot<Map<String, dynamic>>>(
-                          stream: db.collection('courses').doc(courseId).snapshots(),
-                          builder: (context, courseSnapshot) {
-                            final courseName = courseSnapshot.data?.data()?['name'];
-                            return Text(courseName is String && courseName.trim().isNotEmpty
-                                ? courseName
-                                : 'Course $courseId');
-                          },
+                        leading: const CircleAvatar(
+                          child: Icon(Icons.menu_book_outlined),
                         ),
-                        subtitle: Text('ID: $courseId • ${data['class'] ?? ''} / Section ${data['section'] ?? ''}'),
+                        title: Text(
+                          courseName.isNotEmpty
+                              ? courseName
+                              : 'Course information unavailable',
+                        ),
+                        subtitle: Text(
+                          'ID: $courseId • ${enrollment['class'] ?? ''} / Section ${enrollment['section'] ?? ''}',
+                        ),
                       ),
                     );
                   }).toList(),
