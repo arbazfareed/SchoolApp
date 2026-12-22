@@ -1,5 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:schoolapp/data/policies/student_course_visibility_policy.dart';
+import 'package:school_system/data/policies/student_course_visibility_policy.dart';
 
 void main() {
   const enrollment = {
@@ -45,7 +45,7 @@ void main() {
 
   test('hides a course when its assignment is inactive or mismatched', () {
     expect(visible(assignmentOverride: {'active': false}), isFalse);
-    expect(visible(assignmentOverride: {'teacherId': 'other-teacher'}), isTrue);
+    expect(visible(assignmentOverride: {'class': 'Grade 6'}), isFalse);
     expect(visible(assignmentOverride: {'section': 'B'}), isFalse);
   });
 
