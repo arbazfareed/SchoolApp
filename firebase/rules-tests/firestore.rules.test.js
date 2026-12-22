@@ -959,22 +959,30 @@ test("admins can safely reassign and deactivate teacher assignments and enrollme
   assert.equal(retainedEnrollment.data().createdAt.toDate().toISOString(),
     originalCreatedAt.toISOString());
 
-  // Deactivation closes access; reactivation is permitted only while the
-  // student, course, class, section and assigned teacher remain valid.
-  await assertSucceeds(updateDoc(enrollmentRef, { active: false }));
-  await assertFails(getDoc(doc(currentTeacherDb, "enrollments/student1_math")));
-  await assertSucceeds(updateDoc(enrollmentRef, { active: true }));
-  const reactivatedEnrollment = await getDoc(enrollmentRef);
-  assert.equal(reactivatedEnrollment.data().active, true);
-  assert.equal(reactivatedEnrollment.data().createdAt.toDate().toISOString(),
-    originalCreatedAt.toISOString());
-
   const studentDb = testEnv.authenticatedContext("student1").firestore();
   const otherStudentDb = testEnv.authenticatedContext("student2").firestore();
   await assertSucceeds(setDoc(doc(adminDb, "student_auth_links/student1"), {
     studentId: "student1", linkedAt: new Date(), linkedBy: "admin"
   }));
+
+  // An active enrollment grants the linked student access to its course.
+  await assertSucceeds(getDoc(doc(studentDb, "courses/math")));
+
+  // Deactivation closes teacher roster and student course access, while the
+  // linked student may still read the retained historical enrollment record.
+  await assertSucceeds(updateDoc(enrollmentRef, { active: false }));
+  await assertFails(getDoc(doc(currentTeacherDb, "enrollments/student1_math")));
+  await assertFails(getDoc(doc(studentDb, "courses/math")));
   await assertSucceeds(getDoc(doc(studentDb, "enrollments/student1_math")));
+
+  // Reactivation is permitted only while the student, course, class, section
+  // and assigned teacher remain valid; course access is restored afterwards.
+  await assertSucceeds(updateDoc(enrollmentRef, { active: true }));
+  const reactivatedEnrollment = await getDoc(enrollmentRef);
+  assert.equal(reactivatedEnrollment.data().active, true);
+  assert.equal(reactivatedEnrollment.data().createdAt.toDate().toISOString(),
+    originalCreatedAt.toISOString());
+  await assertSucceeds(getDoc(doc(studentDb, "courses/math")));
   await assertSucceeds(getDocs(query(
     collection(studentDb, "enrollments"),
     where("studentId", "==", "student1"),
