@@ -1589,3 +1589,73 @@ test("student auth UID links reject missing school records and non-student accou
     doc(adminDb, "student_auth_links/student-account"), validLink
   ));
 });
+
+
+test("inactive courses reject direct assignment and enrollment creation or reactivation", async () => {
+  await seedAdmin();
+  await seedUser("courseTeacher", "teacher");
+  await testEnv.withSecurityRulesDisabled(async context => {
+    const db = context.firestore();
+    await setDoc(doc(db, "students/course-student-1"), validStudentPayload({
+      class: "Grade 5", section: "A"
+    }));
+    await setDoc(doc(db, "students/course-student-2"), validStudentPayload({
+      class: "Grade 5", section: "B"
+    }));
+  });
+
+  const adminDb = testEnv.authenticatedContext("admin", {
+    email: "admin@example.com"
+  }).firestore();
+  const now = new Date("2026-12-22T08:00:00.000Z");
+
+  await assertSucceeds(setDoc(doc(adminDb, "courses/course-inactive-guard"), {
+    name: "Science", code: "SCI5", description: "", gradeLevel: "Grade 5",
+    active: true, createdAt: now, updatedAt: now
+  }));
+  await assertSucceeds(setDoc(doc(adminDb, "school_classes/Grade 5"), {
+    className: "Grade 5", sections: ["A", "B"], active: true,
+    createdAt: now, updatedAt: now
+  }));
+
+  const assignmentA = doc(adminDb,
+    "course_assignments/course-inactive-guard_Grade 5_A");
+  await assertSucceeds(setDoc(assignmentA, {
+    teacherId: "courseTeacher", courseId: "course-inactive-guard",
+    class: "Grade 5", section: "A", active: true, createdAt: now
+  }));
+
+  const enrollmentA = doc(adminDb,
+    "enrollments/course-student-1_course-inactive-guard");
+  await assertSucceeds(setDoc(enrollmentA, {
+    studentId: "course-student-1", courseId: "course-inactive-guard",
+    class: "Grade 5", section: "A", active: true, createdAt: now,
+    studentName: "Student One", rollNumber: "001"
+  }));
+
+  // Simulate an administrator deactivating a course while clients may still
+  // attempt direct Firestore writes. The security rules, not just the UI,
+  // must reject new active records and reactivation.
+  await assertSucceeds(updateDoc(doc(adminDb, "courses/course-inactive-guard"), {
+    active: false, updatedAt: new Date("2026-12-22T08:05:00.000Z")
+  }));
+
+  await assertFails(setDoc(doc(adminDb,
+    "course_assignments/course-inactive-guard_Grade 5_B"), {
+      teacherId: "courseTeacher", courseId: "course-inactive-guard",
+      class: "Grade 5", section: "B", active: true, createdAt: now
+    }));
+  await assertFails(updateDoc(assignmentA, { active: true }));
+
+  await assertFails(setDoc(doc(adminDb,
+    "enrollments/course-student-2_course-inactive-guard"), {
+      studentId: "course-student-2", courseId: "course-inactive-guard",
+      class: "Grade 5", section: "B", active: true, createdAt: now,
+      studentName: "Student Two", rollNumber: "002"
+    }));
+  await assertFails(updateDoc(enrollmentA, { active: true }));
+
+  // Closing existing records remains possible while the course is inactive.
+  await assertSucceeds(updateDoc(assignmentA, { active: false }));
+  await assertSucceeds(updateDoc(enrollmentA, { active: false }));
+});
