@@ -71,6 +71,35 @@ class StudentRepository {
     } catch (_) { if (_cachedStudents != null) return _cachedStudents!; rethrow; }
   }
 
+  /// Loads a bounded set of student profiles by their stable Firestore IDs.
+  /// Chunking avoids N+1 reads and also resolves students who have since moved
+  /// to another class or section. Missing/deleted profiles are omitted so the
+  /// attendance report can retain its ID fallback.
+  Future<Map<String, StudentDataModel>> getStudentsByIds(
+    Iterable<String> studentIds,
+  ) async {
+    final ids = studentIds
+        .map((id) => id.trim())
+        .where((id) => id.isNotEmpty)
+        .toSet()
+        .toList(growable: false);
+    if (ids.isEmpty) return const <String, StudentDataModel>{};
+
+    const chunkSize = 30;
+    final result = <String, StudentDataModel>{};
+    for (var start = 0; start < ids.length; start += chunkSize) {
+      final end = start + chunkSize < ids.length ? start + chunkSize : ids.length;
+      final snapshot = await _firestore
+          .collection('students')
+          .where(FieldPath.documentId, whereIn: ids.sublist(start, end))
+          .get();
+      for (final document in snapshot.docs) {
+        result[document.id] = StudentDataModel.fromFirestore(document);
+      }
+    }
+    return result;
+  }
+
   Future<StudentDataModel?> getStudentById(String id) async {
     if (id.trim().isEmpty) throw ArgumentError('Student ID is required.');
     final doc = await _firestore.collection('students').doc(id).get();

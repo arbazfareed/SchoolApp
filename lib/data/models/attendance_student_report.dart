@@ -23,3 +23,12 @@ class AttendanceStudentReport {
     return result;
   }
 }
+
+/// Human-readable label with a safe fallback for deleted or legacy profiles.
+String attendanceStudentDisplayName(
+  String studentId,
+  Map<String, String> studentNames,
+) {
+  final name = studentNames[studentId]?.trim();
+  return name == null || name.isEmpty ? 'Student record unavailable' : name;
+}
