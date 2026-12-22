@@ -59,3 +59,39 @@ test("absence call follow-ups are admin-only and preserve student/date identity"
   await assertSucceeds(updateDoc(doc(admin,path),{reason:"Parent confirmed fever",called:true,calledAt:new Date(),calledBy:"admin",updatedAt:new Date()}));
   await assertFails(updateDoc(doc(admin,path),{studentId:"s2"}));
 });
+
+test("completed course keeps historical attendance readable but prevents new teacher writes",async()=>{
+  await seed();
+  await env.withSecurityRulesDisabled(async c=>{
+    const db=c.firestore();
+    await setDoc(doc(db,"courses/math"),{name:"Mathematics",code:"MATH",description:"",gradeLevel:"Grade9",active:false,createdAt:new Date(),updatedAt:new Date()});
+    await setDoc(doc(db,"attendance_records/s1_math_2026-11-30"),data());
+    await updateDoc(doc(db,"enrollments/s1_math"),{active:false});
+    await updateDoc(doc(db,"course_assignments/math_Grade9_A"),{active:false});
+  });
+  const student=env.authenticatedContext("s1").firestore();
+  const teacher=env.authenticatedContext("t1").firestore();
+  const admin=env.authenticatedContext("admin").firestore();
+
+  // Historical data remains available to its linked student and administrators.
+  await assertSucceeds(getDoc(doc(student,"attendance_records/s1_math_2026-11-30")));
+  const studentHistory=await assertSucceeds(getDocs(query(
+    collection(student,"attendance_records"),
+    where("studentId","==","s1"),
+    orderBy("dateKey","desc")
+  )));
+  expect(studentHistory.docs.map(d=>d.id)).toEqual(["s1_math_2026-11-30"]);
+  await assertSucceeds(getDoc(doc(admin,"attendance_records/s1_math_2026-11-30")));
+
+  // Completion closes teacher access and all new/edited attendance writes.
+  await assertFails(getDoc(doc(teacher,"attendance_records/s1_math_2026-11-30")));
+  await assertFails(setDoc(
+    doc(teacher,"attendance_records/s1_math_2026-12-01"),
+    data({dateKey:"2026-12-01"})
+  ));
+  await assertFails(updateDoc(
+    doc(teacher,"attendance_records/s1_math_2026-11-30"),
+    {status:"late",markedBy:"t1",updatedAt:new Date()}
+  ));
+  await assertFails(deleteDoc(doc(student,"attendance_records/s1_math_2026-11-30")));
+});
