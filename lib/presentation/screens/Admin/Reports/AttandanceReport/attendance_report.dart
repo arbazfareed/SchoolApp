@@ -9,6 +9,7 @@ import '../../../../../data/models/attendance_report_range.dart';
 import '../../../../../data/models/attendance_student_report.dart';
 import '../../../../../data/repositories/attendance_repository.dart';
 import '../../../../../data/repositories/class_registry_repository.dart';
+import '../../../../../data/repositories/student_repository.dart';
 import '../../../../../data/utils/report_request_guard.dart';
 
 class AttendanceReportScreen extends StatefulWidget {
@@ -21,6 +22,7 @@ class AttendanceReportScreen extends StatefulWidget {
 class _AttendanceReportScreenState extends State<AttendanceReportScreen> {
   final _repo = AttendanceRepository();
   final _classRegistry = ClassRegistryRepository();
+  final _studentRepository = StudentRepository();
   final _courseController = TextEditingController();
   DateTime _anchor = DateTime.now();
   String _period = 'Daily';
@@ -28,6 +30,8 @@ class _AttendanceReportScreenState extends State<AttendanceReportScreen> {
   String? _selectedSection;
   bool _loading = false;
   List<AttendanceRecord> _records = [];
+  Map<String, String> _studentNames = const {};
+  bool _studentNamesUnavailable = false;
   int _skippedInvalidRecords = 0;
   String? _error;
   final _requestGuard = ReportRequestGuard();
@@ -43,6 +47,8 @@ class _AttendanceReportScreenState extends State<AttendanceReportScreen> {
     _requestGuard.invalidate();
     setState(() {
       _records = [];
+      _studentNames = const {};
+      _studentNamesUnavailable = false;
       _skippedInvalidRecords = 0;
       _reportScope = null;
       _hasGeneratedReport = false;
@@ -87,9 +93,27 @@ class _AttendanceReportScreenState extends State<AttendanceReportScreen> {
         end: end,
         courseId: courseId,
       );
+      Map<String, String> studentNames = const {};
+      var namesUnavailable = false;
+      try {
+        final students = await _studentRepository.getStudentsByIds(
+          result.records.map((record) => record.studentId),
+        );
+        studentNames = {
+          for (final entry in students.entries)
+            if (entry.value.fullName.trim().isNotEmpty)
+              entry.key: entry.value.fullName.trim(),
+        };
+      } catch (_) {
+        // Attendance remains usable when the optional identity lookup fails.
+        // The UI and CSV retain the stable student ID as a fallback.
+        namesUnavailable = true;
+      }
       if (mounted && _requestGuard.isCurrent(request)) {
         setState(() {
           _records = result.records;
+          _studentNames = studentNames;
+          _studentNamesUnavailable = namesUnavailable;
           _skippedInvalidRecords = result.skippedInvalidRecords;
           _hasGeneratedReport = true;
           _reportScope =
@@ -113,8 +137,9 @@ class _AttendanceReportScreenState extends State<AttendanceReportScreen> {
   }
 
   String get _csv => encodeCsvRows([
-        ['Student ID', 'Course ID', 'Class', 'Section', 'Date', 'Status', 'Marked By', 'Note'],
+        ['Student Name', 'Student ID', 'Course ID', 'Class', 'Section', 'Date', 'Status', 'Marked By', 'Note'],
         ..._records.map((record) => [
+              attendanceStudentDisplayName(record.studentId, _studentNames),
               record.studentId,
               record.courseId,
               record.className,
@@ -223,6 +248,8 @@ class _AttendanceReportScreenState extends State<AttendanceReportScreen> {
                   _selectedSection = validSection;
                   _requestGuard.invalidate();
                   _records = [];
+                  _studentNames = const {};
+                  _studentNamesUnavailable = false;
                   _skippedInvalidRecords = 0;
                   _reportScope = null;
                   _hasGeneratedReport = false;
@@ -357,6 +384,13 @@ class _AttendanceReportScreenState extends State<AttendanceReportScreen> {
                   padding: EdgeInsets.only(top: 12),
                   child: Text('Generate a report to see attendance records.'),
                 ),
+              if (!_loading && _studentNamesUnavailable)
+                const Padding(
+                  padding: EdgeInsets.only(top: 12),
+                  child: Text(
+                    'Student names could not be loaded. Attendance is shown with student IDs; retry when the connection is available.',
+                  ),
+                ),
               if (!_loading && _skippedInvalidRecords > 0)
                 Padding(
                   padding: const EdgeInsets.only(top: 12),
@@ -407,10 +441,10 @@ class _AttendanceReportScreenState extends State<AttendanceReportScreen> {
                   final s = student.summary;
                   return Card(
                     child: ExpansionTile(
-                      title: Text(student.studentId),
-                      subtitle: Text(s.percentage == null
+                      title: Text(attendanceStudentDisplayName(student.studentId, _studentNames)),
+                      subtitle: Text('${student.studentId} • ${s.percentage == null
                           ? '${s.total} records • No eligible attendance'
-                          : '${s.percentage!.toStringAsFixed(1)}% • ${s.attended} attended of ${s.eligible}'),
+                          : '${s.percentage!.toStringAsFixed(1)}% • ${s.attended} attended of ${s.eligible}'}'),
                       children: [
                         ListTile(dense: true, title: Text(
                           'Present ${s.present} • Late ${s.late} • Absent ${s.absent} • Excused ${s.excused}',
