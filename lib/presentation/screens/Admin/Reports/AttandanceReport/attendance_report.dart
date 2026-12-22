@@ -6,6 +6,7 @@ import '../../../../../data/utils/csv_encoder.dart';
 import '../../../../../data/models/attendance_record.dart';
 import '../../../../../data/models/attendance_report_summary.dart';
 import '../../../../../data/models/attendance_report_range.dart';
+import '../../../../../data/models/attendance_student_report.dart';
 import '../../../../../data/repositories/attendance_repository.dart';
 import '../../../../../data/repositories/class_registry_repository.dart';
 import '../../../../../data/utils/report_request_guard.dart';
@@ -397,12 +398,33 @@ class _AttendanceReportScreenState extends State<AttendanceReportScreen> {
                     onPressed: _shareCsv,
                   ),
                 ),
-              ..._records.map((record) => ListTile(
-                    title: Text(record.studentId),
-                    subtitle: Text(
-                      '${record.dateKey} • ${record.courseId} • ${record.status.name}',
+              if (_records.isNotEmpty) ...[
+                const Padding(
+                  padding: EdgeInsets.only(top: 12, bottom: 4),
+                  child: Text('Student breakdown'),
+                ),
+                ...AttendanceStudentReport.groupByStudent(_records).map((student) {
+                  final s = student.summary;
+                  return Card(
+                    child: ExpansionTile(
+                      title: Text(student.studentId),
+                      subtitle: Text(s.percentage == null
+                          ? '${s.total} records • No eligible attendance'
+                          : '${s.percentage!.toStringAsFixed(1)}% • ${s.attended} attended of ${s.eligible}'),
+                      children: [
+                        ListTile(dense: true, title: Text(
+                          'Present ${s.present} • Late ${s.late} • Absent ${s.absent} • Excused ${s.excused}',
+                        )),
+                        ...student.records.map((record) => ListTile(
+                          dense: true,
+                          title: Text('${record.dateKey} • ${record.status.name}'),
+                          subtitle: Text('Course: ${record.courseId}'),
+                        )),
+                      ],
                     ),
-                  )),
+                  );
+                }),
+              ],
             ],
           );
         },
