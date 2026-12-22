@@ -26,6 +26,11 @@ void main() {
       expect(first.summary.percentage, 100);
       expect(reports.last.summary.percentage, 0);
     });
+    test('uses the student name and falls back safely for missing profiles', () {
+      expect(attendanceStudentDisplayName('student-a', {'student-a': 'Ayesha Khan'}), 'Ayesha Khan');
+      expect(attendanceStudentDisplayName('deleted-student', const {}), 'Student record unavailable');
+      expect(attendanceStudentDisplayName('blank-name', {'blank-name': '  '}), 'Student record unavailable');
+    });
     test('empty input returns no student summaries', () {
       expect(AttendanceStudentReport.groupByStudent([]), isEmpty);
     });
