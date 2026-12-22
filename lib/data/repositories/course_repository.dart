@@ -1,6 +1,7 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
 import '../models/course_model.dart';
 import '../policies/course_deactivation_policy.dart';
+import '../policies/student_course_visibility_policy.dart';
 
 class CourseRepository {
   CourseRepository({FirebaseFirestore? firestore}) : _db = firestore ?? FirebaseFirestore.instance;
@@ -173,36 +174,26 @@ class CourseRepository {
           if (className.isEmpty || section.isEmpty) continue;
 
           final course = await _courses.doc(courseId).get();
-          if (!course.exists || course.data()?['active'] != true ||
-              course.data()?['gradeLevel'] != className) {
-            continue;
-          }
-
+          if (!course.exists) continue;
           final assignment = await _assignments
               .doc('${courseId}_${className}_${section}').get();
-          if (!assignment.exists || assignment.data()?['active'] != true ||
-              assignment.data()?['courseId'] != courseId ||
-              assignment.data()?['class'] != className ||
-              assignment.data()?['section'] != section) {
-            continue;
-          }
-
+          if (!assignment.exists) continue;
           final teacherId = (assignment.data()?['teacherId'] ?? '').toString();
           if (teacherId.isEmpty) continue;
           final teacher = await _db.collection('users').doc(teacherId).get();
-          if (!teacher.exists || teacher.data()?['role'] != 'teacher' ||
-              teacher.data()?['accountDisabled'] == true) {
-            continue;
-          }
-
+          if (!teacher.exists) continue;
           final schoolClass = await _db.collection('school_classes')
               .doc(className).get();
-          final sections = schoolClass.data()?['sections'];
-          if (!schoolClass.exists || schoolClass.data()?['active'] != true ||
-              sections is! List || !sections.contains(section)) {
+
+          if (!StudentCourseVisibilityPolicy.isVisible(
+            enrollment: enrollment,
+            course: course.data()!,
+            assignment: assignment.data()!,
+            teacher: teacher.data()!,
+            schoolClass: schoolClass.data() ?? const <String, dynamic>{},
+          )) {
             continue;
           }
-
           list.add({...enrollment, 'course': course.data(), 'courseId': course.id});
         }
         return list;
