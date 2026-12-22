@@ -127,7 +127,7 @@ class _AttendanceReportScreenState extends State<AttendanceReportScreen> {
           _skippedInvalidRecords = result.skippedInvalidRecords;
           _hasGeneratedReport = true;
           _reportScope =
-              '$className / $section${courseId == null ? '' : ' / $courseId'} • ${AttendanceRecord.dateKeyFor(start)} — ${AttendanceRecord.dateKeyFor(end)}';
+              '$className / ${section == '*' ? 'All sections' : section}${courseId == null ? '' : ' / $courseId'} • ${AttendanceRecord.dateKeyFor(start)} — ${AttendanceRecord.dateKeyFor(end)}';
         });
       }
     } catch (error) {
