@@ -85,3 +85,10 @@ All work remains in a PR. No production data migration, live audit, or Rules dep
 - Assessment save input now validates student IDs and numeric scores before creating a Firestore batch, avoiding unchecked casts and partial client-side preparation failures.
 - Tests cover valid and legacy values, missing fields, malformed timestamps, non-finite/out-of-range scores, and serialization round trips. Skipped records remain in Firestore and require administrator review; no production data is rewritten.
 - CI coverage does not replace verification against live Firestore data or a physical device.
+
+## Attendance history after course completion
+- Completing/deactivating a course and its enrollment/teacher assignment must not erase historical attendance records.
+- Linked students continue to read their own previously recorded attendance through `student_auth_links`, and administrators retain report access after the course is inactive.
+- Once the enrollment and teacher assignment are inactive, the former assigned teacher cannot read or create/update attendance through the old assignment. New attendance writes remain blocked by the active-enrollment and active-assignment checks.
+- Added Firestore emulator regression coverage for the full lifecycle: historical student/admin reads succeed, former-teacher reads and writes fail, and students cannot delete records.
+- This is a security-rule regression test and does not change course completion behavior or migrate/deploy production data.
