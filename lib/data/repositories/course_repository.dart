@@ -166,8 +166,44 @@ class CourseRepository {
       _enrollments.where('studentId', isEqualTo: studentId).where('active', isEqualTo: true).snapshots().asyncMap((s) async {
         final list = <Map<String, dynamic>>[];
         for (final e in s.docs) {
-          final c = await _courses.doc(e.data()['courseId'] as String).get();
-          if (c.exists) list.add({...e.data(), 'course': c.data(), 'courseId': c.id});
+          final enrollment = e.data();
+          final courseId = enrollment['courseId'] as String;
+          final className = (enrollment['class'] ?? '').toString();
+          final section = (enrollment['section'] ?? '').toString();
+          if (className.isEmpty || section.isEmpty) continue;
+
+          final course = await _courses.doc(courseId).get();
+          if (!course.exists || course.data()?['active'] != true ||
+              course.data()?['gradeLevel'] != className) {
+            continue;
+          }
+
+          final assignment = await _assignments
+              .doc('${courseId}_${className}_${section}').get();
+          if (!assignment.exists || assignment.data()?['active'] != true ||
+              assignment.data()?['courseId'] != courseId ||
+              assignment.data()?['class'] != className ||
+              assignment.data()?['section'] != section) {
+            continue;
+          }
+
+          final teacherId = (assignment.data()?['teacherId'] ?? '').toString();
+          if (teacherId.isEmpty) continue;
+          final teacher = await _db.collection('users').doc(teacherId).get();
+          if (!teacher.exists || teacher.data()?['role'] != 'teacher' ||
+              teacher.data()?['accountDisabled'] == true) {
+            continue;
+          }
+
+          final schoolClass = await _db.collection('school_classes')
+              .doc(className).get();
+          final sections = schoolClass.data()?['sections'];
+          if (!schoolClass.exists || schoolClass.data()?['active'] != true ||
+              sections is! List || !sections.contains(section)) {
+            continue;
+          }
+
+          list.add({...enrollment, 'course': course.data(), 'courseId': course.id});
         }
         return list;
       });
