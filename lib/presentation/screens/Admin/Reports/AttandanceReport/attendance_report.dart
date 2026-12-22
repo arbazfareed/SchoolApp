@@ -181,14 +181,14 @@ class _AttendanceReportScreenState extends State<AttendanceReportScreen> {
         ],
       ),
       body: StreamBuilder<Map<String, List<String>>>(
-        stream: _classRegistry.watchActiveClasses(),
+        stream: _classRegistry.watchAllClasses(),
         builder: (context, snapshot) {
           if (snapshot.hasError) {
             return Center(
               child: Padding(
                 padding: const EdgeInsets.all(24),
                 child: Text(
-                  'Unable to load the active class and section registry. Check admin access and try again.\n${snapshot.error}',
+                  'Unable to load the class and section registry. Check admin access and try again.\n${snapshot.error}',
                   textAlign: TextAlign.center,
                   style: TextStyle(color: Theme.of(context).colorScheme.error),
                 ),
@@ -280,12 +280,12 @@ class _AttendanceReportScreenState extends State<AttendanceReportScreen> {
               if (classNames.isEmpty)
                 const Padding(
                   padding: EdgeInsets.only(top: 8),
-                  child: Text('No active classes are configured in the class registry.'),
+                  child: Text('No classes are configured in the class registry.'),
                 ),
               if (validClass != null && sections.isEmpty)
                 const Padding(
                   padding: EdgeInsets.only(top: 8),
-                  child: Text('No active sections are configured for this class.'),
+                  child: Text('No sections are configured for this class.'),
                 ),
               const SizedBox(height: 10),
               TextField(

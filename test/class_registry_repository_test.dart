@@ -59,5 +59,42 @@ void main() {
 
       expect(result, {'Grade 1': []});
     });
+
+    test('includes archived classes only when historical reporting is requested', () {
+      final records = [
+        MapEntry('Current', {
+          'className': 'Current',
+          'active': true,
+          'sections': ['A'],
+        }),
+        MapEntry('Archived', {
+          'className': 'Archived',
+          'active': false,
+          'sections': ['B', 'A', 'A'],
+        }),
+      ];
+
+      expect(
+        ClassRegistryRepository.parseClassRegistry(records).keys,
+        ['Current'],
+      );
+      expect(
+        ClassRegistryRepository.parseClassRegistry(
+          records,
+          includeInactive: true,
+        ),
+        {'Current': ['A'], 'Archived': ['A', 'B']},
+      );
+    });
+
+    test('treats legacy records without active flag as archived in history mode', () {
+      final result = ClassRegistryRepository.parseClassRegistry([
+        MapEntry('Legacy Class', {
+          'sections': ['A'],
+        }),
+      ], includeInactive: true);
+
+      expect(result, {'Legacy Class': ['A']});
+    });
   });
 }
