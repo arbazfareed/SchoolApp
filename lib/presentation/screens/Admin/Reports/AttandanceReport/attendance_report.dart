@@ -6,6 +6,7 @@ import '../../../../../data/utils/csv_encoder.dart';
 import '../../../../../data/models/attendance_record.dart';
 import '../../../../../data/models/attendance_report_summary.dart';
 import '../../../../../data/models/attendance_report_range.dart';
+import '../../../../../data/models/attendance_daily_report.dart';
 import '../../../../../data/models/attendance_student_report.dart';
 import '../../../../../data/repositories/attendance_repository.dart';
 import '../../../../../data/repositories/class_registry_repository.dart';
@@ -432,6 +433,30 @@ class _AttendanceReportScreenState extends State<AttendanceReportScreen> {
                     onPressed: _shareCsv,
                   ),
                 ),
+              if (_records.isNotEmpty) ...[
+                const Padding(
+                  padding: EdgeInsets.only(top: 12, bottom: 4),
+                  child: Text('Daily breakdown'),
+                ),
+                ...AttendanceDailyReport.groupByDate(_records).map((day) {
+                  final daily = day.summary;
+                  return Card(
+                    child: ListTile(
+                      title: Text(day.dateKey),
+                      subtitle: Text(
+                        'Present ${daily.present} • Late ${daily.late} • '
+                        'Absent ${daily.absent} • Excused ${daily.excused}',
+                      ),
+                      trailing: Text(
+                        daily.percentage == null
+                            ? 'N/A'
+                            : '${daily.percentage!.toStringAsFixed(1)}%',
+                        style: Theme.of(context).textTheme.titleMedium,
+                      ),
+                    ),
+                  );
+                }),
+              ],
               if (_records.isNotEmpty) ...[
                 const Padding(
                   padding: EdgeInsets.only(top: 12, bottom: 4),
