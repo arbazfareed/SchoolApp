@@ -2,43 +2,61 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/foundation.dart';
 import '../models/attendance_record.dart';
 
-/// Parsed result for an admin attendance report. Invalid Firestore documents
-/// are excluded from totals but counted so the UI can disclose partial data.
+/// Parsed result for an admin attendance report. Malformed records and every
+/// member of a duplicate logical attendance key are excluded from totals.
 class AttendanceRangeQueryResult {
   AttendanceRangeQueryResult({
     required Iterable<AttendanceRecord> records,
     required this.skippedInvalidRecords,
+    this.skippedDuplicateRecords = 0,
+    this.duplicateRecordGroups = 0,
   }) : records = List<AttendanceRecord>.unmodifiable(records) {
-    if (skippedInvalidRecords < 0) {
-      throw ArgumentError.value(
-        skippedInvalidRecords,
-        'skippedInvalidRecords',
-        'Cannot be negative.',
-      );
+    if (skippedInvalidRecords < 0 ||
+        skippedDuplicateRecords < 0 ||
+        duplicateRecordGroups < 0) {
+      throw ArgumentError('Attendance diagnostic counts cannot be negative.');
     }
   }
 
   factory AttendanceRangeQueryResult.fromDocumentData(
     Iterable<MapEntry<String, Map<String, dynamic>>> documents,
   ) {
-    final records = <AttendanceRecord>[];
-    var skipped = 0;
+    final validByLogicalKey = <String, List<AttendanceRecord>>{};
+    var skippedInvalid = 0;
     for (final document in documents) {
       final record = AttendanceRecord.tryFromData(document.value);
       if (record == null) {
-        skipped++;
+        skippedInvalid++;
       } else {
-        records.add(record);
+        validByLogicalKey.putIfAbsent(record.id, () => []).add(record);
+      }
+    }
+
+    final records = <AttendanceRecord>[];
+    var skippedDuplicates = 0;
+    var duplicateGroups = 0;
+    for (final group in validByLogicalKey.values) {
+      if (group.length == 1) {
+        records.add(group.single);
+      } else {
+        // Do not choose an arbitrary status when duplicate documents disagree.
+        // Exclude the whole logical group and disclose it to the report UI.
+        skippedDuplicates += group.length;
+        duplicateGroups++;
       }
     }
     return AttendanceRangeQueryResult(
       records: records,
-      skippedInvalidRecords: skipped,
+      skippedInvalidRecords: skippedInvalid,
+      skippedDuplicateRecords: skippedDuplicates,
+      duplicateRecordGroups: duplicateGroups,
     );
   }
 
   final List<AttendanceRecord> records;
   final int skippedInvalidRecords;
+  final int skippedDuplicateRecords;
+  final int duplicateRecordGroups;
 }
 
 class AttendanceRepository {
@@ -66,20 +84,32 @@ class AttendanceRepository {
   List<AttendanceRecord> _parseRecords(
     Iterable<QueryDocumentSnapshot<Map<String, dynamic>>> docs,
   ) {
-    final records = <AttendanceRecord>[];
+    final validByLogicalKey = <String, List<AttendanceRecord>>{};
     final invalidIds = <String>[];
     for (final doc in docs) {
       final record = AttendanceRecord.tryFromFirestore(doc);
       if (record == null) {
         invalidIds.add(doc.id);
       } else {
-        records.add(record);
+        validByLogicalKey.putIfAbsent(record.id, () => []).add(record);
       }
     }
-    if (invalidIds.isNotEmpty) {
+    final records = <AttendanceRecord>[];
+    var duplicateGroups = 0;
+    var skippedDuplicates = 0;
+    for (final group in validByLogicalKey.values) {
+      if (group.length == 1) {
+        records.add(group.single);
+      } else {
+        duplicateGroups++;
+        skippedDuplicates += group.length;
+      }
+    }
+    if (invalidIds.isNotEmpty || duplicateGroups > 0) {
       debugPrint(
-        'AttendanceRepository: skipped ${invalidIds.length} invalid '
-        'attendance record(s): ${invalidIds.join(', ')}',
+        'AttendanceRepository: skipped ${invalidIds.length} invalid and '
+        '$skippedDuplicates duplicate attendance record(s) across '
+        '$duplicateGroups duplicate group(s).',
       );
     }
     return records;
@@ -206,6 +236,8 @@ class AttendanceRepository {
     return AttendanceRangeQueryResult(
       records: filtered,
       skippedInvalidRecords: result.skippedInvalidRecords,
+      skippedDuplicateRecords: result.skippedDuplicateRecords,
+      duplicateRecordGroups: result.duplicateRecordGroups,
     );
   }
 
@@ -240,10 +272,13 @@ class AttendanceRepository {
     final result = AttendanceRangeQueryResult.fromDocumentData(
       snapshot.docs.map((document) => MapEntry(document.id, document.data())),
     );
-    if (result.skippedInvalidRecords > 0) {
+    if (result.skippedInvalidRecords > 0 ||
+        result.duplicateRecordGroups > 0) {
       debugPrint(
         'AttendanceRepository: skipped ${result.skippedInvalidRecords} invalid '
-        'attendance record(s) in the requested report range.',
+        'and ${result.skippedDuplicateRecords} duplicate attendance record(s) '
+        'across ${result.duplicateRecordGroups} duplicate group(s) in the '
+        'requested report range.',
       );
     }
     return result;
