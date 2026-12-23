@@ -25,6 +25,7 @@ test("admin class attendance report queries enforce inclusive date and class/sec
     const rows=[
       ["s1_math_2026-10-31",data({dateKey:"2026-10-31"})],
       ["s1_math_2026-11-01",data({dateKey:"2026-11-01"})],
+      ["s1_math_2026-11-15",data({dateKey:"2026-11-15"})],
       ["s1_math_2026-11-30",data({dateKey:"2026-11-30",status:"late"})],
       ["s1_math_2026-12-01",data({dateKey:"2026-12-01"})],
       ["s1_science_2026-11-15",data({courseId:"science",dateKey:"2026-11-15"})],
