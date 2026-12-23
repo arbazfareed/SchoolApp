@@ -24,7 +24,8 @@ class AttendanceReportRange {
   final String period;
   final DateTime anchor;
 
-  DateTime get start {\n    if (period == 'Custom') return _dateOnly(customStart!);
+  DateTime get start {
+    if (period == 'Custom') return _dateOnly(customStart!);
     final day = DateTime(anchor.year, anchor.month, anchor.day);
     if (period == 'Weekly') return day.subtract(Duration(days: day.weekday - 1));
     if (period == 'Monthly') return DateTime(day.year, day.month);
@@ -32,7 +33,8 @@ class AttendanceReportRange {
     return day;
   }
 
-  DateTime get end {\n    if (period == 'Custom') return _dateOnly(customEnd!);
+  DateTime get end {
+    if (period == 'Custom') return _dateOnly(customEnd!);
     if (period == 'Weekly') return start.add(const Duration(days: 6));
     if (period == 'Monthly') return DateTime(start.year, start.month + 1, 0);
     if (period == 'Yearly') return DateTime(start.year, 12, 31);
