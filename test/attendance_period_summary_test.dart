@@ -1,5 +1,7 @@
 import 'package:flutter_test/flutter_test.dart';
 import '../lib/data/models/attendance_period_report.dart';
+import '../lib/data/models/attendance_daily_report.dart';
+import '../lib/data/models/attendance_report_summary.dart';
 import '../lib/data/models/attendance_record.dart';
 import '../lib/data/utils/attendance_period_summary_csv.dart';
 
@@ -79,4 +81,62 @@ void main() {
       expect(csv, contains('"Period Start","Period End"'));
     });
   });
+
+  group('attendance summary reconciliation', () {
+    test('daily, weekly and monthly totals reconcile to the same source records', () {
+      final records = [
+        record('s1', '2026-12-31', AttendanceStatus.present),
+        record('s2', '2027-01-01', AttendanceStatus.late),
+        record('s3', '2027-01-02', AttendanceStatus.absent),
+        record('s4', '2027-01-03', AttendanceStatus.excused),
+        record('s5', '2027-01-04', AttendanceStatus.present),
+        record('s6', '2027-02-01', AttendanceStatus.absent),
+      ];
+      final overall = AttendanceReportSummary(records);
+
+      void expectReconciles(Iterable<AttendanceReportSummary> summaries) {
+        final rows = summaries.toList();
+        expect(rows.fold<int>(0, (sum, s) => sum + s.total), overall.total);
+        expect(rows.fold<int>(0, (sum, s) => sum + s.present), overall.present);
+        expect(rows.fold<int>(0, (sum, s) => sum + s.late), overall.late);
+        expect(rows.fold<int>(0, (sum, s) => sum + s.absent), overall.absent);
+        expect(rows.fold<int>(0, (sum, s) => sum + s.excused), overall.excused);
+        expect(rows.fold<int>(0, (sum, s) => sum + s.eligible), overall.eligible);
+        expect(rows.fold<int>(0, (sum, s) => sum + s.attended), overall.attended);
+      }
+
+      expectReconciles(
+        AttendanceDailyReport.groupByDate(records).map((day) => day.summary),
+      );
+      expectReconciles(
+        AttendancePeriodReport.groupByWeek(records).map((week) => week.summary),
+      );
+      expectReconciles(
+        AttendancePeriodReport.groupByMonth(records).map((month) => month.summary),
+      );
+    });
+
+    test('partial custom-range records stay in selected range when grouped', () {
+      // These are the records returned by the inclusive custom-date query.
+      final selectedRangeRecords = [
+        record('s1', '2027-01-30', AttendanceStatus.present),
+        record('s2', '2027-01-31', AttendanceStatus.absent),
+        record('s3', '2027-02-01', AttendanceStatus.late),
+        record('s4', '2027-02-02', AttendanceStatus.excused),
+      ];
+
+      final weeks = AttendancePeriodReport.groupByWeek(selectedRangeRecords);
+      final months = AttendancePeriodReport.groupByMonth(selectedRangeRecords);
+
+      expect(weeks.fold<int>(0, (sum, week) => sum + week.summary.total), 4);
+      expect(months.map((month) => month.summary.total), [2, 2]);
+      expect(
+        [...weeks.expand((week) => week.records), ...months.expand((month) => month.records)]
+            .where((item) => item.dateKey.compareTo('2027-01-30') < 0 ||
+                item.dateKey.compareTo('2027-02-02') > 0),
+        isEmpty,
+      );
+    });
+  });
+
 }
