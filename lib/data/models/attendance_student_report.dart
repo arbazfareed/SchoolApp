@@ -3,7 +3,15 @@ import 'attendance_report_summary.dart';
 
 /// Per-student roll-up for an admin report spanning one or more courses.
 class AttendanceStudentReport {
-  AttendanceStudentReport({required this.studentId, required Iterable<AttendanceRecord> records})
+  factory AttendanceStudentReport({
+    required String studentId,
+    required Iterable<AttendanceRecord> records,
+  }) {
+    final snapshot = List<AttendanceRecord>.of(records);
+    return AttendanceStudentReport._(studentId, snapshot);
+  }
+
+  AttendanceStudentReport._(this.studentId, List<AttendanceRecord> records)
       : records = List<AttendanceRecord>.unmodifiable(records),
         summary = AttendanceReportSummary(records);
 
