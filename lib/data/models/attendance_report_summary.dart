@@ -3,7 +3,12 @@ import 'attendance_record.dart';
 /// Consistent attendance statistics for reports. Excused entries are excluded
 /// from the attendance-rate denominator and are not counted as attended.
 class AttendanceReportSummary {
-  AttendanceReportSummary(Iterable<AttendanceRecord> records)
+  factory AttendanceReportSummary(Iterable<AttendanceRecord> records) {
+    final snapshot = List<AttendanceRecord>.of(records);
+    return AttendanceReportSummary._(snapshot);
+  }
+
+  AttendanceReportSummary._(List<AttendanceRecord> records)
       : total = records.length,
         present = records.where((r) => r.status == AttendanceStatus.present).length,
         absent = records.where((r) => r.status == AttendanceStatus.absent).length,
