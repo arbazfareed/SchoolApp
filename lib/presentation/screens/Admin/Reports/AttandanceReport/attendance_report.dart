@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:share_plus/share_plus.dart';
 import 'package:school_system/presentation/widgets/Admin/Common/admin_bottom_nav.dart';
 import 'package:school_system/routes/app_routes.dart';
 import '../../../../../data/utils/csv_exporter.dart';
@@ -9,6 +10,8 @@ import '../../../../../data/utils/attendance_section_summary_csv.dart';
 import '../../../../../data/utils/attendance_student_summary_csv.dart';
 import '../../../../../data/utils/absence_followup_csv.dart';
 import '../../../../../data/models/attendance_record.dart';
+import '../../../../../data/models/student_data_model.dart';
+import '../../../../../data/utils/attendance_pdf_exporter.dart';
 import '../../../../../data/models/attendance_report_summary.dart';
 import '../../../../../data/models/attendance_report_range.dart';
 import '../../../../../data/models/attendance_daily_report.dart';
@@ -43,6 +46,7 @@ class _AttendanceReportScreenState extends State<AttendanceReportScreen> {
   bool _loading = false;
   List<AttendanceRecord> _records = [];
   Map<String, String> _studentNames = const {};
+  Map<String, StudentDataModel> _studentProfiles = const {};
   bool _studentNamesUnavailable = false;
   int _skippedInvalidRecords = 0;
   int _skippedDuplicateRecords = 0;
@@ -67,6 +71,7 @@ class _AttendanceReportScreenState extends State<AttendanceReportScreen> {
     setState(() {
       _records = [];
       _studentNames = const {};
+      _studentProfiles = const {};
       _studentNamesUnavailable = false;
       _skippedInvalidRecords = 0;
       _skippedDuplicateRecords = 0;
@@ -126,11 +131,13 @@ class _AttendanceReportScreenState extends State<AttendanceReportScreen> {
               courseId: courseId,
             );
       Map<String, String> studentNames = const {};
+      Map<String, StudentDataModel> studentProfiles = const {};
       var namesUnavailable = false;
       try {
         final students = await _studentRepository.getStudentsByIds(
           result.records.map((record) => record.studentId),
         );
+        studentProfiles = students;
         studentNames = {
           for (final entry in students.entries)
             if (entry.value.fullName.trim().isNotEmpty)
@@ -145,6 +152,7 @@ class _AttendanceReportScreenState extends State<AttendanceReportScreen> {
         setState(() {
           _records = result.records;
           _studentNames = studentNames;
+          _studentProfiles = studentProfiles;
           _studentNamesUnavailable = namesUnavailable;
           _skippedInvalidRecords = result.skippedInvalidRecords;
           _skippedDuplicateRecords = result.skippedDuplicateRecords;
@@ -311,6 +319,68 @@ class _AttendanceReportScreenState extends State<AttendanceReportScreen> {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(content: Text('Could not export student summary: $error')),
+      );
+    }
+  }
+
+
+  Future<void> _shareOverallAttendancePdf() async {
+    try {
+      final followups = await _absenceFollowups.getForAttendanceRecords(_records);
+      if (!mounted) return;
+      final bytes = await AttendancePdfExporter.buildOverallReport(
+        records: _records,
+        studentProfiles: _studentProfiles,
+        studentNames: _studentNames,
+        followups: followups,
+        reportScope: _reportScope ?? 'Attendance report',
+      );
+      final fileName =
+          'attendance_overall_${AttendanceRecord.dateKeyFor(_start)}_${AttendanceRecord.dateKeyFor(_end)}.pdf';
+      await Share.shareXFiles(
+        [XFile.fromData(bytes, mimeType: 'application/pdf', name: fileName)],
+        fileName: fileName,
+        subject: 'Complete attendance report',
+      );
+    } catch (error) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Could not export overall PDF: $error')),
+      );
+    }
+  }
+
+  Future<void> _shareStudentAttendancePdf(
+    AttendanceStudentReport student,
+  ) async {
+    try {
+      final followups = await _absenceFollowups.getForAttendanceRecords(
+        student.records,
+      );
+      if (!mounted) return;
+      final bytes = await AttendancePdfExporter.buildStudentReport(
+        records: student.records,
+        student: _studentProfiles[student.studentId],
+        studentId: student.studentId,
+        studentName: attendanceStudentDisplayName(student.studentId, _studentNames),
+        followups: followups,
+        reportScope: _reportScope ?? 'Attendance report',
+      );
+      final safeRoll = _studentProfiles[student.studentId]?.rollNumber.trim();
+      final identifier = safeRoll == null || safeRoll.isEmpty
+          ? student.studentId
+          : safeRoll;
+      final fileName =
+          'attendance_student_${identifier}_${AttendanceRecord.dateKeyFor(_start)}_${AttendanceRecord.dateKeyFor(_end)}.pdf';
+      await Share.shareXFiles(
+        [XFile.fromData(bytes, mimeType: 'application/pdf', name: fileName)],
+        fileName: fileName,
+        subject: 'Student attendance report',
+      );
+    } catch (error) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Could not export student PDF: $error')),
       );
     }
   }
@@ -858,6 +928,18 @@ class _AttendanceReportScreenState extends State<AttendanceReportScreen> {
                 ),
               if (_records.isNotEmpty)
                 ListTile(
+                  title: const Text('Export complete attendance PDF'),
+                  subtitle: const Text(
+                    'One detailed PDF with every student, parent details and attendance history',
+                  ),
+                  trailing: IconButton(
+                    tooltip: 'Share overall attendance PDF',
+                    icon: const Icon(Icons.picture_as_pdf_outlined),
+                    onPressed: _shareOverallAttendancePdf,
+                  ),
+                ),
+              if (_records.isNotEmpty)
+                ListTile(
                   title: const Text('Export student summary'),
                   subtitle: const Text(
                     'Share one attendance totals row per student as CSV',
@@ -885,6 +967,12 @@ class _AttendanceReportScreenState extends State<AttendanceReportScreen> {
                         ListTile(dense: true, title: Text(
                           'Present ${s.present} • Late ${s.late} • Absent ${s.absent} • Excused ${s.excused}',
                         )),
+                        ListTile(
+                          dense: true,
+                          leading: const Icon(Icons.picture_as_pdf_outlined),
+                          title: const Text('Export this student PDF'),
+                          onTap: () => _shareStudentAttendancePdf(student),
+                        ),
                         ...student.records.map((record) {
                           final followupKey = '${record.studentId}_${record.dateKey}';
                           final followupReason = _savedFollowups[followupKey];
