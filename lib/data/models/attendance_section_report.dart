@@ -3,10 +3,16 @@ import 'attendance_report_summary.dart';
 
 /// Attendance totals for one section within a class-wide admin report.
 class AttendanceSectionReport {
-  AttendanceSectionReport({
-    required this.section,
+  factory AttendanceSectionReport({
+    required String section,
     required Iterable<AttendanceRecord> records,
-  })  : records = List<AttendanceRecord>.unmodifiable(records),
+  }) {
+    final snapshot = List<AttendanceRecord>.of(records);
+    return AttendanceSectionReport._(section, snapshot);
+  }
+
+  AttendanceSectionReport._(this.section, List<AttendanceRecord> records)
+      : records = List<AttendanceRecord>.unmodifiable(records),
         summary = AttendanceReportSummary(records);
 
   final String section;
