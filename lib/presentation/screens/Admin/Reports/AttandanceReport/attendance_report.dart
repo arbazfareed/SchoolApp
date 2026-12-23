@@ -29,6 +29,7 @@ class _AttendanceReportScreenState extends State<AttendanceReportScreen> {
   final _studentRepository = StudentRepository();
   final _courseController = TextEditingController();
   DateTime _anchor = DateTime.now();
+  DateTimeRange? _customRange;
   String _period = 'Daily';
   String? _selectedClass;
   String? _selectedSection;
@@ -43,7 +44,12 @@ class _AttendanceReportScreenState extends State<AttendanceReportScreen> {
   bool _hasGeneratedReport = false;
 
   AttendanceReportRange get _range =>
-      AttendanceReportRange(period: _period, anchor: _anchor);
+      AttendanceReportRange(
+        period: _period,
+        anchor: _anchor,
+        customStart: _customRange?.start,
+        customEnd: _customRange?.end,
+      );
   DateTime get _start => _range.start;
   DateTime get _end => _range.end;
 
@@ -208,6 +214,37 @@ class _AttendanceReportScreenState extends State<AttendanceReportScreen> {
         SnackBar(content: Text('Could not export daily summary: $error')),
       );
     }
+  }
+
+  Future<void> _selectCustomRange() async {
+    final selected = await showDateRangePicker(
+      context: context,
+      firstDate: DateTime(2000),
+      lastDate: DateTime(2100),
+      initialDateRange: _customRange,
+      helpText: 'Select attendance report date range',
+    );
+    if (!mounted) return;
+    if (selected == null) {
+      setState(() {
+        _period = 'Daily';
+        _requestGuard.invalidate();
+        _records = [];
+        _reportScope = null;
+        _hasGeneratedReport = false;
+        _error = null;
+        _loading = false;
+      });
+      return;
+    }
+    setState(() {
+      _period = 'Custom';
+      _customRange = DateTimeRange(
+        start: DateTime(selected.start.year, selected.start.month, selected.start.day),
+        end: DateTime(selected.end.year, selected.end.month, selected.end.day),
+      );
+    });
+    _invalidateReport();
   }
 
   Future<void> _selectDate() async {
@@ -376,12 +413,15 @@ class _AttendanceReportScreenState extends State<AttendanceReportScreen> {
               const SizedBox(height: 12),
               Wrap(
                 spacing: 8,
-                children: ['Daily', 'Weekly', 'Monthly', 'Yearly']
+                children: ['Daily', 'Weekly', 'Monthly', 'Yearly', 'Custom']
                     .map((period) => ChoiceChip(
                           label: Text(period),
                           selected: _period == period,
                           onSelected: (selected) {
-                            if (selected) {
+                            if (!selected) return;
+                            if (period == 'Custom') {
+                              _selectCustomRange();
+                            } else {
                               setState(() => _period = period);
                               _invalidateReport();
                             }
@@ -391,10 +431,12 @@ class _AttendanceReportScreenState extends State<AttendanceReportScreen> {
               ),
               const SizedBox(height: 12),
               OutlinedButton.icon(
-                onPressed: _selectDate,
+                onPressed: _period == 'Custom' ? _selectCustomRange : _selectDate,
                 icon: const Icon(Icons.calendar_month),
                 label: Text(
-                  'Anchor: ${AttendanceRecord.dateKeyFor(_anchor)}',
+                  _period == 'Custom' && _customRange != null
+                      ? 'Range: ${AttendanceRecord.dateKeyFor(_start)} — ${AttendanceRecord.dateKeyFor(_end)}'
+                      : 'Anchor: ${AttendanceRecord.dateKeyFor(_anchor)}',
                 ),
               ),
               const SizedBox(height: 8),
