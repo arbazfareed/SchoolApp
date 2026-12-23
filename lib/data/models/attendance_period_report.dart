@@ -3,11 +3,20 @@ import 'attendance_report_summary.dart';
 
 /// Attendance totals grouped into calendar weeks or months.
 class AttendancePeriodReport {
-  AttendancePeriodReport({
-    required this.start,
-    required this.end,
+  factory AttendancePeriodReport({
+    required DateTime start,
+    required DateTime end,
     required Iterable<AttendanceRecord> records,
-  })  : records = List<AttendanceRecord>.unmodifiable(records),
+  }) {
+    final snapshot = List<AttendanceRecord>.of(records);
+    return AttendancePeriodReport._(start, end, snapshot);
+  }
+
+  AttendancePeriodReport._(
+    this.start,
+    this.end,
+    List<AttendanceRecord> records,
+  )   : records = List<AttendanceRecord>.unmodifiable(records),
         summary = AttendanceReportSummary(records);
 
   final DateTime start;
