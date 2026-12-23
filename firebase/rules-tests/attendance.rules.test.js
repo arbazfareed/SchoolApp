@@ -17,6 +17,75 @@ test("student attendance reads resolve through the admin-managed UID mapping",as
 test("only administrators can create student auth links and links target real student accounts",async()=>{await seed();const admin=env.authenticatedContext("admin").firestore(),student=env.authenticatedContext("s1").firestore();const link={studentId:"s1",linkedAt:new Date(),linkedBy:"admin"};await assertSucceeds(setDoc(doc(admin,"student_auth_links/s1"),link));await assertFails(setDoc(doc(student,"student_auth_links/s2"),{studentId:"s2",linkedAt:new Date(),linkedBy:"s1"}));await assertFails(setDoc(doc(admin,"student_auth_links/teacher"),{studentId:"s1",linkedAt:new Date(),linkedBy:"admin"}));await assertFails(setDoc(doc(admin,"student_auth_links/s1"),{studentId:"missing",linkedAt:new Date(),linkedBy:"admin"}));});
 test("admin only creates canonical teacher assignment IDs",async()=>{await seed();await env.withSecurityRulesDisabled(async c=>{const db=c.firestore();await setDoc(doc(db,"courses/science"),{name:"Science",code:"SCI",description:"",gradeLevel:"Grade9",active:true,createdAt:new Date(),updatedAt:new Date()});await setDoc(doc(db,"school_classes/Grade9"),{className:"Grade9",sections:["A","B"],active:true,createdAt:new Date(),updatedAt:new Date()});});const admin=env.authenticatedContext("admin").firestore();const valid={teacherId:"t2",courseId:"science",class:"Grade9",section:"B",active:true,createdAt:new Date()};await assertSucceeds(setDoc(doc(admin,"course_assignments/science_Grade9_B"),valid));await assertFails(setDoc(doc(admin,"course_assignments/incorrect-id"),valid));});
 
+
+test("admin class attendance report queries enforce inclusive date and class/section scope",async()=>{
+  await seed();
+  await env.withSecurityRulesDisabled(async c=>{
+    const db=c.firestore();
+    const rows=[
+      ["s1_math_2026-10-31",data({dateKey:"2026-10-31"})],
+      ["s1_math_2026-11-01",data({dateKey:"2026-11-01"})],
+      ["s1_math_2026-11-15",data({dateKey:"2026-11-15"})],
+      ["s1_math_2026-11-30",data({dateKey:"2026-11-30",status:"late"})],
+      ["s1_math_2026-12-01",data({dateKey:"2026-12-01"})],
+      ["s1_science_2026-11-15",data({courseId:"science",dateKey:"2026-11-15"})],
+      ["s2_math_2026-11-15",data({studentId:"s2",dateKey:"2026-11-15"})],
+    ];
+    for(const [id,record] of rows) await setDoc(doc(db,"attendance_records/"+id),record);
+    await setDoc(doc(db,"attendance_records/s1_math_2026-11-15-B"),data({dateKey:"2026-11-15",section:"B"}));
+    await setDoc(doc(db,"attendance_records/s1_math_2026-11-16-other-class"),data({dateKey:"2026-11-16",class:"Grade10"}));
+  });
+  const admin=env.authenticatedContext("admin").firestore();
+  const sectionQuery=query(
+    collection(admin,"attendance_records"),
+    where("class","==","Grade9"),
+    where("section","==","A"),
+    where("dateKey",">=","2026-11-01"),
+    where("dateKey","<=","2026-11-30"),
+    orderBy("dateKey")
+  );
+  const sectionRows=await assertSucceeds(getDocs(sectionQuery));
+  expect(sectionRows.docs.map(d=>d.id)).toEqual([
+    "s1_math_2026-11-01",
+    "s1_math_2026-11-15",
+    "s1_science_2026-11-15",
+    "s2_math_2026-11-15",
+    "s1_math_2026-11-30"
+  ]);
+  const allSectionsQuery=query(
+    collection(admin,"attendance_records"),
+    where("class","==","Grade9"),
+    where("dateKey",">=","2026-11-01"),
+    where("dateKey","<=","2026-11-30"),
+    orderBy("dateKey")
+  );
+  const allSectionsRows=await assertSucceeds(getDocs(allSectionsQuery));
+  expect(allSectionsRows.docs.map(d=>d.id)).toEqual([
+    "s1_math_2026-11-01",
+    "s1_math_2026-11-15",
+    "s1_math_2026-11-15-B",
+    "s1_science_2026-11-15",
+    "s2_math_2026-11-15",
+    "s1_math_2026-11-30"
+  ]);
+  const courseScopedQuery=query(
+    collection(admin,"attendance_records"),
+    where("class","==","Grade9"),
+    where("section","==","A"),
+    where("courseId","==","math"),
+    where("dateKey",">=","2026-11-01"),
+    where("dateKey","<=","2026-11-30"),
+    orderBy("dateKey")
+  );
+  const courseRows=await assertSucceeds(getDocs(courseScopedQuery));
+  expect(courseRows.docs.map(d=>d.id)).toEqual([
+    "s1_math_2026-11-01",
+    "s1_math_2026-11-15",
+    "s2_math_2026-11-15",
+    "s1_math_2026-11-30"
+  ]);
+});
+
 // Integrity regression coverage for deterministic attendance/enrollment identity.
 test("rejects attendance when enrollment is inactive or class/section does not match",async()=>{await seed();const t=env.authenticatedContext("t1").firestore();await env.withSecurityRulesDisabled(async c=>{await updateDoc(doc(c.firestore(),"enrollments/s1_math"),{active:false});});await assertFails(setDoc(doc(t,"attendance_records/s1_math_2026-11-30"),data()));await env.withSecurityRulesDisabled(async c=>{await updateDoc(doc(c.firestore(),"enrollments/s1_math"),{active:true,section:"B"});});await assertFails(setDoc(doc(t,"attendance_records/s1_math_2026-11-30"),data()));});
 test("rejects forged markedBy and prevents teacher changes to enrollment identity",async()=>{await seed();const t=env.authenticatedContext("t1").firestore();await assertFails(setDoc(doc(t,"attendance_records/s1_math_2026-11-30"),data({markedBy:"t2"})));await env.withSecurityRulesDisabled(async c=>setDoc(doc(c.firestore(),"attendance_records/s1_math_2026-11-30"),data()));await assertFails(updateDoc(doc(t,"attendance_records/s1_math_2026-11-30"),{studentId:"s2",markedBy:"t1",updatedAt:new Date()}));});
