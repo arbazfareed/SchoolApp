@@ -7,6 +7,7 @@ import '../../../../../data/utils/attendance_daily_summary_csv.dart';
 import '../../../../../data/utils/attendance_period_summary_csv.dart';
 import '../../../../../data/utils/attendance_section_summary_csv.dart';
 import '../../../../../data/utils/attendance_student_summary_csv.dart';
+import '../../../../../data/utils/absence_followup_csv.dart';
 import '../../../../../data/models/attendance_record.dart';
 import '../../../../../data/models/attendance_report_summary.dart';
 import '../../../../../data/models/attendance_report_range.dart';
@@ -262,6 +263,35 @@ class _AttendanceReportScreenState extends State<AttendanceReportScreen> {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(content: Text('Could not export monthly summary: $error')),
+      );
+    }
+  }
+
+  Future<void> _shareAbsenceFollowupCsv() async {
+    try {
+      final followups = await _absenceFollowups.getForAttendanceRecords(_records);
+      if (!mounted) return;
+      if (followups.isEmpty) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('No saved absence call follow-ups in this report period.'),
+          ),
+        );
+        return;
+      }
+      await shareCsvFile(
+        csv: encodeAbsenceFollowupCsv(
+          followups,
+          studentNames: _studentNames,
+        ),
+        fileName:
+            'absence_call_followups_${AttendanceRecord.dateKeyFor(_start)}_${AttendanceRecord.dateKeyFor(_end)}.csv',
+        subject: 'Absence call follow-ups',
+      );
+    } catch (error) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Could not export absence follow-ups: $error')),
       );
     }
   }
@@ -814,6 +844,18 @@ class _AttendanceReportScreenState extends State<AttendanceReportScreen> {
                   }).toList(),
                 ),
               ],
+              if (_records.any((record) => record.status == AttendanceStatus.absent))
+                ListTile(
+                  title: const Text('Export absence call follow-ups'),
+                  subtitle: const Text(
+                    'Download saved parent/guardian call outcomes and reasons as CSV',
+                  ),
+                  trailing: IconButton(
+                    tooltip: 'Share absence follow-up CSV',
+                    icon: const Icon(Icons.call_outlined),
+                    onPressed: _shareAbsenceFollowupCsv,
+                  ),
+                ),
               if (_records.isNotEmpty)
                 ListTile(
                   title: const Text('Export student summary'),
