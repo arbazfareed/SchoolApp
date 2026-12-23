@@ -28,7 +28,8 @@ class _AttendanceReportScreenState extends State<AttendanceReportScreen> {
   final _classRegistry = ClassRegistryRepository();
   final _studentRepository = StudentRepository();
   final _courseController = TextEditingController();
-  DateTime _anchor = DateTime.now();\n  DateTimeRange? _customRange;
+  DateTime _anchor = DateTime.now();
+  DateTimeRange? _customRange;
   String _period = 'Daily';
   String? _selectedClass;
   String? _selectedSection;
@@ -43,7 +44,12 @@ class _AttendanceReportScreenState extends State<AttendanceReportScreen> {
   bool _hasGeneratedReport = false;
 
   AttendanceReportRange get _range =>
-      AttendanceReportRange(period: _period, anchor: _anchor);
+      AttendanceReportRange(
+        period: _period,
+        anchor: _anchor,
+        customStart: _customRange?.start,
+        customEnd: _customRange?.end,
+      );
   DateTime get _start => _range.start;
   DateTime get _end => _range.end;
 
