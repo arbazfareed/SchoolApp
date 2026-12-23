@@ -19,14 +19,20 @@ class AttendanceRangeQueryResult {
   }
 
   factory AttendanceRangeQueryResult.fromDocumentData(
-    Iterable<MapEntry<String, Map<String, dynamic>>> documents,
-  ) {
+    Iterable<MapEntry<String, Map<String, dynamic>>> documents, {
+    String? courseId,
+  }) {
+    final normalizedCourseId = courseId?.trim();
     final validByLogicalKey = <String, List<AttendanceRecord>>{};
     var skippedInvalid = 0;
     for (final document in documents) {
       final record = AttendanceRecord.tryFromData(document.value);
       if (record == null) {
         skippedInvalid++;
+      } else if (normalizedCourseId != null &&
+          normalizedCourseId.isNotEmpty &&
+          record.courseId != normalizedCourseId) {
+        continue;
       } else {
         validByLogicalKey.putIfAbsent(record.id, () => []).add(record);
       }
@@ -226,19 +232,9 @@ class AttendanceRepository {
         .get();
     final result = AttendanceRangeQueryResult.fromDocumentData(
       snapshot.docs.map((document) => MapEntry(document.id, document.data())),
+      courseId: courseId,
     );
-    final normalizedCourse = courseId?.trim();
-    final filtered = normalizedCourse == null || normalizedCourse.isEmpty
-        ? result.records
-        : result.records
-            .where((record) => record.courseId == normalizedCourse)
-            .toList(growable: false);
-    return AttendanceRangeQueryResult(
-      records: filtered,
-      skippedInvalidRecords: result.skippedInvalidRecords,
-      skippedDuplicateRecords: result.skippedDuplicateRecords,
-      duplicateRecordGroups: result.duplicateRecordGroups,
-    );
+    return result;
   }
 
   /// Loads a class/section report and exposes malformed documents skipped
