@@ -276,6 +276,9 @@ class _AttendanceReportScreenState extends State<AttendanceReportScreen> {
         _period = 'Daily';
         _requestGuard.invalidate();
         _records = [];
+        _skippedInvalidRecords = 0;
+        _skippedDuplicateRecords = 0;
+        _duplicateRecordGroups = 0;
         _reportScope = null;
         _hasGeneratedReport = false;
         _error = null;
@@ -305,6 +308,9 @@ class _AttendanceReportScreenState extends State<AttendanceReportScreen> {
         _anchor = selected;
         _requestGuard.invalidate();
         _records = [];
+        _skippedInvalidRecords = 0;
+        _skippedDuplicateRecords = 0;
+        _duplicateRecordGroups = 0;
         _reportScope = null;
         _hasGeneratedReport = false;
         _error = null;
