@@ -23,6 +23,29 @@ void main() {
       );
     });
 
+    test('neutralizes spreadsheet formulas in untrusted text cells', () {
+      expect(
+        encodeCsvRows([
+          ['Name', 'Note', 'Plus', 'Minus', 'At', 'Leading whitespace'],
+          [
+            '=HYPERLINK("https://evil.example","open")',
+            '+SUM(1,2)',
+            '-1+1',
+            '@SUM(1,2)',
+            '  =1+1',
+            '\t=1+1',
+          ],
+        ]),
+        '"Name","Note","Plus","Minus","At","Leading whitespace"\r\n'
+        '"\'=HYPERLINK(""https://evil.example"",""open"")","\'+SUM(1,2)",'
+        '"\'-1+1","\'@SUM(1,2)","\'  =1+1","\'\t=1+1"',
+      );
+    });
+
+    test('keeps numeric values numeric, including negative numbers', () {
+      expect(encodeCsvRows([[12, -3, 0.5]]), '"12","-3","0.5"');
+    });
+
     test('empty input produces an empty CSV', () {
       expect(encodeCsvRows([]), isEmpty);
     });
