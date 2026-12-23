@@ -8,10 +8,8 @@ String _spreadsheetSafeCell(Object? value) {
   if (value == null) return '';
   final cell = value.toString();
   if (value is! num &&
-      RegExp(r'^[\\s]*[=+\\-@]').hasMatch(cell)) {
-    return "'$cell";
-  }
-  if (value is! num && RegExp(r'^[\\t\\r\\n]').hasMatch(cell)) {
+      (RegExp(r'^[\s]*[=+\-@]').hasMatch(cell) ||
+          RegExp(r'^[\t\r\n]').hasMatch(cell))) {
     return "'$cell";
   }
   return cell;
@@ -21,7 +19,7 @@ String encodeCsvRows(Iterable<Iterable<Object?>> rows) {
   return rows
       .map((row) => row.map((value) {
             final cell = _spreadsheetSafeCell(value);
-            return '"${cell.replaceAll('"', '""')}"';
+            return '"' + cell.replaceAll('"', '""') + '"';
           }).join(','))
-      .join('\\r\\n');
+      .join('\r\n');
 }
