@@ -33,6 +33,39 @@ void main() {
       expect(range.start, DateTime(2026, 12, 1));
       expect(range.end, DateTime(2026, 12, 31));
     });
+    test('custom range preserves inclusive calendar boundaries and strips time', () {
+      final range = AttendanceReportRange(
+        period: 'Custom',
+        anchor: DateTime(2026, 12, 23),
+        customStart: DateTime(2026, 11, 12, 18, 30),
+        customEnd: DateTime(2026, 12, 3, 9, 15),
+      );
+      expect(range.start, DateTime(2026, 11, 12));
+      expect(range.end, DateTime(2026, 12, 3));
+    });
+
+    test('custom range rejects a missing boundary', () {
+      expect(
+        () => AttendanceReportRange(
+          period: 'Custom',
+          anchor: DateTime(2026, 12, 23),
+        ),
+        throwsArgumentError,
+      );
+    });
+
+    test('custom range rejects start after end', () {
+      expect(
+        () => AttendanceReportRange(
+          period: 'Custom',
+          anchor: DateTime(2026, 12, 23),
+          customStart: DateTime(2026, 12, 4),
+          customEnd: DateTime(2026, 12, 3),
+        ),
+        throwsArgumentError,
+      );
+    });
+
     test('yearly range includes both calendar boundaries', () {
       final range = AttendanceReportRange(period: 'Yearly', anchor: DateTime(2026, 7, 9));
       expect(range.start, DateTime(2026, 1, 1));
