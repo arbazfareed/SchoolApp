@@ -4,11 +4,13 @@ import 'package:school_system/routes/app_routes.dart';
 import '../../../../../data/utils/csv_exporter.dart';
 import '../../../../../data/utils/csv_encoder.dart';
 import '../../../../../data/utils/attendance_daily_summary_csv.dart';
+import '../../../../../data/utils/attendance_period_summary_csv.dart';
 import '../../../../../data/utils/attendance_section_summary_csv.dart';
 import '../../../../../data/models/attendance_record.dart';
 import '../../../../../data/models/attendance_report_summary.dart';
 import '../../../../../data/models/attendance_report_range.dart';
 import '../../../../../data/models/attendance_daily_report.dart';
+import '../../../../../data/models/attendance_period_report.dart';
 import '../../../../../data/models/attendance_student_report.dart';
 import '../../../../../data/models/attendance_section_report.dart';
 import '../../../../../data/repositories/attendance_repository.dart';
@@ -212,6 +214,38 @@ class _AttendanceReportScreenState extends State<AttendanceReportScreen> {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(content: Text('Could not export daily summary: $error')),
+      );
+    }
+  }
+
+  Future<void> _shareWeeklySummaryCsv() async {
+    try {
+      await shareCsvFile(
+        csv: encodeWeeklyAttendanceSummaryCsv(_records),
+        fileName:
+            'attendance_weekly_summary_${AttendanceRecord.dateKeyFor(_start)}_${AttendanceRecord.dateKeyFor(_end)}.csv',
+        subject: 'Weekly attendance summary',
+      );
+    } catch (error) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Could not export weekly summary: $error')),
+      );
+    }
+  }
+
+  Future<void> _shareMonthlySummaryCsv() async {
+    try {
+      await shareCsvFile(
+        csv: encodeMonthlyAttendanceSummaryCsv(_records),
+        fileName:
+            'attendance_monthly_summary_${AttendanceRecord.dateKeyFor(_start)}_${AttendanceRecord.dateKeyFor(_end)}.csv',
+        subject: 'Monthly attendance summary',
+      );
+    } catch (error) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Could not export monthly summary: $error')),
       );
     }
   }
@@ -535,6 +569,30 @@ class _AttendanceReportScreenState extends State<AttendanceReportScreen> {
                     onPressed: _shareDailySummaryCsv,
                   ),
                 ),
+              if (_records.isNotEmpty) ...[
+                ListTile(
+                  title: const Text('Export weekly summary'),
+                  subtitle: const Text(
+                    'Share Monday–Sunday attendance totals as CSV',
+                  ),
+                  trailing: IconButton(
+                    tooltip: 'Share weekly summary CSV',
+                    icon: const Icon(Icons.file_download_outlined),
+                    onPressed: _shareWeeklySummaryCsv,
+                  ),
+                ),
+                ListTile(
+                  title: const Text('Export monthly summary'),
+                  subtitle: const Text(
+                    'Share calendar-month attendance totals as CSV',
+                  ),
+                  trailing: IconButton(
+                    tooltip: 'Share monthly summary CSV',
+                    icon: const Icon(Icons.file_download_outlined),
+                    onPressed: _shareMonthlySummaryCsv,
+                  ),
+                ),
+              ],
               if (_records.isNotEmpty && validSection == '*')
                 ListTile(
                   title: const Text('Export section summary'),
@@ -595,6 +653,49 @@ class _AttendanceReportScreenState extends State<AttendanceReportScreen> {
                     ),
                   );
                 }),
+              ],
+              if (_records.isNotEmpty &&
+                  (_period == 'Custom' || _period == 'Yearly')) ...[
+                ExpansionTile(
+                  title: const Text('Weekly breakdown'),
+                  subtitle: const Text('Grouped Monday through Sunday'),
+                  children: AttendancePeriodReport.groupByWeek(_records).map((week) {
+                    final s = week.summary;
+                    return ListTile(
+                      title: Text(week.label),
+                      subtitle: Text(
+                        'Present ${s.present} • Late ${s.late} • '
+                        'Absent ${s.absent} • Excused ${s.excused} • '
+                        '${s.eligible} eligible',
+                      ),
+                      trailing: Text(
+                        s.percentage == null
+                            ? 'N/A'
+                            : '${s.percentage!.toStringAsFixed(1)}%',
+                      ),
+                    );
+                  }).toList(),
+                ),
+                ExpansionTile(
+                  title: const Text('Monthly breakdown'),
+                  subtitle: const Text('Grouped by calendar month'),
+                  children: AttendancePeriodReport.groupByMonth(_records).map((month) {
+                    final s = month.summary;
+                    return ListTile(
+                      title: Text(month.label),
+                      subtitle: Text(
+                        'Present ${s.present} • Late ${s.late} • '
+                        'Absent ${s.absent} • Excused ${s.excused} • '
+                        '${s.eligible} eligible',
+                      ),
+                      trailing: Text(
+                        s.percentage == null
+                            ? 'N/A'
+                            : '${s.percentage!.toStringAsFixed(1)}%',
+                      ),
+                    );
+                  }).toList(),
+                ),
               ],
               if (_records.isNotEmpty) ...[
                 const Padding(
