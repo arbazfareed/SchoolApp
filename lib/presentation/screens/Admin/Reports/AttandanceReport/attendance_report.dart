@@ -40,6 +40,8 @@ class _AttendanceReportScreenState extends State<AttendanceReportScreen> {
   Map<String, String> _studentNames = const {};
   bool _studentNamesUnavailable = false;
   int _skippedInvalidRecords = 0;
+  int _skippedDuplicateRecords = 0;
+  int _duplicateRecordGroups = 0;
   String? _error;
   final _requestGuard = ReportRequestGuard();
   String? _reportScope;
@@ -62,6 +64,8 @@ class _AttendanceReportScreenState extends State<AttendanceReportScreen> {
       _studentNames = const {};
       _studentNamesUnavailable = false;
       _skippedInvalidRecords = 0;
+      _skippedDuplicateRecords = 0;
+      _duplicateRecordGroups = 0;
       _reportScope = null;
       _hasGeneratedReport = false;
       _error = null;
@@ -78,6 +82,8 @@ class _AttendanceReportScreenState extends State<AttendanceReportScreen> {
         _error = 'Select a registered class and section.';
         _records = [];
         _skippedInvalidRecords = 0;
+        _skippedDuplicateRecords = 0;
+        _duplicateRecordGroups = 0;
         _reportScope = null;
         _hasGeneratedReport = false;
         _loading = false;
@@ -94,6 +100,8 @@ class _AttendanceReportScreenState extends State<AttendanceReportScreen> {
       _error = null;
       _records = [];
       _skippedInvalidRecords = 0;
+      _skippedDuplicateRecords = 0;
+      _duplicateRecordGroups = 0;
       _reportScope = null;
       _hasGeneratedReport = false;
     });
@@ -134,6 +142,8 @@ class _AttendanceReportScreenState extends State<AttendanceReportScreen> {
           _studentNames = studentNames;
           _studentNamesUnavailable = namesUnavailable;
           _skippedInvalidRecords = result.skippedInvalidRecords;
+          _skippedDuplicateRecords = result.skippedDuplicateRecords;
+          _duplicateRecordGroups = result.duplicateRecordGroups;
           _hasGeneratedReport = true;
           _reportScope =
               '$className / ${section == '*' ? 'All sections' : section}${courseId == null ? '' : ' / $courseId'} • ${AttendanceRecord.dateKeyFor(start)} — ${AttendanceRecord.dateKeyFor(end)}';
@@ -145,6 +155,8 @@ class _AttendanceReportScreenState extends State<AttendanceReportScreen> {
           _error = 'Could not load report: $error';
           _records = [];
           _skippedInvalidRecords = 0;
+          _skippedDuplicateRecords = 0;
+          _duplicateRecordGroups = 0;
           _hasGeneratedReport = false;
         });
       }
@@ -367,6 +379,8 @@ class _AttendanceReportScreenState extends State<AttendanceReportScreen> {
                   _studentNames = const {};
                   _studentNamesUnavailable = false;
                   _skippedInvalidRecords = 0;
+                  _skippedDuplicateRecords = 0;
+                  _duplicateRecordGroups = 0;
                   _reportScope = null;
                   _hasGeneratedReport = false;
                   _error = null;
@@ -521,6 +535,14 @@ class _AttendanceReportScreenState extends State<AttendanceReportScreen> {
                   padding: const EdgeInsets.only(top: 12),
                   child: Text(
                     'Warning: $_skippedInvalidRecords malformed attendance record(s) were excluded. Totals below include valid records only. Please review the source records before relying on this report.',
+                    style: TextStyle(color: Theme.of(context).colorScheme.error),
+                  ),
+                ),
+              if (!_loading && _duplicateRecordGroups > 0)
+                Padding(
+                  padding: const EdgeInsets.only(top: 12),
+                  child: Text(
+                    'Warning: $_skippedDuplicateRecords attendance record(s) in $_duplicateRecordGroups duplicate student/course/date group(s) were excluded. Resolve these conflicting source records before relying on this report.',
                     style: TextStyle(color: Theme.of(context).colorScheme.error),
                   ),
                 ),
