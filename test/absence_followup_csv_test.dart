@@ -33,7 +33,7 @@ void main() {
         },
       );
 
-      final rows = csv.split('\\r\\n');
+      final rows = csv.split('\r\n');
       expect(rows, hasLength(3));
       expect(rows.first, contains('"Student Name","Student ID"'));
       expect(rows[1], contains('"Ayesha Khan","student-a","Grade 8","A","2026-12-01"'));
@@ -56,7 +56,7 @@ void main() {
 
     test('exports headers only when no calls were recorded', () {
       final csv = encodeAbsenceFollowupCsv([]);
-      expect(csv.split('\\r\\n'), hasLength(1));
+      expect(csv.split('\r\n'), hasLength(1));
       expect(csv, contains('"Parent/Guardian Reason"'));
     });
   });
