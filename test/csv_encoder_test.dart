@@ -9,7 +9,7 @@ void main() {
           ['Name', 'Note'],
           ['Ayesha', 'said "present"'],
         ]),
-        '"Name","Note"\\r\\n"Ayesha","said ""present"""',
+        '"Name","Note"\r\n"Ayesha","said ""present"""',
       );
     });
 
@@ -17,9 +17,9 @@ void main() {
       expect(
         encodeCsvRows([
           ['Student', 'Class', 'Note', 'Empty'],
-          ['محمد', 'Grade 9, Section A', 'First line\\nSecond line', null],
+          ['محمد', 'Grade 9, Section A', 'First line\nSecond line', null],
         ]),
-        '"Student","Class","Note","Empty"\\r\\n"محمد","Grade 9, Section A","First line\\nSecond line",""',
+        '"Student","Class","Note","Empty"\r\n"محمد","Grade 9, Section A","First line\nSecond line",""',
       );
     });
 
@@ -27,12 +27,18 @@ void main() {
       expect(
         encodeCsvRows([
           ['Name', 'Note', 'Plus', 'Minus', 'At', 'Leading whitespace'],
-          ['=HYPERLINK("https://evil.example","open")', '+SUM(1,2)',
-            '-1+1', '@SUM(1,2)', '  =1+1', '\\t=1+1'],
+          [
+            '=HYPERLINK("https://evil.example","open")',
+            '+SUM(1,2)',
+            '-1+1',
+            '@SUM(1,2)',
+            '  =1+1',
+            '\t=1+1',
+          ],
         ]),
-        '"Name","Note","Plus","Minus","At","Leading whitespace"\\r\\n'
-        '"\'=HYPERLINK(""https://evil.example"",""open"")","'+SUM(1,2)",'
-        '"'-1+1","'@SUM(1,2)","'  =1+1","'\\t=1+1"',
+        '"Name","Note","Plus","Minus","At","Leading whitespace"\r\n'
+        '"\'=HYPERLINK(""https://evil.example"",""open"")","\'+SUM(1,2)",'
+        '"\'-1+1","\'@SUM(1,2)","\'  =1+1","\'\t=1+1"',
       );
     });
 
