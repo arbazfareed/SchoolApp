@@ -4,10 +4,16 @@ import 'attendance_report_summary.dart';
 /// Attendance totals for one school-local calendar date across all selected
 /// courses in an Admin Attendance Report.
 class AttendanceDailyReport {
-  AttendanceDailyReport({
-    required this.dateKey,
+  factory AttendanceDailyReport({
+    required String dateKey,
     required Iterable<AttendanceRecord> records,
-  })  : records = List<AttendanceRecord>.unmodifiable(records),
+  }) {
+    final snapshot = List<AttendanceRecord>.of(records);
+    return AttendanceDailyReport._(dateKey, snapshot);
+  }
+
+  AttendanceDailyReport._(this.dateKey, List<AttendanceRecord> records)
+      : records = List<AttendanceRecord>.unmodifiable(records),
         summary = AttendanceReportSummary(records);
 
   final String dateKey;
