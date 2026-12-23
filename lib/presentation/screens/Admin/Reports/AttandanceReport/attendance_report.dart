@@ -15,6 +15,7 @@ import '../../../../../data/models/attendance_period_report.dart';
 import '../../../../../data/models/attendance_student_report.dart';
 import '../../../../../data/models/attendance_section_report.dart';
 import '../../../../../data/repositories/attendance_repository.dart';
+import '../../../../../data/repositories/absence_followup_repository.dart';
 import '../../../../../data/repositories/class_registry_repository.dart';
 import '../../../../../data/repositories/student_repository.dart';
 import '../../../../../data/utils/report_request_guard.dart';
@@ -30,6 +31,8 @@ class _AttendanceReportScreenState extends State<AttendanceReportScreen> {
   final _repo = AttendanceRepository();
   final _classRegistry = ClassRegistryRepository();
   final _studentRepository = StudentRepository();
+  final _absenceFollowups = AbsenceFollowupRepository();
+  final Map<String, String> _savedFollowups = {};
   final _courseController = TextEditingController();
   DateTime _anchor = DateTime.now();
   DateTimeRange? _customRange;
@@ -279,6 +282,72 @@ class _AttendanceReportScreenState extends State<AttendanceReportScreen> {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(content: Text('Could not export student summary: $error')),
       );
+    }
+  }
+
+  Future<void> _recordAbsenceFollowup(AttendanceRecord record) async {
+    final key = '${record.studentId}_${record.dateKey}';
+    final reasonController = TextEditingController();
+    try {
+      final existing = await _absenceFollowups.get(record.studentId, record.dateKey);
+      reasonController.text = existing?.reason ?? '';
+      if (!mounted) return;
+      final reason = await showDialog<String>(
+        context: context,
+        builder: (dialogContext) => AlertDialog(
+          title: const Text('Parent/guardian call follow-up'),
+          content: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text('Student: ${attendanceStudentDisplayName(record.studentId, _studentNames)}'),
+              Text('Absent date: ${record.dateKey}'),
+              const SizedBox(height: 12),
+              TextField(
+                controller: reasonController,
+                autofocus: true,
+                maxLength: 500,
+                maxLines: 3,
+                decoration: const InputDecoration(
+                  labelText: 'Reason shared by parent/guardian',
+                  hintText: 'Enter why the student did not attend school',
+                  border: OutlineInputBorder(),
+                ),
+              ),
+            ],
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.of(dialogContext).pop(),
+              child: const Text('Cancel'),
+            ),
+            FilledButton(
+              onPressed: () => Navigator.of(dialogContext).pop(reasonController.text),
+              child: const Text('Save call record'),
+            ),
+          ],
+        ),
+      );
+      if (reason == null || !mounted) return;
+      await _absenceFollowups.save(
+        studentId: record.studentId,
+        className: record.className,
+        section: record.section,
+        dateKey: record.dateKey,
+        reason: reason,
+      );
+      if (!mounted) return;
+      setState(() => _savedFollowups[key] = reason.trim());
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Absence call follow-up saved.')),
+      );
+    } catch (error) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Could not save absence follow-up: $error')),
+      );
+    } finally {
+      reasonController.dispose();
     }
   }
 
@@ -774,11 +843,26 @@ class _AttendanceReportScreenState extends State<AttendanceReportScreen> {
                         ListTile(dense: true, title: Text(
                           'Present ${s.present} • Late ${s.late} • Absent ${s.absent} • Excused ${s.excused}',
                         )),
-                        ...student.records.map((record) => ListTile(
-                          dense: true,
-                          title: Text('${record.dateKey} • ${record.status.name}'),
-                          subtitle: Text('Course: ${record.courseId}'),
-                        )),
+                        ...student.records.map((record) {
+                          final followupKey = '${record.studentId}_${record.dateKey}';
+                          final followupReason = _savedFollowups[followupKey];
+                          return ListTile(
+                            dense: true,
+                            title: Text('${record.dateKey} • ${record.status.name}'),
+                            subtitle: Text(
+                              followupReason == null
+                                  ? 'Course: ${record.courseId}'
+                                  : 'Course: ${record.courseId} • Call recorded: $followupReason',
+                            ),
+                            trailing: record.status == AttendanceStatus.absent
+                                ? TextButton.icon(
+                                    onPressed: () => _recordAbsenceFollowup(record),
+                                    icon: const Icon(Icons.call_outlined),
+                                    label: Text(followupReason == null ? 'Record call' : 'Update call'),
+                                  )
+                                : null,
+                          );
+                        }),
                       ],
                     ),
                   );
