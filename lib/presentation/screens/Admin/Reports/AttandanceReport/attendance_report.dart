@@ -6,6 +6,7 @@ import '../../../../../data/utils/csv_encoder.dart';
 import '../../../../../data/utils/attendance_daily_summary_csv.dart';
 import '../../../../../data/utils/attendance_period_summary_csv.dart';
 import '../../../../../data/utils/attendance_section_summary_csv.dart';
+import '../../../../../data/utils/attendance_student_summary_csv.dart';
 import '../../../../../data/models/attendance_record.dart';
 import '../../../../../data/models/attendance_report_summary.dart';
 import '../../../../../data/models/attendance_report_range.dart';
@@ -258,6 +259,25 @@ class _AttendanceReportScreenState extends State<AttendanceReportScreen> {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(content: Text('Could not export monthly summary: $error')),
+      );
+    }
+  }
+
+  Future<void> _shareStudentSummaryCsv() async {
+    try {
+      await shareCsvFile(
+        csv: encodeStudentAttendanceSummaryCsv(
+          _records,
+          studentNames: _studentNames,
+        ),
+        fileName:
+            'attendance_student_summary_${AttendanceRecord.dateKeyFor(_start)}_${AttendanceRecord.dateKeyFor(_end)}.csv',
+        subject: 'Student attendance summary',
+      );
+    } catch (error) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Could not export student summary: $error')),
       );
     }
   }
@@ -725,6 +745,18 @@ class _AttendanceReportScreenState extends State<AttendanceReportScreen> {
                   }).toList(),
                 ),
               ],
+              if (_records.isNotEmpty)
+                ListTile(
+                  title: const Text('Export student summary'),
+                  subtitle: const Text(
+                    'Share one attendance totals row per student as CSV',
+                  ),
+                  trailing: IconButton(
+                    tooltip: 'Share student summary CSV',
+                    icon: const Icon(Icons.file_download_outlined),
+                    onPressed: _shareStudentSummaryCsv,
+                  ),
+                ),
               if (_records.isNotEmpty) ...[
                 const Padding(
                   padding: EdgeInsets.only(top: 12, bottom: 4),
