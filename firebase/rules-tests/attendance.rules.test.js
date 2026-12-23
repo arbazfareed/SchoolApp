@@ -63,9 +63,9 @@ test("admin class attendance report queries enforce inclusive date and class/sec
   expect(allSectionsRows.docs.map(d=>d.id)).toEqual([
     "s1_math_2026-11-01",
     "s1_math_2026-11-15",
+    "s1_math_2026-11-15-B",
     "s1_science_2026-11-15",
     "s2_math_2026-11-15",
-    "s1_math_2026-11-15-B",
     "s1_math_2026-11-30"
   ]);
   const courseScopedQuery=query(
