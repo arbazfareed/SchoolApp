@@ -62,6 +62,23 @@ void main() {
       expect(result.duplicateRecordGroups, 1);
     });
 
+    test('course filter ignores duplicates belonging to other courses', () {
+      final result = AttendanceRangeQueryResult.fromDocumentData([
+        MapEntry('math-a', validRecord),
+        MapEntry('math-b', {...validRecord, 'status': 'absent'}),
+        MapEntry('science-a', {...validRecord, 'courseId': 'science'}),
+        MapEntry('science-b', {
+          ...validRecord,
+          'courseId': 'science',
+          'status': 'late',
+        }),
+      ], courseId: 'math');
+
+      expect(result.records, isEmpty);
+      expect(result.skippedDuplicateRecords, 2);
+      expect(result.duplicateRecordGroups, 1);
+    });
+
     test('retains invalid count when no valid record remains', () {
       final result = AttendanceRangeQueryResult.fromDocumentData([
         MapEntry('bad-date', {
