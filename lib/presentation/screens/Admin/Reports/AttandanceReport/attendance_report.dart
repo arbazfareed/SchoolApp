@@ -339,7 +339,6 @@ class _AttendanceReportScreenState extends State<AttendanceReportScreen> {
           'attendance_overall_${AttendanceRecord.dateKeyFor(_start)}_${AttendanceRecord.dateKeyFor(_end)}.pdf';
       await Share.shareXFiles(
         [XFile.fromData(bytes, mimeType: 'application/pdf', name: fileName)],
-        fileName: fileName,
         subject: 'Complete attendance report',
       );
     } catch (error) {
