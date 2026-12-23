@@ -66,16 +66,16 @@ void main() {
         record('s2', '2026-12-01', AttendanceStatus.present),
         record('s3', '2026-12-02', AttendanceStatus.excused),
         record('s4', '2026-12-08', AttendanceStatus.late),
-      ]).split('\\r\\n');
+      ]).split('\r\n');
 
       expect(rows, hasLength(3));
-      expect(rows[1], contains('"2026-11-30","2026-12-06","2","1","0","1","0","2","1","50.0%"'));
+      expect(rows[1], contains('"2026-11-30","2026-12-06","2","1","0","0","1","1","1","100.0%"'));
       expect(rows[2], contains('"2026-12-07","2026-12-13","2","0","1","1","0","2","1","50.0%"'));
     });
 
     test('monthly export returns header only for empty records', () {
       final csv = encodeMonthlyAttendanceSummaryCsv([]);
-      expect(csv.split('\\r\\n'), hasLength(1));
+      expect(csv.split('\r\n'), hasLength(1));
       expect(csv, contains('"Period Start","Period End"'));
     });
   });
