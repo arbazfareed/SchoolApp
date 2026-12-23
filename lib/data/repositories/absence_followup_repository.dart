@@ -1,6 +1,8 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 
+import '../models/attendance_record.dart';
+
 class AbsenceFollowup {
   const AbsenceFollowup({
     required this.studentId,
@@ -81,6 +83,36 @@ class AbsenceFollowupRepository {
     _validateDateKey(dateKey);
     final snapshot = await _reference(studentId, dateKey).get();
     return snapshot.exists ? AbsenceFollowup.fromFirestore(snapshot) : null;
+  }
+
+  /// Loads existing follow-ups for absent attendance rows using document-ID
+  /// queries in batches, avoiding one network request per student/date pair.
+  Future<List<AbsenceFollowup>> getForAttendanceRecords(
+    Iterable<AttendanceRecord> records,
+  ) async {
+    final ids = records
+        .where((record) => record.status == AttendanceStatus.absent)
+        .map((record) => '${record.studentId}_${record.dateKey}')
+        .toSet()
+        .toList()
+      ..sort();
+    if (ids.isEmpty) return const [];
+
+    final results = <AbsenceFollowup>[];
+    for (var offset = 0; offset < ids.length; offset += 30) {
+      final end = offset + 30 < ids.length ? offset + 30 : ids.length;
+      final batch = ids.sublist(offset, end);
+      final snapshot = await _firestore
+          .collection('absence_followups')
+          .where(FieldPath.documentId, whereIn: batch)
+          .get();
+      results.addAll(snapshot.docs.map(AbsenceFollowup.fromFirestore));
+    }
+    results.sort((a, b) {
+      final date = a.dateKey.compareTo(b.dateKey);
+      return date != 0 ? date : a.studentId.compareTo(b.studentId);
+    });
+    return results;
   }
 
   Future<void> save({
